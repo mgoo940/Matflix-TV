@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.ui.search
 
+import org.imdtv.iptvtv.ui.atStart
+import org.imdtv.iptvtv.ui.atEnd
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -69,8 +71,10 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
         Icon(painterResource(R.drawable.ic_tab_search), null, tint = color, modifier = Modifier.size((textSp + 1).dp))
         Box(Modifier.padding(start = (textSp * .6f).dp)) {
             if (query.isEmpty()) Text(placeholder, fontSize = textSp.sp, color = color.copy(alpha = .7f), maxLines = 1)
+            val (tfv, setTfv) = org.imdtv.iptvtv.ui.cursorValue(query, onQuery)
+            org.imdtv.iptvtv.ui.ImeClosed(editing && focused) { editing = false }
             BasicTextField(
-                query, onQuery, singleLine = true, readOnly = !editing, interactionSource = interaction,
+                tfv, setTfv, singleLine = true, readOnly = !editing, interactionSource = interaction,
                 textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = color, fontSize = textSp.sp)), cursorBrush = SolidColor(color),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focus.moveFocus(FocusDirection.Down) }),
@@ -84,7 +88,8 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
                         Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }
                         Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
                         // Not typing: the read-only field would swallow Left/Right as cursor moves.
-                        Key.DirectionLeft, Key.DirectionRight -> if (editing) false else {
+                        // Typing: the arrows move the cursor until it reaches that end, then leave as usual.
+                        Key.DirectionLeft, Key.DirectionRight -> if (editing && !(if (e.key == Key.DirectionLeft) tfv.atStart() else tfv.atEnd())) false else {
                             val left = e.key == Key.DirectionLeft
                             // With onSide (Xcube) always switch: Right's 2D search would otherwise land on a poster below.
                             if (onSide != null) { if (e.nativeKeyEvent.repeatCount == 0) onSide(if (left) -1 else 1) }

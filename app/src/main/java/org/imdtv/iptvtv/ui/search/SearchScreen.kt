@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.ui.search
 
+import org.imdtv.iptvtv.ui.atStart
+import org.imdtv.iptvtv.ui.atEnd
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -143,8 +145,10 @@ fun SearchScreen(
             Icon(painterResource(R.drawable.ic_tab_search), null, tint = Color.White, modifier = Modifier.size(20.dp))
             Box(Modifier.padding(start = 12.dp).weight(1f)) {
                 if (query.isEmpty()) Text(stringResource(R.string.vod_search_hint), fontSize = 18.sp, color = LocalTheme.current.colors.muted)
+                val (tfv, setTfv) = org.imdtv.iptvtv.ui.cursorValue(query) { vm.query.value = it }
+                org.imdtv.iptvtv.ui.ImeClosed(editing && hadFocus.value) { editing = false }
                 BasicTextField(
-                    query, { vm.query.value = it }, singleLine = true, readOnly = !editing, interactionSource = interaction,
+                    tfv, setTfv, singleLine = true, readOnly = !editing, interactionSource = interaction,
                     textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = Color.White, fontSize = 18.sp)), cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     // Done/Search on the keyboard drops focus to the results.
@@ -154,6 +158,9 @@ fun SearchScreen(
                         when (e.key) {
                             Key.DirectionDown -> { if (runCatching { firstResult.requestFocus() }.isFailure) focus.moveFocus(FocusDirection.Down); true }
                             Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
+                            // Not typing, or the cursor already at that end: leave the field (a read-only field would walk its cursor).
+                            Key.DirectionLeft -> if (editing && !tfv.atStart()) false else { focus.moveFocus(FocusDirection.Left); true }
+                            Key.DirectionRight -> if (editing && !tfv.atEnd()) false else { focus.moveFocus(FocusDirection.Right); true }
                             Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; keyboard?.show(); true }
                             else -> false
                         }

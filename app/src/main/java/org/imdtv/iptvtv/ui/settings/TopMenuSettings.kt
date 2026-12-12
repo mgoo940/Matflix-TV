@@ -176,14 +176,15 @@ private fun styleRes(s: org.imdtv.iptvtv.data.settings.MenuStyle) = when (s) {
 private fun RenameBox(current: String, default: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var text by remember { mutableStateOf(current) }
     val field = remember { FocusRequester() }
+    val save = remember { FocusRequester() }
     BackHandler(onBack = onCancel)
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
     Column(Modifier.padding(start = 24.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Field(stringResource(R.string.set_e_name_label, TopMenu.MAX_NAME, default), text, KeyboardType.Text, modifier = Modifier.focusRequester(field)) {
+        Field(stringResource(R.string.set_e_name_label, TopMenu.MAX_NAME, default), text, KeyboardType.Text, modifier = Modifier.focusRequester(field), next = save) {
             text = it.take(TopMenu.MAX_NAME)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton(stringResource(R.string.set_a_save)) { onSave(text) }
+            PillButton(stringResource(R.string.set_a_save), Modifier.focusRequester(save)) { onSave(text) }
             PillButton(stringResource(R.string.set_a_cancel)) { onCancel() }
         }
     }

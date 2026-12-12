@@ -53,7 +53,7 @@ fun EditRow(
         if (editing) {
             LaunchedEffect(Unit) { withFrameNanos { }; runCatching { fieldFocus.requestFocus() } }
             // Down from the box goes to Save (the nearest-below search picked Cancel).
-            Field("", text, keyboard, secret, modifier = Modifier.focusRequester(fieldFocus).focusProperties { down = saveFocus }) { text = it; onDraft?.invoke(it) }
+            Field("", text, keyboard, secret, modifier = Modifier.focusRequester(fieldFocus), next = saveFocus) { text = it; onDraft?.invoke(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 PillButton(saveLabel, Modifier.focusRequester(saveFocus)) { onSave(text.trim()); close() }
                 PillButton(stringResource(R.string.set_a_cancel)) { close() }
@@ -63,10 +63,19 @@ fun EditRow(
 }
 
 @Composable
-fun PillButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun PillButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = PillButton(label, modifier, false, onClick)
+
+/** A [PillButton] with a spinner before the label while [busy] (work under way). */
+@Composable
+fun PillButton(label: String, modifier: Modifier, busy: Boolean, onClick: () -> Unit) {
     FocusBox(onClick = onClick, modifier = modifier) { f ->
-        Text(label, fontSize = 15.sp, color = if (f) Color.Black else Color.White,
-            modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (f) Color.White else Color(0x14FFFFFF))
-                .padding(horizontal = 20.dp, vertical = 8.dp))
+        val fg = if (f) Color.Black else Color.White
+        androidx.compose.foundation.layout.Row(
+            Modifier.clip(RoundedCornerShape(16.dp)).background(if (f) Color.White else Color(0x14FFFFFF)).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            if (busy) org.imdtv.iptvtv.ui.Spinner(Modifier.padding(end = 8.dp), size = 14.dp, color = fg)
+            Text(label, fontSize = 15.sp, color = fg)
+        }
     }
 }

@@ -202,7 +202,7 @@ private fun BrandLogoRow(vm: SettingsViewModel, s: AppSettings) {
         SettingRow(stringResource(R.string.set_a_brand_logo_size_reset), stringResource(R.string.set_a_brand_logo_size_reset_expl), null, enabled = s.brandLogoScale != d) {
             vm.update { it.copy(brandLogoScale = d) }
         }
-        Field(stringResource(R.string.set_a_brand_logo_url), draft, KeyboardType.Uri, modifier = Modifier.focusRequester(fieldFocus), openOnOk = true) { draft = it }
+        Field(stringResource(R.string.set_a_brand_logo_url), draft, KeyboardType.Uri, modifier = Modifier.focusRequester(fieldFocus), openOnOk = true, next = applyFocus) { draft = it }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // The guide's slot, on the guide's background: the same Fit and left alignment.
             Box(Modifier.size(200.dp, 48.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(colors.bg)).padding(horizontal = 8.dp, vertical = 6.dp)) {

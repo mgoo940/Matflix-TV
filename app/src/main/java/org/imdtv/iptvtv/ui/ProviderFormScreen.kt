@@ -29,6 +29,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withFrameNanos
@@ -259,7 +262,14 @@ internal fun FormButton(label: String, modifier: Modifier = Modifier, onClick: (
 @Composable
 fun Field(
     label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false,
-    modifier: Modifier = Modifier, openOnOk: Boolean = false, onChange: (String) -> Unit,
+    modifier: Modifier = Modifier, openOnOk: Boolean = false,
+    /** Where Down, Right at the text's end, the keyboard's action key and closing the keyboard go (a form's Check/Save). */
+    next: FocusRequester? = null,
+    /** The keyboard's action key: null = Done/Go to [next] when given, else Next (a form of fields). */
+    imeAction: ImeAction? = null,
+    /** Runs on the keyboard's action key, after focus moved to [next] (Check, Apply). */
+    onDone: (() -> Unit)? = null,
+    onChange: (String) -> Unit,
 ) {
     // openOnOk: read-only until OK, so D-pad can pass through a form without a keyboard on every field.
     var editing by remember { mutableStateOf(!openOnOk) }
@@ -267,25 +277,32 @@ fun Field(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val focus = LocalFocusManager.current
+    val (tfv, setTfv) = cursorValue(value, onChange)
+    fun leave(dir: FocusDirection = FocusDirection.Down): Boolean =
+        if (next != null && dir != FocusDirection.Up && dir != FocusDirection.Left) runCatching { next.requestFocus() }.isSuccess else focus.moveFocus(dir)
+    fun done() { keyboardCtl?.hide(); if (openOnOk) editing = false; leave(); onDone?.invoke() }
+    ImeClosed(editing && focused) { if (openOnOk) editing = false; if (next != null) leave() }
     OpenOnTap(interaction) { if (!editing) { editing = true; keyboardCtl?.show() } }
+    val action = imeAction ?: if (next != null || onDone != null) ImeAction.Done else ImeAction.Next
     Column {
         if (label.isNotEmpty()) Text(label, color = Color.LightGray)
         BasicTextField(
-            value = value, onValueChange = onChange, singleLine = !label.startsWith("EPG"), readOnly = !editing,
+            value = tfv, onValueChange = setTfv, singleLine = !label.startsWith("EPG"), readOnly = !editing,
             interactionSource = interaction,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = action),
+            keyboardActions = KeyboardActions(onNext = { done() }, onDone = { done() }, onGo = { done() }, onSearch = { done() }, onSend = { done() }),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
             textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = Color.White, fontSize = 20.sp)),
             cursorBrush = SolidColor(Color.White),
-            // A text field keeps Up/Down as cursor moves, which traps a D-pad: use them to leave the field.
+            // A text field keeps the arrows as cursor moves, which traps a D-pad: Up/Down always leave it, and
+            // Left/Right do when not typing or when the cursor is already at that end (one press to Check).
             modifier = modifier.onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
-                    Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }
+                    Key.DirectionDown -> { leave(); true }
                     Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
-                    // Not typing: Right reaches what's beside the field (a password's Show), not the cursor.
-                    Key.DirectionRight -> if (editing) false else focus.moveFocus(FocusDirection.Right)
+                    Key.DirectionRight -> if (editing && !tfv.atEnd()) false else { leave(FocusDirection.Right); true }
+                    Key.DirectionLeft -> if (editing && !tfv.atStart()) false else { focus.moveFocus(FocusDirection.Left); true }
                     Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; keyboardCtl?.show(); true }
                     else -> false
                 }
@@ -294,6 +311,39 @@ fun Field(
                 .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(12.dp))
                 .padding(12.dp),
         )
+    }
+}
+
+/**
+ * A String field as a [TextFieldValue] that keeps its cursor, so key handlers can tell when it sits at either end.
+ * The returned setter passes text changes on; a value changed from outside (cleared, trimmed) keeps a valid cursor.
+ */
+@Composable
+internal fun cursorValue(value: String, onChange: (String) -> Unit): Pair<TextFieldValue, (TextFieldValue) -> Unit> {
+    var state by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (state.text == value) state else state.copy(text = value)
+    return shown to { v: TextFieldValue -> state = v; if (v.text != value) onChange(v.text) }
+}
+
+internal fun TextFieldValue.atStart() = selection.collapsed && selection.start == 0
+internal fun TextFieldValue.atEnd() = selection.collapsed && selection.end == text.length
+
+/**
+ * Calls [onClosed] when the on-screen keyboard goes away while [active] (Back on the keyboard, which the app never
+ * sees as a key). The keyboard must have been seen open first, so a device that doesn't report it does nothing.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun ImeClosed(active: Boolean, onClosed: () -> Unit) {
+    val shown = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    var seen by remember { mutableStateOf(false) }
+    val latest = androidx.compose.runtime.rememberUpdatedState(onClosed)
+    LaunchedEffect(shown, active) {
+        when {
+            !active -> seen = false
+            shown -> seen = true
+            seen -> { seen = false; latest.value() }
+        }
     }
 }
 

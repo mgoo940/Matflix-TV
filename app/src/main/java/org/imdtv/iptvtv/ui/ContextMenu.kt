@@ -72,9 +72,10 @@ val LocalMenuAnchor = androidx.compose.runtime.staticCompositionLocalOf<androidx
 @Composable
 fun TextPrompt(title: String, initial: String, hint: String, onSave: (String) -> Unit, keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, secret: Boolean = false, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
+    val save = remember { FocusRequester() }
     androidx.compose.runtime.CompositionLocalProvider(LocalMenuAnchor provides null) { MenuFrame(title, onDismiss) { first ->
-        Field(hint, text, keyboard, secret, modifier = Modifier.focusRequester(first)) { text = it }
-        MenuItem(stringResource(R.string.live_save), Modifier) { onSave(text.trim()) }
+        Field(hint, text, keyboard, secret, modifier = Modifier.focusRequester(first), next = save) { text = it }
+        MenuItem(stringResource(R.string.live_save), Modifier.focusRequester(save)) { onSave(text.trim()) }
         MenuItem(stringResource(R.string.live_cancel), Modifier, onClick = onDismiss)
     } }
 }

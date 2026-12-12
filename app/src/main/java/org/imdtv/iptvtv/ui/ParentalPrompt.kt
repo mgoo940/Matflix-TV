@@ -24,14 +24,15 @@ fun ParentalPrompt(gate: ParentalGate, s: AppSettings) {
     var text by remember(req) { mutableStateOf("") }
     var wrong by remember(req) { mutableStateOf(false) }
     var word by remember(req) { mutableStateOf(false) }
+    val unlock = remember { androidx.compose.ui.focus.FocusRequester() }
     MenuFrame(stringResource(if (word) R.string.live_parental_enter_word else R.string.live_parental_enter_pin), { req.complete(false) }) { first ->
         // Keyed on the mode: the keyboard type is read when the field opens.
         androidx.compose.runtime.key(word) {
             Field(stringResource(if (word) R.string.live_parental_word else R.string.live_parental_pin), text,
-                if (word) KeyboardType.Password else KeyboardType.NumberPassword, secret = true, modifier = Modifier.focusRequester(first)) { text = it; wrong = false }
+                if (word) KeyboardType.Password else KeyboardType.NumberPassword, secret = true, modifier = Modifier.focusRequester(first), next = unlock) { text = it; wrong = false }
         }
         if (wrong) Text(stringResource(if (word) R.string.live_parental_wrong_word else R.string.live_parental_wrong_pin), fontSize = 13.sp, color = androidx.compose.ui.graphics.Color(0xFFFF8A80))
-        MenuItem(stringResource(R.string.live_parental_unlock), Modifier) {
+        MenuItem(stringResource(R.string.live_parental_unlock), Modifier.focusRequester(unlock)) {
             if (Pin.matches(text, if (word) s.parentalWord else s.parentalPin)) req.complete(true) else { wrong = true; text = "" }
         }
         MenuItem(stringResource(if (word) R.string.live_parental_use_pin else R.string.live_parental_forgot), Modifier) { word = !word; text = ""; wrong = false }

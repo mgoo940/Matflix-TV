@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -56,16 +58,20 @@ fun AddonRows(vm: SettingsViewModel, first: Modifier, focusUrl: String?, onFocus
     val installFocus = remember { FocusRequester() }
     val rowFocus = remember(focusUrl) { FocusRequester() }
     Text(stringResource(R.string.set_c_addons_intro), fontSize = 13.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 4.dp))
-    Field(stringResource(R.string.set_c_addon_url), text, KeyboardType.Uri, modifier = first, openOnOk = true) { text = it }
+    val checkFocus = remember { FocusRequester() }
+    // The keyboard's Go checks straight away; closing the keyboard, Down or Right at the text's end land on Check.
+    Field(stringResource(R.string.set_c_addon_url), text, KeyboardType.Uri, modifier = first, openOnOk = true,
+        next = checkFocus, imeAction = ImeAction.Go, onDone = { if (text.isNotBlank()) vm.checkAddon(text) }) { text = it }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PillButton(stringResource(R.string.set_c_addon_check)) { vm.checkAddon(text) }
+        // While checking, the button itself shows it (and keeps focus): nothing on the page moves under it.
+        val busy = check == SettingsViewModel.AddonCheck.Checking
+        PillButton(stringResource(if (busy) R.string.set_c_addon_checking else R.string.set_c_addon_check), Modifier.focusRequester(checkFocus).testTag("addonCheck"), busy = busy) {
+            if (!busy) vm.checkAddon(text)
+        }
         if (check != null) PillButton(stringResource(R.string.set_a_cancel)) { vm.cancelAddonCheck() }
     }
     when (val c = check) {
-        null -> Unit
-        SettingsViewModel.AddonCheck.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Spinner(size = 16.dp); Text("  " + stringResource(R.string.set_c_addon_checking), fontSize = 14.sp, color = Color.White)
-        }
+        null, SettingsViewModel.AddonCheck.Checking -> Unit
         is SettingsViewModel.AddonCheck.Failed -> Text(c.message, fontSize = 14.sp, color = Color(0xFFFF8A80))
         is SettingsViewModel.AddonCheck.Preview -> {
             AddonPreview(c.addon)
