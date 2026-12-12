@@ -497,6 +497,25 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             if (k == Kind.MOVIE) "${org.imdtv.iptvtv.data.source.STREMIO_PLAY}movie/${card.id}" else null, ADDONS_PROVIDER)
     }
 
+    private val similar = org.imdtv.iptvtv.data.addons.AddonSimilar(c.addonClient)
+    /** Suggestions per add-on movie for [SIMILAR_KEEP_MS] (the latest [SIMILAR_CACHE] movies). */
+    private val similarCache = object : LinkedHashMap<String, Pair<Long, List<VodItem>>>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<VodItem>>>?) = size > SIMILAR_CACHE
+    }
+
+    /** An add-on movie's "More like this" (see AddonSimilar); empty for anything else or when nothing answers. */
+    suspend fun moreLikeThis(item: VodItem): List<VodItem> {
+        if (!item.isAddon || item.kind != Kind.MOVIE) return emptyList()
+        val now = System.currentTimeMillis()
+        similarCache[item.remoteId]?.takeIf { now - it.first < SIMILAR_KEEP_MS }?.let { return it.second }
+        val addons = c.addons.enabledNow()
+        val meta = try { c.addonClient.meta(addons, "movie", item.remoteId) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+        val r = similar.find(addons, item.remoteId, meta)
+        Log.i("IptvVod", "More like this: ${r.metas.size} from ${r.source}")
+        return r.metas.mapNotNull { addonItem(it, Kind.MOVIE) }.filter { it.remoteId != item.remoteId }
+            .also { similarCache[item.remoteId] = now to it }
+    }
+
     /** The search bar on Movies or Series (no category picked) also asks every add-on catalog that takes a search. */
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     val addonMatches: StateFlow<List<VodItem>?> = combine(query, kind, gridCategory) { q, k, g -> Triple(q, k, g) }
@@ -565,6 +584,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         /** The provider id of Stremio add-on titles (Settings › Addons): no playlist row, never the one in use. */
         const val ADDONS_PROVIDER = -7L
         const val ADDON_SEARCH_MS = 10_000L
+        const val SIMILAR_KEEP_MS = 30 * 60_000L
+        const val SIMILAR_CACHE = 40
         /** About 100 titles' details (a series counts 1 per 20 episodes more). */
         const val DETAIL_CACHE_UNITS = 100
 

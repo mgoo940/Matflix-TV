@@ -174,7 +174,9 @@ data class AddonCard(val id: String, val name: String, val poster: String?, val 
 data class StremioCatalog(val key: String, val type: String, val id: String, val name: String, val kind: Kind?,
                           val search: Boolean = false, val skip: Boolean = false, val browse: Boolean = true,
                           /** The genres it filters by (its `genre` extra's options); [needsGenre]: it only lists with one. */
-                          val genres: List<String> = emptyList(), val needsGenre: Boolean = false)
+                          val genres: List<String> = emptyList(), val needsGenre: Boolean = false,
+                          /** Every extra's name it takes (genre, search, skip, or an add-on's own). */
+                          val extras: List<String> = emptyList())
 
 /** One add-on: where it lives, what it lists and whether it answers streams / details for a type and id. */
 data class StremioAddon(
@@ -234,7 +236,7 @@ data class StremioAddon(
                 StremioCatalog("$id/$type/$cid", type, cid, c.str("name") ?: cid, kind,
                     search = extras.any { it.first == "search" } && required.all { it == "search" },
                     skip = extras.any { it.first == "skip" }, browse = required.isEmpty(),
-                    genres = genres, needsGenre = genres.isNotEmpty() && required == setOf("genre"))
+                    genres = genres, needsGenre = genres.isNotEmpty() && required == setOf("genre"), extras = extras.map { it.first }.distinct())
             }
             val hints = (m as? JsonObject)?.get("behaviorHints") as? JsonObject
             fun hint(k: String) = hints?.get(k)?.let { it as? JsonPrimitive }?.booleanOrNull == true

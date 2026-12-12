@@ -512,7 +512,8 @@ class MainActivity : ComponentActivity() {
         if (crashScreen) return
         applyClock() // the TV's 12/24-hour setting may have changed meanwhile
         // TV boxes keep the app alive for days: check on every return to it, at most once an hour.
-        lifecycleScope.launch { (application as IptvApp).container.updater.check() }
+        // Not in the JVM UI tests (Robolectric): a newer release on GitHub would open its prompt over the screen under test.
+        if (android.os.Build.FINGERPRINT != "robolectric") lifecycleScope.launch { (application as IptvApp).container.updater.check() }
         (application as IptvApp).container.sync.onForeground()
         org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }

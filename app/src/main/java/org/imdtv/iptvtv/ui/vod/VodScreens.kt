@@ -790,17 +790,15 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     if (own) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                 }
             }
-            item.categoryId?.let { catId ->
-                val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
-                // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
-                Column(Modifier.align(Alignment.BottomStart).padding(start = org.imdtv.iptvtv.ui.screenStartPadding, bottom = 20.dp)) {
-                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(bottom = 2.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = org.imdtv.iptvtv.ui.screenStartPadding, top = 6.dp, bottom = 6.dp),
-                        modifier = Modifier.offset(x = (-8).dp)) {
-                        items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
-                    }
-                }
+            // A playlist movie: the rest of its category. An add-on movie (movies only): suggestions from the add-ons,
+            // asked once the details are in (null = loading: placeholder cards). Nothing to show hides the row.
+            val more: List<VodItem>? = when {
+                item.isAddon -> produceState<List<VodItem>?>(null, item.id) { vm.detailNow(item); value = vm.moreLikeThis(item) }.value
+                item.categoryId != null -> produceState<List<VodItem>?>(null, item.id) { value = vm.inCategory(item.categoryId).filter { it.id != item.id } }.value
+                else -> emptyList()
             }
+            // Keyed: from one movie to the next the row starts at its first card again.
+            if (more == null || more.isNotEmpty()) androidx.compose.runtime.key(item.id) { MoreLikeThisRow(more, play, onOpen, Modifier.align(Alignment.BottomStart).padding(bottom = 14.dp)) }
         } else {
             val eps = d?.episodes.orEmpty()
             val seasons = eps.map { it.season }.distinct().sorted()
@@ -892,6 +890,30 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     }
 }
 
+
+/**
+ * The details page's "More like this": portrait posters whose first card lines up with the title above (the row's
+ * content padding, so a focused card's zoom and frame show in full), resting there as the row scrolls. Up goes back to
+ * the Play button. [items] null: still loading (placeholder cards, which take no focus).
+ */
+@Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun MoreLikeThisRow(items: List<VodItem>?, up: FocusRequester, onOpen: (VodItem) -> Unit, modifier: Modifier) {
+    val start = org.imdtv.iptvtv.ui.screenStartPadding
+    val spec = with(androidx.compose.ui.platform.LocalDensity.current) { remember(this) { org.imdtv.iptvtv.ui.restAtStart(start.toPx()) } }
+    Column(modifier) {
+        Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(start = start))
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = start, end = start, top = org.imdtv.iptvtv.ui.CardZoomRoom, bottom = org.imdtv.iptvtv.ui.CardZoomRoom),
+                modifier = Modifier.testTag("moreLikeThis").focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Up) up else FocusRequester.Default } }.focusGroup()) {
+                if (items == null) items(6) {
+                    Box(Modifier.padding(3.dp).size(110.dp, 165.dp).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard))
+                } else items(items, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun Chip(text: String, modifier: Modifier) {
