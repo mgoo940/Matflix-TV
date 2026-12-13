@@ -244,6 +244,10 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         SwitchRow(stringResource(R.string.set_b_addon_favourites), stringResource(R.string.set_b_addon_favourites_expl), s.addonFavourites) { on ->
                             vm.update { it.copy(addonFavourites = on) }
                         }
+                        // Optional: TMDB's recommendations for add-on movies' More like this (else the add-ons' genres). Shown masked.
+                        EditRow(stringResource(R.string.set_b_tmdb_key), stringResource(R.string.set_b_tmdb_key_expl),
+                            if (s.tmdbKey.isEmpty()) stringResource(R.string.vod_rec_not_set) else org.imdtv.iptvtv.data.addons.Tmdb.masked(s.tmdbKey), s.tmdbKey,
+                            keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true) { v -> vm.update { it.copy(tmdbKey = v) } }
                     }
                     SettingsGroup.PLAYBACK -> {
                         SwitchRow(stringResource(R.string.set_b_autoplay_title), stringResource(R.string.set_b_autoplay_expl),

@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Tillägg: %1$d kommer tillbaka, med favoriter och sedda</string>
     <string name="set_b_addon_list_left_out">Tillägg: listan lämnas ute; favoriter och sedda kommer tillbaka</string>
     <string name="set_b_addon_marks_only">Tillägg: favoriter och sedda kommer tillbaka (säkerhetskopian har ingen tilläggslista)</string>
+    <string name="set_b_tmdb_key">TMDB API-nyckel (valfritt)</string>
+    <string name="set_b_tmdb_key_expl">För Mer som detta på tilläggsfilmer: TMDB:s rekommendationer i stället för genrer. Gratis nyckel från themoviedb.org (API-nyckel eller lästoken). Lämna tomt för att bara använda tilläggen</string>
 </resources>

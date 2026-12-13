@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Addons: voltam %1$d, com favoritos e vistos</string>
     <string name="set_b_addon_list_left_out">Addons: a lista fica de fora; favoritos e vistos voltam</string>
     <string name="set_b_addon_marks_only">Addons: voltam favoritos e vistos (esta cópia não tem lista de addons)</string>
+    <string name="set_b_tmdb_key">Chave API do TMDB (opcional)</string>
+    <string name="set_b_tmdb_key_expl">Para Mais como este em filmes de add-ons: recomendações do TMDB em vez de géneros. Chave gratuita em themoviedb.org (chave API ou token de leitura). Deixe vazio para usar só os add-ons</string>
 </resources>

@@ -367,7 +367,7 @@ class BackupRepository(
     }
 
     suspend fun restoreSettings(s: BSettings) {
-        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword) }
+        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbKey = it.tmdbKey) }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()
         val opts = org.imdtv.iptvtv.data.repo.MergeOptions(m.mergeChannels, m.mergeAcross, m.mergeBy == org.imdtv.iptvtv.data.settings.MergeBy.RESOLUTION)

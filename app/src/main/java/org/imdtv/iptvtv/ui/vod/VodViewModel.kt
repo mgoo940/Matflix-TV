@@ -510,7 +510,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         similarCache[item.remoteId]?.takeIf { now - it.first < SIMILAR_KEEP_MS }?.let { return it.second }
         val addons = c.addons.enabledNow()
         val meta = try { c.addonClient.meta(addons, "movie", item.remoteId) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
-        val r = similar.find(addons, item.remoteId, meta)
+        val r = similar.find(addons, item.remoteId, meta, c.settings.settings.first().tmdbKey)
         Log.i("IptvVod", "More like this: ${r.metas.size} from ${r.source}")
         return r.metas.mapNotNull { addonItem(it, Kind.MOVIE) }.filter { it.remoteId != item.remoteId }
             .also { similarCache[item.remoteId] = now to it }

@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Πρόσθετα: θα επιστρέψουν %1$d, με αγαπημένα και σημάνσεις προβολής</string>
     <string name="set_b_addon_list_left_out">Πρόσθετα: η λίστα παραλείπεται· αγαπημένα και σημάνσεις επιστρέφουν</string>
     <string name="set_b_addon_marks_only">Πρόσθετα: επιστρέφουν αγαπημένα και σημάνσεις (το αντίγραφο δεν έχει λίστα πρόσθετων)</string>
+    <string name="set_b_tmdb_key">Κλειδί API TMDB (προαιρετικό)</string>
+    <string name="set_b_tmdb_key_expl">Για το «Παρόμοια» σε ταινίες πρόσθετων: προτάσεις του TMDB αντί για ταίριασμα ειδών. Δωρεάν κλειδί από το themoviedb.org (κλειδί API ή διακριτικό ανάγνωσης). Αφήστε κενό για χρήση μόνο των πρόσθετων</string>
 </resources>

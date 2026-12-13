@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Add-ons: %1$d will come back, with their favourites and watched marks</string>
     <string name="set_b_addon_list_left_out">Add-ons: the list is left out; their favourites and watched marks come back</string>
     <string name="set_b_addon_marks_only">Add-ons: their favourites and watched marks come back (this backup has no add-on list)</string>
+    <string name="set_b_tmdb_key">TMDB API key (optional)</string>
+    <string name="set_b_tmdb_key_expl">For More like this on add-on movies: TMDB\'s recommendations instead of matching genres. A free key from themoviedb.org (API key or read access token). Leave empty to use the add-ons only</string>
 </resources>

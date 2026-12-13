@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Complementos: volverán %1$d, con sus favoritos y vistos</string>
     <string name="set_b_addon_list_left_out">Complementos: la lista se queda fuera; sus favoritos y vistos vuelven</string>
     <string name="set_b_addon_marks_only">Complementos: vuelven sus favoritos y vistos (esta copia no tiene lista de complementos)</string>
+    <string name="set_b_tmdb_key">Clave API de TMDB (opcional)</string>
+    <string name="set_b_tmdb_key_expl">Para Más como esto en películas de complementos: recomendaciones de TMDB en lugar de coincidir géneros. Clave gratuita de themoviedb.org (clave API o token de lectura). Déjalo vacío para usar solo los complementos</string>
 </resources>

@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Add-ons : %1$d reviendront, avec leurs favoris et vus</string>
     <string name="set_b_addon_list_left_out">Add-ons : la liste est laissée de côté ; favoris et vus reviennent</string>
     <string name="set_b_addon_marks_only">Add-ons : leurs favoris et vus reviennent (cette sauvegarde n\'a pas de liste d\'add-ons)</string>
+    <string name="set_b_tmdb_key">Clé API TMDB (facultatif)</string>
+    <string name="set_b_tmdb_key_expl">Pour Plus de titres similaires sur les films des add-ons : les recommandations de TMDB au lieu des genres. Clé gratuite sur themoviedb.org (clé API ou jeton de lecture). Laissez vide pour n’utiliser que les add-ons</string>
 </resources>

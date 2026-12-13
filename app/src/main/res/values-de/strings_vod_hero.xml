@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Add-ons: %1$d kommen zurück, mit Favoriten und Gesehen-Markierungen</string>
     <string name="set_b_addon_list_left_out">Add-ons: Die Liste bleibt weg; Favoriten und Gesehen-Markierungen kommen zurück</string>
     <string name="set_b_addon_marks_only">Add-ons: Favoriten und Gesehen-Markierungen kommen zurück (diese Sicherung hat keine Add-on-Liste)</string>
+    <string name="set_b_tmdb_key">TMDB-API-Schlüssel (optional)</string>
+    <string name="set_b_tmdb_key_expl">Für „Mehr davon“ bei Add-on-Filmen: Empfehlungen von TMDB statt passender Genres. Kostenloser Schlüssel von themoviedb.org (API-Schlüssel oder Lesezugriffstoken). Leer lassen, um nur die Add-ons zu nutzen</string>
 </resources>

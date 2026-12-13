@@ -24,10 +24,12 @@ import org.imdtv.iptvtv.data.source.StremioCatalog
  * Duplicates and the movie itself are left out; at most [LIMIT] titles. Each fetch has [FETCH_MS]; failures give nothing.
  */
 class AddonSimilar(private val client: AddonClient) {
-    enum class Source { META, CATALOG, GENRES, NONE }
+    enum class Source { TMDB, META, CATALOG, GENRES, NONE }
     data class Result(val metas: List<JsonElement>, val source: Source)
 
-    suspend fun find(addons: List<StremioAddon>, id: String, meta: JsonElement?): Result {
+    /** [tmdbKey]: when set (Settings › Movies & Series), TMDB's recommendations for an IMDb id come first. */
+    suspend fun find(addons: List<StremioAddon>, id: String, meta: JsonElement?, tmdbKey: String = ""): Result {
+        if (tmdbKey.isNotBlank() && id.startsWith("tt")) Tmdb(client, tmdbKey.trim()).recommendations(id).takeIf { it.isNotEmpty() }?.let { return Result(it, Source.TMDB) }
         fromMeta(meta, id).takeIf { it.isNotEmpty() }?.let { return Result(it, Source.META) }
         fromCatalogs(addons, id).takeIf { it.isNotEmpty() }?.let { return Result(it, Source.CATALOG) }
         val genres = genresOf(meta)

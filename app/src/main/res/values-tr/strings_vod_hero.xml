@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Eklentiler: %1$d tanesi favorileri ve izlendi işaretleriyle geri gelecek</string>
     <string name="set_b_addon_list_left_out">Eklentiler: liste dışarıda kalır; favoriler ve izlendi işaretleri geri gelir</string>
     <string name="set_b_addon_marks_only">Eklentiler: favoriler ve izlendi işaretleri geri gelir (bu yedekte eklenti listesi yok)</string>
+    <string name="set_b_tmdb_key">TMDB API anahtarı (isteğe bağlı)</string>
+    <string name="set_b_tmdb_key_expl">Eklenti filmlerinde Benzerleri için: türler yerine TMDB önerileri. themoviedb.org\'dan ücretsiz anahtar (API anahtarı veya okuma jetonu). Yalnızca eklentileri kullanmak için boş bırakın</string>
 </resources>

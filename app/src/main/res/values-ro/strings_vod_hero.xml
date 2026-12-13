@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Addonuri: revin %1$d, cu favorite și vizionări</string>
     <string name="set_b_addon_list_left_out">Addonuri: lista rămâne deoparte; favoritele și vizionările revin</string>
     <string name="set_b_addon_marks_only">Addonuri: revin favoritele și vizionările (backupul nu are listă de addonuri)</string>
+    <string name="set_b_tmdb_key">Cheie API TMDB (opțional)</string>
+    <string name="set_b_tmdb_key_expl">Pentru Mai multe similare la filmele din add-on-uri: recomandările TMDB în loc de genuri. Cheie gratuită de la themoviedb.org (cheie API sau token de citire). Lăsați gol pentru a folosi doar add-on-urile</string>
 </resources>

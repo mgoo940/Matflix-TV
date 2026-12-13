@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Add-ons: %1$d komen terug, met favorieten en gezien-markeringen</string>
     <string name="set_b_addon_list_left_out">Add-ons: de lijst blijft weg; favorieten en gezien-markeringen komen terug</string>
     <string name="set_b_addon_marks_only">Add-ons: favorieten en gezien-markeringen komen terug (deze back-up heeft geen add-onlijst)</string>
+    <string name="set_b_tmdb_key">TMDB API-sleutel (optioneel)</string>
+    <string name="set_b_tmdb_key_expl">Voor Meer zoals dit bij add-onfilms: aanbevelingen van TMDB in plaats van genres. Gratis sleutel van themoviedb.org (API-sleutel of leestoken). Laat leeg om alleen de add-ons te gebruiken</string>
 </resources>

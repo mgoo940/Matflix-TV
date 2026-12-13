@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Dodatki: wróci %1$d, z ulubionymi i obejrzanymi</string>
     <string name="set_b_addon_list_left_out">Dodatki: lista pominięta; ulubione i obejrzane wrócą</string>
     <string name="set_b_addon_marks_only">Dodatki: wrócą ulubione i obejrzane (ta kopia nie ma listy dodatków)</string>
+    <string name="set_b_tmdb_key">Klucz API TMDB (opcjonalnie)</string>
+    <string name="set_b_tmdb_key_expl">Do Podobne przy filmach z dodatków: rekomendacje TMDB zamiast dopasowania gatunków. Darmowy klucz z themoviedb.org (klucz API lub token odczytu). Zostaw puste, aby używać tylko dodatków</string>
 </resources>

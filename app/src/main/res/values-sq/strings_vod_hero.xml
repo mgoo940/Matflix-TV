@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Shtojca: kthehen %1$d, me të preferuarat dhe shënimet</string>
     <string name="set_b_addon_list_left_out">Shtojca: lista lihet jashtë; të preferuarat dhe shënimet kthehen</string>
     <string name="set_b_addon_marks_only">Shtojca: kthehen të preferuarat dhe shënimet (kjo kopje nuk ka listë shtojcash)</string>
+    <string name="set_b_tmdb_key">Çelësi API i TMDB (opsional)</string>
+    <string name="set_b_tmdb_key_expl">Për Të ngjashme te filmat e shtesave: rekomandimet e TMDB në vend të zhanreve. Çelës falas nga themoviedb.org (çelës API ose token leximi). Lëreni bosh për të përdorur vetëm shtesat</string>
 </resources>

@@ -103,8 +103,8 @@ class AddonClient(base: OkHttpClient, cacheDir: File?, private val json: Json) {
         .build()
 
     /** GET [url] as JSON. [keepSecs]: cache it this long when the add-on gives no cache headers; [fresh]: skip the cache. */
-    suspend fun get(url: String, keepSecs: Int? = 300, fresh: Boolean = false): JsonElement {
-        val req = Request.Builder().url(url).header("Accept", "application/json")
+    suspend fun get(url: String, keepSecs: Int? = 300, fresh: Boolean = false, headers: Map<String, String> = emptyMap()): JsonElement {
+        val req = Request.Builder().url(url).header("Accept", "application/json").apply { headers.forEach { (k, v) -> header(k, v) } }
             .apply { if (keepSecs != null) tag(Keep::class.java, Keep(keepSecs)); if (fresh) cacheControl(CacheControl.FORCE_NETWORK) }.build()
         val resp = try { http.newCall(req).await() } catch (e: CancellationException) { throw e } catch (e: IOException) { throw mapped(e) }
         return resp.use { r ->

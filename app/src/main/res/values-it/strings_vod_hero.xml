@@ -28,4 +28,6 @@
     <string name="set_b_addon_will_restore">Addon: ne torneranno %1$d, con preferiti e visti</string>
     <string name="set_b_addon_list_left_out">Addon: l\'elenco resta fuori; preferiti e visti tornano</string>
     <string name="set_b_addon_marks_only">Addon: tornano preferiti e visti (questo backup non ha elenco addon)</string>
+    <string name="set_b_tmdb_key">Chiave API TMDB (facoltativa)</string>
+    <string name="set_b_tmdb_key_expl">Per Altri simili sui film dei componenti aggiuntivi: i consigli di TMDB invece dei generi. Chiave gratuita da themoviedb.org (chiave API o token di lettura). Lascia vuoto per usare solo i componenti aggiuntivi</string>
 </resources>

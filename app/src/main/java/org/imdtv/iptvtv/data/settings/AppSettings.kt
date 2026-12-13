@@ -249,6 +249,8 @@ data class AppSettings(
     val smbUser: String = "",
     /** Stored encrypted (Secrets); never backed up. */
     val smbPassword: String = "",
+    /** Optional TMDB API key (v3 key or v4 read token) for add-on movies' More like this. Stored encrypted; never backed up or synced. */
+    val tmdbKey: String = "",
     /** Live full screen: Left/Right zaps (Left = previous) instead of Up/Down. */
     val zapLeftRight: Boolean = false,
     /** Arrow actions full screen (#21), as [encodeDpadKeys] writes them; "" = every arrow DEFAULT. */

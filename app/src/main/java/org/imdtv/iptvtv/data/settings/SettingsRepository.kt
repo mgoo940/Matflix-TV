@@ -141,6 +141,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val smbFolder = stringPreferencesKey("smb_folder")
     private val smbUser = stringPreferencesKey("smb_user")
     private val smbPassword = stringPreferencesKey("smb_password")
+    private val tmdbKey = stringPreferencesKey("tmdb_key")
 
     val settings: Flow<AppSettings> = prefs.data.map { it.toSettings() }.distinctUntilChanged()
 
@@ -277,6 +278,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             smbFolder = this[smbFolder] ?: "",
             smbUser = this[smbUser] ?: "",
             smbPassword = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[smbPassword]) ?: "",
+            tmdbKey = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbKey]) ?: "",
         ).clamped()
     }
 
@@ -393,6 +395,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         // Re-encrypt only when changed: Secrets.encrypt of the same text gives a new ciphertext each time.
         if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[smbPassword]).orEmpty() != s.smbPassword) {
             this[smbPassword] = org.imdtv.iptvtv.data.security.Secrets.encrypt(s.smbPassword).orEmpty()
+        }
+        if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbKey]).orEmpty() != s.tmdbKey) {
+            this[tmdbKey] = org.imdtv.iptvtv.data.security.Secrets.encrypt(s.tmdbKey).orEmpty()
         }
     }
 
