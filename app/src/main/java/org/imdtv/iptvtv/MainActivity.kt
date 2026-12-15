@@ -143,7 +143,8 @@ class MainActivity : ComponentActivity() {
                 org.imdtv.iptvtv.ui.LocalLogoScale provides app.settings.collectAsState().value.logoSize.scale,
                 org.imdtv.iptvtv.ui.LocalTitleScale provides app.settings.collectAsState().value.titleSize.scale,
                 org.imdtv.iptvtv.ui.live.LocalCardCorners provides app.settings.collectAsState().value.cardCorners,
-                org.imdtv.iptvtv.ui.LocalVodTitleScale provides app.settings.collectAsState().value.vodTitleSize.scale) {
+                org.imdtv.iptvtv.ui.LocalVodTitleScale provides app.settings.collectAsState().value.vodTitleSize.scale,
+                org.imdtv.iptvtv.ui.LocalBrandLogo provides (application as IptvApp).container.brandLogo.image.collectAsState().value) {
             val catchUp = app.settings.collectAsState().value.catchUpOn
             androidx.compose.runtime.SideEffect { org.imdtv.iptvtv.ui.catchUpOn = catchUp }
             MaterialTheme(colorScheme = darkColorScheme()) {

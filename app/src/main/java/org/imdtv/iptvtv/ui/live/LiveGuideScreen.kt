@@ -153,14 +153,14 @@ private val BRAND_LOGO_GAP = 12.dp
 @Composable
 fun AppTopBar(s: org.imdtv.iptvtv.data.settings.AppSettings, nav: @Composable () -> Unit, pingMs: Int?, modifier: Modifier = Modifier,
               /** False inside a page that already has the screen's margins and top padding (Search). */ padded: Boolean = true) =
-    TopBar(s.brandLogoPath, s.brandLogoScale, nav, {
+    TopBar(s.brandLogoScale, nav, {
         org.imdtv.iptvtv.ui.TopClock(s.showDateTime, s.showDate && s.datePlace == org.imdtv.iptvtv.data.settings.DatePlace.UNDER_TIME, pingMs)
     }, if (padded) modifier.padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = 22.dp, end = org.imdtv.iptvtv.ui.screenStartPadding) else modifier)
 
 @Composable
-internal fun TopBar(path: String?, scale: Float, nav: @Composable () -> Unit, clock: @Composable () -> Unit, modifier: Modifier) {
+internal fun TopBar(scale: Float, nav: @Composable () -> Unit, clock: @Composable () -> Unit, modifier: Modifier) {
     Layout(content = {
-        Box(Modifier.testTag("topLogo")) { BrandLogoImage(path) }; Box(Modifier.testTag("topNav")) { nav() }; Box(Modifier.testTag("topClock")) { clock() }
+        Box(Modifier.testTag("topLogo")) { org.imdtv.iptvtv.ui.AppLogo(Modifier.fillMaxSize()) }; Box(Modifier.testTag("topNav")) { nav() }; Box(Modifier.testTag("topClock")) { clock() }
     }, modifier) { m, c ->
         val clockP = m[2].measure(Constraints(maxHeight = c.maxHeight))
         val gap = BRAND_LOGO_GAP.roundToPx()
@@ -184,11 +184,3 @@ internal fun TopBar(path: String?, scale: Float, nav: @Composable () -> Unit, cl
 /** The time line's height in [TopClock] (16sp text on a 20sp line; font scale is pinned to 1). */
 private val CLOCK_LINE = 20.dp
 
-/** The chosen image scaled to fit (aspect kept), left-aligned; the app's logo by default or when the copy is gone. */
-@Composable
-private fun BrandLogoImage(path: String?) {
-    val file = remember(path) { BrandLogo.existing(path) }
-    val m = Modifier.fillMaxSize()
-    if (file == null) Image(painterResource(R.drawable.logo), null, m, alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
-    else AsyncImage(file, null, m, error = painterResource(R.drawable.logo), alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
-}

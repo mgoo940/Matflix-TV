@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Dodatki: wrócą ulubione i obejrzane (ta kopia nie ma listy dodatków)</string>
     <string name="set_b_tmdb_key">Klucz API TMDB (opcjonalnie)</string>
     <string name="set_b_tmdb_key_expl">Do Podobne przy filmach z dodatków: rekomendacje TMDB zamiast dopasowania gatunków. Darmowy klucz z themoviedb.org (klucz API lub token odczytu). Zostaw puste, aby używać tylko dodatków</string>
+    <string name="set_b_lock_expl">Adresy dodatków i klucz TMDB są tajne, więc kopia blokuje je kodem. Będzie potrzebny do ich przywrócenia.</string>
+    <string name="set_b_lock_save_with_expl">Z dodatkami i kluczem TMDB, zablokowanymi tym kodem</string>
+    <string name="set_b_save_unprotected">Zapisz bez kodu</string>
+    <string name="set_b_tmdb_left_out">Klucz TMDB nie został dołączony – zabezpiecz kopię kodem, aby go dołączyć.</string>
+    <string name="set_b_unlock_title_secrets">Zablokowana część kopii</string>
+    <string name="set_b_unlock_secrets">Odblokuj</string>
+    <string name="set_b_restore_without_locked">Przywróć bez zablokowanej części</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">Klucz TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Klucz TMDB: zablokowany (pominięty)</string>
 </resources>

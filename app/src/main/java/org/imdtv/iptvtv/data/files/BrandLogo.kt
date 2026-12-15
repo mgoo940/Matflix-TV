@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.data.files
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,4 +68,52 @@ object BrandLogo {
 
     /** The saved path while its file is still there (app data cleared by hand: back to the default logo). */
     fun existing(path: String?): File? = path?.let(::File)?.takeIf { it.isFile }
+
+    /** The longest side the logo is kept at in memory: more than any place draws it, even the top bar at 1080p. */
+    const val DISPLAY_PX = 512
+    /** A backup carries the logo image up to this size. */
+    const val BACKUP_BYTES = 200 * 1024
+
+    /**
+     * [file] decoded for drawing: sampled down while still at least [maxPx], its transparent edges trimmed (so it sits
+     * on the start line like the default logo), then scaled to [maxPx] at most. Null when it isn't a readable image.
+     */
+    fun decodeForDisplay(file: File, maxPx: Int = DISPLAY_PX): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxPx) sample *= 2
+        val raw = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val t = trim(raw)
+        val longest = maxOf(t.width, t.height)
+        return if (longest <= maxPx) t else Bitmap.createScaledBitmap(t, maxOf(1, t.width * maxPx / longest), maxOf(1, t.height * maxPx / longest), true)
+    }
+
+    /** [b] without its fully (nearly) transparent rows and columns at the edges; [b] itself when there are none. */
+    fun trim(b: Bitmap): Bitmap {
+        if (!b.hasAlpha()) return b
+        val w = b.width; val h = b.height
+        val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        var minX = w; var minY = h; var maxX = -1; var maxY = -1
+        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > ALPHA_EDGE) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+        }
+        if (maxX < 0 || (minX == 0 && minY == 0 && maxX == w - 1 && maxY == h - 1)) return b
+        return Bitmap.createBitmap(b, minX, minY, maxX - minX + 1, maxY - minY + 1)
+    }
+    private const val ALPHA_EDGE = 8
+
+    /** The logo as a backup carries it: PNG, or WebP (smaller each try) when that's over [BACKUP_BYTES]; null if unreadable. */
+    @Suppress("DEPRECATION") // WEBP: the only WebP format before API 30 (minSdk 25)
+    fun exportForBackup(file: File): ByteArray? {
+        var b = decodeForDisplay(file) ?: return null
+        fun bytes(f: Bitmap.CompressFormat, q: Int) = java.io.ByteArrayOutputStream().also { b.compress(f, q, it) }.toByteArray()
+        bytes(Bitmap.CompressFormat.PNG, 100).takeIf { it.size <= BACKUP_BYTES }?.let { return it }
+        while (true) {
+            val webp = bytes(Bitmap.CompressFormat.WEBP, 85)
+            if (webp.size <= BACKUP_BYTES || maxOf(b.width, b.height) <= 64) return webp.takeIf { it.size <= BACKUP_BYTES }
+            b = Bitmap.createScaledBitmap(b, maxOf(1, b.width * 3 / 4), maxOf(1, b.height * 3 / 4), true)
+        }
+    }
 }

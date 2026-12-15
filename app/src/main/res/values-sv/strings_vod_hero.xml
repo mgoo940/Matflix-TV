@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Tillägg: favoriter och sedda kommer tillbaka (säkerhetskopian har ingen tilläggslista)</string>
     <string name="set_b_tmdb_key">TMDB API-nyckel (valfritt)</string>
     <string name="set_b_tmdb_key_expl">För Mer som detta på tilläggsfilmer: TMDB:s rekommendationer i stället för genrer. Gratis nyckel från themoviedb.org (API-nyckel eller lästoken). Lämna tomt för att bara använda tilläggen</string>
+    <string name="set_b_lock_expl">Dina tilläggsadresser och din TMDB-nyckel är hemliga, så säkerhetskopian låser dem med en kod. Du behöver den för att återställa dem.</string>
+    <string name="set_b_lock_save_with_expl">Med dina tillägg och TMDB-nyckeln, låsta med den här koden</string>
+    <string name="set_b_save_unprotected">Spara utan kod</string>
+    <string name="set_b_tmdb_left_out">TMDB-nyckeln ingår inte – skydda säkerhetskopian med en kod för att ta med den.</string>
+    <string name="set_b_unlock_title_secrets">Låst del av säkerhetskopian</string>
+    <string name="set_b_unlock_secrets">Lås upp</string>
+    <string name="set_b_restore_without_locked">Återställ utan den låsta delen</string>
+    <string name="set_b_restore_logo">Logotyp ✓</string>
+    <string name="set_b_restore_tmdb">TMDB-nyckel ✓</string>
+    <string name="set_b_tmdb_locked">TMDB-nyckel: låst (utelämnad)</string>
 </resources>

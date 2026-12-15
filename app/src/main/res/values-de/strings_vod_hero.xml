@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Add-ons: Favoriten und Gesehen-Markierungen kommen zurück (diese Sicherung hat keine Add-on-Liste)</string>
     <string name="set_b_tmdb_key">TMDB-API-Schlüssel (optional)</string>
     <string name="set_b_tmdb_key_expl">Für „Mehr davon“ bei Add-on-Filmen: Empfehlungen von TMDB statt passender Genres. Kostenloser Schlüssel von themoviedb.org (API-Schlüssel oder Lesezugriffstoken). Leer lassen, um nur die Add-ons zu nutzen</string>
+    <string name="set_b_lock_expl">Ihre Add-on-Adressen und Ihr TMDB-Schlüssel sind geheim, daher sperrt die Sicherung sie mit einem Code. Sie brauchen ihn zum Wiederherstellen.</string>
+    <string name="set_b_lock_save_with_expl">Mit Ihren Add-ons und dem TMDB-Schlüssel, gesperrt mit diesem Code</string>
+    <string name="set_b_save_unprotected">Ohne Code speichern</string>
+    <string name="set_b_tmdb_left_out">TMDB-Schlüssel nicht enthalten – schützen Sie die Sicherung mit einem Code, um ihn einzuschließen.</string>
+    <string name="set_b_unlock_title_secrets">Gesperrter Teil der Sicherung</string>
+    <string name="set_b_unlock_secrets">Entsperren</string>
+    <string name="set_b_restore_without_locked">Ohne den gesperrten Teil wiederherstellen</string>
+    <string name="set_b_restore_logo">Branding-Logo ✓</string>
+    <string name="set_b_restore_tmdb">TMDB-Schlüssel ✓</string>
+    <string name="set_b_tmdb_locked">TMDB-Schlüssel: gesperrt (ausgelassen)</string>
 </resources>

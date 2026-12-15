@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Addonuri: revin favoritele și vizionările (backupul nu are listă de addonuri)</string>
     <string name="set_b_tmdb_key">Cheie API TMDB (opțional)</string>
     <string name="set_b_tmdb_key_expl">Pentru Mai multe similare la filmele din add-on-uri: recomandările TMDB în loc de genuri. Cheie gratuită de la themoviedb.org (cheie API sau token de citire). Lăsați gol pentru a folosi doar add-on-urile</string>
+    <string name="set_b_lock_expl">Adresele add-on-urilor și cheia TMDB sunt secrete, așa că backupul le blochează cu un cod. Veți avea nevoie de el la restaurare.</string>
+    <string name="set_b_lock_save_with_expl">Cu add-on-urile și cheia TMDB, blocate cu acest cod</string>
+    <string name="set_b_save_unprotected">Salvați fără cod</string>
+    <string name="set_b_tmdb_left_out">Cheia TMDB nu este inclusă – protejați backupul cu un cod pentru a o include.</string>
+    <string name="set_b_unlock_title_secrets">Partea blocată a backupului</string>
+    <string name="set_b_unlock_secrets">Deblocați</string>
+    <string name="set_b_restore_without_locked">Restaurați fără partea blocată</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">Cheie TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Cheie TMDB: blocată (omisă)</string>
 </resources>

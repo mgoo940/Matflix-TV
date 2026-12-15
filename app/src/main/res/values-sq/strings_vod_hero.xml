@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Shtojca: kthehen të preferuarat dhe shënimet (kjo kopje nuk ka listë shtojcash)</string>
     <string name="set_b_tmdb_key">Çelësi API i TMDB (opsional)</string>
     <string name="set_b_tmdb_key_expl">Për Të ngjashme te filmat e shtesave: rekomandimet e TMDB në vend të zhanreve. Çelës falas nga themoviedb.org (çelës API ose token leximi). Lëreni bosh për të përdorur vetëm shtesat</string>
+    <string name="set_b_lock_expl">Adresat e shtesave dhe çelësi TMDB janë sekrete, ndaj kopja i kyç me një kod. Do t’ju duhet për t’i rikthyer.</string>
+    <string name="set_b_lock_save_with_expl">Me shtesat dhe çelësin TMDB, të kyçura me këtë kod</string>
+    <string name="set_b_save_unprotected">Ruaj pa kod</string>
+    <string name="set_b_tmdb_left_out">Çelësi TMDB nuk përfshihet – mbrojeni kopjen me një kod për ta përfshirë.</string>
+    <string name="set_b_unlock_title_secrets">Pjesa e kyçur e kopjes</string>
+    <string name="set_b_unlock_secrets">Shkyç</string>
+    <string name="set_b_restore_without_locked">Rikthe pa pjesën e kyçur</string>
+    <string name="set_b_restore_logo">Logoja ✓</string>
+    <string name="set_b_restore_tmdb">Çelësi TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Çelësi TMDB: i kyçur (lënë jashtë)</string>
 </resources>

@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Addon: tornano preferiti e visti (questo backup non ha elenco addon)</string>
     <string name="set_b_tmdb_key">Chiave API TMDB (facoltativa)</string>
     <string name="set_b_tmdb_key_expl">Per Altri simili sui film dei componenti aggiuntivi: i consigli di TMDB invece dei generi. Chiave gratuita da themoviedb.org (chiave API o token di lettura). Lascia vuoto per usare solo i componenti aggiuntivi</string>
+    <string name="set_b_lock_expl">Gli indirizzi dei componenti aggiuntivi e la chiave TMDB sono segreti, quindi il backup li blocca con un codice. Ti servirà per ripristinarli.</string>
+    <string name="set_b_lock_save_with_expl">Con i componenti aggiuntivi e la chiave TMDB, bloccati con questo codice</string>
+    <string name="set_b_save_unprotected">Salva senza codice</string>
+    <string name="set_b_tmdb_left_out">Chiave TMDB non inclusa – proteggi il backup con un codice per includerla.</string>
+    <string name="set_b_unlock_title_secrets">Parte bloccata del backup</string>
+    <string name="set_b_unlock_secrets">Sblocca</string>
+    <string name="set_b_restore_without_locked">Ripristina senza la parte bloccata</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">Chiave TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Chiave TMDB: bloccata (esclusa)</string>
 </resources>

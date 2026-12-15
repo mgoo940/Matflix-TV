@@ -108,6 +108,8 @@ class AppContainer(context: Context) {
     /** App-lifetime work that must not hold up the caller (logo matching after a sync). */
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
+    /** The branding logo every screen draws (ui.AppLogo). */
+    val brandLogo by lazy { org.imdtv.iptvtv.data.files.BrandLogoSource(appContext, settings, http, background) }
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }
     val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir, tvCountry = { org.imdtv.iptvtv.data.catalogue.tvCountry() }, chosen = { settings.settings.first().logoCountries }) }
     val logoPack: LogoPackRepository by lazy { LogoPackRepository(db, logoDir) }
@@ -130,7 +132,7 @@ class AppContainer(context: Context) {
     }
 
     val backup: org.imdtv.iptvtv.data.backup.BackupRepository by lazy {
-        org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository, addons, addonFavourites)
+        org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository, addons, addonFavourites, appContext)
     }
 
     val sync: org.imdtv.iptvtv.data.sync.SyncManager by lazy {

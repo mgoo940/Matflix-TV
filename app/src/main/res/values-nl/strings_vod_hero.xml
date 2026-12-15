@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Add-ons: favorieten en gezien-markeringen komen terug (deze back-up heeft geen add-onlijst)</string>
     <string name="set_b_tmdb_key">TMDB API-sleutel (optioneel)</string>
     <string name="set_b_tmdb_key_expl">Voor Meer zoals dit bij add-onfilms: aanbevelingen van TMDB in plaats van genres. Gratis sleutel van themoviedb.org (API-sleutel of leestoken). Laat leeg om alleen de add-ons te gebruiken</string>
+    <string name="set_b_lock_expl">Je add-onadressen en TMDB-sleutel zijn geheim, dus de back-up vergrendelt ze met een code. Die heb je nodig om ze terug te zetten.</string>
+    <string name="set_b_lock_save_with_expl">Met je add-ons en TMDB-sleutel, vergrendeld met deze code</string>
+    <string name="set_b_save_unprotected">Opslaan zonder code</string>
+    <string name="set_b_tmdb_left_out">TMDB-sleutel niet opgenomen – bescherm de back-up met een code om hem op te nemen.</string>
+    <string name="set_b_unlock_title_secrets">Vergrendeld deel van de back-up</string>
+    <string name="set_b_unlock_secrets">Ontgrendelen</string>
+    <string name="set_b_restore_without_locked">Terugzetten zonder het vergrendelde deel</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">TMDB-sleutel ✓</string>
+    <string name="set_b_tmdb_locked">TMDB-sleutel: vergrendeld (weggelaten)</string>
 </resources>

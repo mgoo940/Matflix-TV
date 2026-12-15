@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Add-ons : leurs favoris et vus reviennent (cette sauvegarde n\'a pas de liste d\'add-ons)</string>
     <string name="set_b_tmdb_key">Clé API TMDB (facultatif)</string>
     <string name="set_b_tmdb_key_expl">Pour Plus de titres similaires sur les films des add-ons : les recommandations de TMDB au lieu des genres. Clé gratuite sur themoviedb.org (clé API ou jeton de lecture). Laissez vide pour n’utiliser que les add-ons</string>
+    <string name="set_b_lock_expl">Les adresses de vos add-ons et votre clé TMDB sont secrètes : la sauvegarde les verrouille avec un code. Il vous faudra pour les restaurer.</string>
+    <string name="set_b_lock_save_with_expl">Avec vos add-ons et la clé TMDB, verrouillés par ce code</string>
+    <string name="set_b_save_unprotected">Enregistrer sans code</string>
+    <string name="set_b_tmdb_left_out">Clé TMDB non incluse – protégez la sauvegarde par un code pour l’inclure.</string>
+    <string name="set_b_unlock_title_secrets">Partie verrouillée de la sauvegarde</string>
+    <string name="set_b_unlock_secrets">Déverrouiller</string>
+    <string name="set_b_restore_without_locked">Restaurer sans la partie verrouillée</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">Clé TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Clé TMDB : verrouillée (non restaurée)</string>
 </resources>

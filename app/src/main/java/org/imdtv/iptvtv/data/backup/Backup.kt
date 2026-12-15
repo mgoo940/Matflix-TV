@@ -17,7 +17,11 @@ import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 import org.imdtv.iptvtv.data.settings.withUserGuides
 
-const val BACKUP_VERSION = 1
+/**
+ * 2: [Backup.brandLogo] (the branding logo's address and image) and [Backup.secrets] (the TMDB key, sealed). Older files
+ * read as before: without them, this box keeps its own logo, logo size and key.
+ */
+const val BACKUP_VERSION = 2
 
 class BackupException(message: String, @androidx.annotation.StringRes val resId: Int? = null) : Exception(message) {
     /** The message in the app's language where it has a resource, else the English text. */
@@ -27,7 +31,21 @@ class BackupException(message: String, @androidx.annotation.StringRes val resId:
 /** Backup file (spec §7). Never holds a username or password; enums are stored by name so unknown ones read as defaults. */
 @Serializable
 data class Backup(val version: Int = BACKUP_VERSION, val playlists: List<BPlaylist>, val settings: BSettings,
-                  /** Add-ons (older backups: none). */ val addons: BAddons? = null)
+                  /** Add-ons (older backups: none). */ val addons: BAddons? = null,
+                  /** The branding logo (v2; older backups: none, so a restore keeps this box's logo and logo size). */ val brandLogo: BBrandLogo? = null,
+                  /** [BSecrets] sealed with the backup's passphrase (AddonSeal), as the add-on list; null without one or nothing secret. */ val secrets: String? = null)
+
+/**
+ * The branding logo: the address it was downloaded from (null: picked from a file, or the default) and the image itself,
+ * base64 (PNG or WebP, at most BrandLogo.BACKUP_BYTES), so it comes back even when the address no longer answers.
+ * Both null: the app's own logo. Nothing secret.
+ */
+@Serializable
+data class BBrandLogo(val url: String? = null, val image: String? = null)
+
+/** What only a passphrase-protected backup carries (sealed in [Backup.secrets]); never in a plain part of the file. */
+@Serializable
+data class BSecrets(val tmdbKey: String? = null)
 
 /**
  * The add-ons: the installed list (addresses may hold tokens) sealed with the user's passphrase in a file ([sealed],

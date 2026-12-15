@@ -25,7 +25,8 @@ class Tmdb(private val client: AddonClient, private val key: String, private val
 
     private suspend fun get(path: String, query: String = ""): JsonElement? = withTimeoutOrNull(FETCH_MS) {
         try { client.get(url(path, query), keepSecs = 6 * 3600, headers = headers) }
-        catch (e: CancellationException) { throw e } catch (e: Exception) { warn("TMDB: ${e.message}"); null }
+        // Only the kind of failure: a message could quote the address, and a v3 key is in it.
+        catch (e: CancellationException) { throw e } catch (e: Exception) { warn("TMDB: ${(e as? AddonException)?.message ?: e::class.simpleName}"); null }
     }
 
     suspend fun recommendations(imdbId: String): List<JsonElement> = coroutineScope {

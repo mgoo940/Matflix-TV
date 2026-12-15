@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Eklentiler: favoriler ve izlendi işaretleri geri gelir (bu yedekte eklenti listesi yok)</string>
     <string name="set_b_tmdb_key">TMDB API anahtarı (isteğe bağlı)</string>
     <string name="set_b_tmdb_key_expl">Eklenti filmlerinde Benzerleri için: türler yerine TMDB önerileri. themoviedb.org\'dan ücretsiz anahtar (API anahtarı veya okuma jetonu). Yalnızca eklentileri kullanmak için boş bırakın</string>
+    <string name="set_b_lock_expl">Eklenti adresleriniz ve TMDB anahtarınız gizlidir, bu yüzden yedek onları bir kodla kilitler. Geri yüklemek için gerekecek.</string>
+    <string name="set_b_lock_save_with_expl">Eklentileriniz ve TMDB anahtarıyla, bu kodla kilitli</string>
+    <string name="set_b_save_unprotected">Kodsuz kaydet</string>
+    <string name="set_b_tmdb_left_out">TMDB anahtarı dahil değil – eklemek için yedeği bir kodla koruyun.</string>
+    <string name="set_b_unlock_title_secrets">Yedeğin kilitli kısmı</string>
+    <string name="set_b_unlock_secrets">Kilidi aç</string>
+    <string name="set_b_restore_without_locked">Kilitli kısım olmadan geri yükle</string>
+    <string name="set_b_restore_logo">Logo ✓</string>
+    <string name="set_b_restore_tmdb">TMDB anahtarı ✓</string>
+    <string name="set_b_tmdb_locked">TMDB anahtarı: kilitli (dahil edilmedi)</string>
 </resources>

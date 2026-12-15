@@ -166,7 +166,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             return
         }
         firstRun && page == SetupPage.RESTORE -> {
-            RestorePage(settingsVm, state.error, onRestore = { b, logins -> vm.restoreBackup(b, logins, settingsVm::restoreMessage, settingsVm.restoreAddons.value) }) { settingsVm.cancelRestore(); page = SetupPage.WELCOME; vm.clearError() }
+            RestorePage(settingsVm, state.error, onRestore = { b, logins -> vm.restoreBackup(b, logins, settingsVm::restoreMessage, settingsVm.restoreAddons.value, settingsVm.restoreSecrets.value) }) { settingsVm.cancelRestore(); page = SetupPage.WELCOME; vm.clearError() }
             return
         }
         firstRun && page == SetupPage.FOLLOWER -> {

@@ -515,17 +515,28 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val hasAddons: StateFlow<Boolean> = c.addons.entries.map { it.isNotEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** The opened backup's add-on list, once unlocked with its passphrase. */
     val restoreAddons = MutableStateFlow<List<org.imdtv.iptvtv.data.addons.InstalledAddon>?>(null)
-    /** Opens [b]'s add-on list with [passphrase]; false = wrong passphrase. */
-    suspend fun unlockAddons(b: org.imdtv.iptvtv.data.backup.BAddons, passphrase: String): Boolean =
-        kotlinx.coroutines.withContext(Dispatchers.Default) { c.backup.openAddons(b, passphrase) }?.also { restoreAddons.value = it } != null
+    /** A TMDB key is set: Backup now asks for a passphrase too (the key only goes in a protected backup). */
+    val hasTmdbKey: StateFlow<Boolean> = c.settings.settings.map { it.tmdbKey.isNotBlank() }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The opened backup's secrets (TMDB key), once unlocked with its passphrase. Memory only. */
+    val restoreSecrets = MutableStateFlow<org.imdtv.iptvtv.data.backup.BSecrets?>(null)
+    /** Opens [b]'s locked parts (add-on list, secrets: one passphrase) with [passphrase]; false = wrong passphrase. */
+    suspend fun unlockBackup(b: Backup, passphrase: String): Boolean = kotlinx.coroutines.withContext(Dispatchers.Default) {
+        val list = b.addons?.takeIf { it.sealed != null }?.let { c.backup.openAddons(it, passphrase) ?: return@withContext false }
+        val secrets = b.secrets?.let { c.backup.openSecrets(b, passphrase) ?: return@withContext false }
+        list?.let { restoreAddons.value = it }; secrets?.let { restoreSecrets.value = it }
+        true
+    }
 
-    /** [addonPassphrase]: the add-on list is saved sealed with it; null = without the list. */
+    /** [addonPassphrase]: the add-on list and the TMDB key are saved sealed with it; null = without them (said so for the key). */
     fun backUpNow(addonPassphrase: String? = null) {
         if (restoreRunning.value) return
         backupStatus.value = str(R.string.set_b_saving)
+        val keyLeftOut = addonPassphrase == null && settings.value.tmdbKey.isNotBlank()
         viewModelScope.launch {
-            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create(addonPassphrase)) }, settings.value.backupFolder) }
-            catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
+            backupStatus.value = try {
+                writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create(addonPassphrase)) }, settings.value.backupFolder)
+                    .let { if (keyLeftOut) it + "\n" + str(R.string.set_b_tmdb_left_out) else it }
+            } catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
         }
     }
 
@@ -540,6 +551,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 val backup = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
                 restoreLogins.clear()
                 restoreAddons.value = null
+                restoreSecrets.value = null
                 pendingRestore.value = backup
                 backupStatus.value = null
             } catch (e: BackupException) {
@@ -559,12 +571,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** "\nBranding logo ✓, TMDB key ✓" for what came back of those (never the key itself); empty when neither. */
+    fun restoredExtras(logo: Boolean, secrets: org.imdtv.iptvtv.data.backup.BSecrets?): String =
+        listOfNotNull(str(R.string.set_b_restore_logo).takeIf { logo }, str(R.string.set_b_restore_tmdb).takeIf { !secrets?.tmdbKey.isNullOrBlank() })
+            .takeIf { it.isNotEmpty() }?.joinToString(prefix = "\n").orEmpty()
+
     fun restoreMessage(e: Exception) = (e as? BackupException)?.localized(getApplication()) ?: e.message ?: e::class.simpleName.orEmpty()
 
     /** Typed so far, by playlist index: kept when a restore fails or is cancelled, so it isn't typed again. Memory only. */
     val restoreLogins = androidx.compose.runtime.mutableStateMapOf<Int, Pair<String, String>>()
 
-    fun cancelRestore() { if (!restoreRunning.value) { pendingRestore.value = null; restoreLogins.clear(); restoreAddons.value = null } }
+    fun cancelRestore() { if (!restoreRunning.value) { pendingRestore.value = null; restoreLogins.clear(); restoreAddons.value = null; restoreSecrets.value = null } }
 
     /** [logins] by playlist index; a playlist that needs a login and has none here was skipped by the user. */
     fun restore(b: Backup, logins: Map<Int, Pair<String, String>>) {
@@ -577,9 +594,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 xcLogin = { pl, l -> if (pl.type == org.imdtv.iptvtv.data.db.ProviderType.DISPATCHARR.name) c.dispatcharr.xcLogin(pl.url, l.first, l.second).let { it.username to it.password } else l })
             // Add-ons: the list if it was unlocked, their favourites and progress either way.
             b.addons?.let { c.backup.applyAddons(it, restoreAddons.value, mirror = false) }
+            val secrets = restoreSecrets.value?.also { c.backup.applySecrets(it) }
+            restoreSecrets.value = null
             EpgRefreshWorker.runNow(getApplication(), org.imdtv.iptvtv.work.GuideUpdateReason.RESTORE)
-            backupStatus.value = if (r.failed.isEmpty()) str(R.string.set_b_restored, r.applied, r.skipped)
-                else str(R.string.set_b_restored_failed, r.applied, r.skipped, r.failed.joinToString())
+            backupStatus.value = (if (r.failed.isEmpty()) str(R.string.set_b_restored, r.applied, r.skipped)
+                else str(R.string.set_b_restored_failed, r.applied, r.skipped, r.failed.joinToString())) + restoredExtras(r.logo, secrets)
             pendingRestore.value = null
           } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

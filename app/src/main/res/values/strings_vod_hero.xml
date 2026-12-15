@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Add-ons: their favourites and watched marks come back (this backup has no add-on list)</string>
     <string name="set_b_tmdb_key">TMDB API key (optional)</string>
     <string name="set_b_tmdb_key_expl">For More like this on add-on movies: TMDB\'s recommendations instead of matching genres. A free key from themoviedb.org (API key or read access token). Leave empty to use the add-ons only</string>
+    <string name="set_b_lock_expl">Your add-on addresses and TMDB key are secrets, so the backup keeps them locked with a code. You\'ll need it to restore them.</string>
+    <string name="set_b_lock_save_with_expl">With your add-ons and TMDB key, locked with this code</string>
+    <string name="set_b_save_unprotected">Save without a code</string>
+    <string name="set_b_tmdb_left_out">TMDB key not included – protect the backup with a code to include it.</string>
+    <string name="set_b_unlock_title_secrets">Locked part of the backup</string>
+    <string name="set_b_unlock_secrets">Unlock</string>
+    <string name="set_b_restore_without_locked">Restore without the locked part</string>
+    <string name="set_b_restore_logo">Branding logo ✓</string>
+    <string name="set_b_restore_tmdb">TMDB key ✓</string>
+    <string name="set_b_tmdb_locked">TMDB key: locked (left out)</string>
 </resources>

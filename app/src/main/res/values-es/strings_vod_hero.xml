@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Complementos: vuelven sus favoritos y vistos (esta copia no tiene lista de complementos)</string>
     <string name="set_b_tmdb_key">Clave API de TMDB (opcional)</string>
     <string name="set_b_tmdb_key_expl">Para Más como esto en películas de complementos: recomendaciones de TMDB en lugar de coincidir géneros. Clave gratuita de themoviedb.org (clave API o token de lectura). Déjalo vacío para usar solo los complementos</string>
+    <string name="set_b_lock_expl">Las direcciones de tus complementos y tu clave de TMDB son secretas, así que la copia las guarda bloqueadas con un código. Lo necesitarás para restaurarlas.</string>
+    <string name="set_b_lock_save_with_expl">Con tus complementos y la clave de TMDB, bloqueados con este código</string>
+    <string name="set_b_save_unprotected">Guardar sin código</string>
+    <string name="set_b_tmdb_left_out">Clave de TMDB no incluida: protege la copia con un código para incluirla.</string>
+    <string name="set_b_unlock_title_secrets">Parte bloqueada de la copia</string>
+    <string name="set_b_unlock_secrets">Desbloquear</string>
+    <string name="set_b_restore_without_locked">Restaurar sin la parte bloqueada</string>
+    <string name="set_b_restore_logo">Logotipo ✓</string>
+    <string name="set_b_restore_tmdb">Clave de TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Clave de TMDB: bloqueada (no incluida)</string>
 </resources>

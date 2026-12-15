@@ -30,4 +30,14 @@
     <string name="set_b_addon_marks_only">Addons: voltam favoritos e vistos (esta cópia não tem lista de addons)</string>
     <string name="set_b_tmdb_key">Chave API do TMDB (opcional)</string>
     <string name="set_b_tmdb_key_expl">Para Mais como este em filmes de add-ons: recomendações do TMDB em vez de géneros. Chave gratuita em themoviedb.org (chave API ou token de leitura). Deixe vazio para usar só os add-ons</string>
+    <string name="set_b_lock_expl">Os endereços dos add-ons e a chave do TMDB são secretos, por isso a cópia guarda-os bloqueados com um código. Vai precisar dele para os restaurar.</string>
+    <string name="set_b_lock_save_with_expl">Com os add-ons e a chave do TMDB, bloqueados com este código</string>
+    <string name="set_b_save_unprotected">Guardar sem código</string>
+    <string name="set_b_tmdb_left_out">Chave do TMDB não incluída – proteja a cópia com um código para a incluir.</string>
+    <string name="set_b_unlock_title_secrets">Parte bloqueada da cópia</string>
+    <string name="set_b_unlock_secrets">Desbloquear</string>
+    <string name="set_b_restore_without_locked">Restaurar sem a parte bloqueada</string>
+    <string name="set_b_restore_logo">Logótipo ✓</string>
+    <string name="set_b_restore_tmdb">Chave do TMDB ✓</string>
+    <string name="set_b_tmdb_locked">Chave do TMDB: bloqueada (não incluída)</string>
 </resources>

@@ -24,7 +24,7 @@ import org.imdtv.iptvtv.data.settings.SettingsRepository
 data class RestoreResult(val applied: Int, val skipped: Int)
 
 /** [failed]: playlists not restored, each with why. */
-class BackupResult(val applied: Int, val skipped: Int, val failed: List<String>)
+class BackupResult(val applied: Int, val skipped: Int, val failed: List<String>, /** The backup's branding logo was put back. */ val logo: Boolean = false)
 
 /**
  * [added]: new playlists' ids (they need a guide import); [failed]: playlists that couldn't be downloaded, with why;
@@ -38,14 +38,59 @@ class BackupRepository(
     private val providers: ProviderRepository,
     private val addons: org.imdtv.iptvtv.data.addons.AddonRepository? = null,
     private val addonFavourites: org.imdtv.iptvtv.data.addons.AddonFavourites? = null,
+    /** For the branding logo's copy in app storage. */
+    private val context: android.content.Context? = null,
 ) {
-    /** [addonPassphrase]: the add-on list goes in sealed with it; null = without the list (favourites and progress still go). */
-    suspend fun create(addonPassphrase: String? = null): Backup = Backup(
-        // shortcut: media servers (Plex, Jellyfin) aren't in file backups (a backup holds no logins, they have no form to ask for one); add them again after a restore.
-        playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { export(it) },
-        settings = BSettings.of(settings.settings.first()),
-        addons = addonSection(sealWith = addonPassphrase, plain = false),
-    )
+    /**
+     * [addonPassphrase]: the add-on list and the secrets (TMDB key) go in sealed with it; null = without them (favourites,
+     * progress and the branding logo still go).
+     */
+    suspend fun create(addonPassphrase: String? = null): Backup {
+        val s = settings.settings.first()
+        return Backup(
+            // shortcut: media servers (Plex, Jellyfin) aren't in file backups (a backup holds no logins, they have no form to ask for one); add them again after a restore.
+            playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { export(it) },
+            settings = BSettings.of(s),
+            addons = addonSection(sealWith = addonPassphrase, plain = false),
+            brandLogo = brandLogoSection(s),
+            secrets = addonPassphrase?.let { pass -> s.tmdbKey.takeIf { it.isNotBlank() }?.let { AddonSeal.seal(secretsJson.encodeToString(BSecrets.serializer(), BSecrets(it)), pass) } },
+        )
+    }
+
+    private val secretsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    /** The branding logo in use: its address and its image (re-encoded small); both null for the app's own logo. */
+    private suspend fun brandLogoSection(s: org.imdtv.iptvtv.data.settings.AppSettings): BBrandLogo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val image = org.imdtv.iptvtv.data.files.BrandLogo.existing(s.brandLogoPath)
+            ?.let { runCatching { org.imdtv.iptvtv.data.files.BrandLogo.exportForBackup(it) }.getOrNull() }
+            ?.let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+        BBrandLogo(s.brandLogoUrl, image)
+    }
+
+    /** [b]'s secrets opened with [passphrase]; null for a wrong one (or none in the file). */
+    fun openSecrets(b: Backup, passphrase: String): BSecrets? =
+        b.secrets?.let { AddonSeal.open(it, passphrase) }?.let { runCatching { secretsJson.decodeFromString(BSecrets.serializer(), it) }.getOrNull() }
+
+    /** Puts the opened secrets back (a key the file lacks keeps this box's). */
+    suspend fun applySecrets(s: BSecrets) {
+        s.tmdbKey?.takeIf { it.isNotBlank() }?.let { k -> settings.update { it.copy(tmdbKey = k) } }
+    }
+
+    /**
+     * The backup's branding logo: its image copied into app storage (else its address, downloaded when it next shows:
+     * BrandLogoSource), or the app's own logo when the backup had that. Every screen follows the setting at once.
+     */
+    suspend fun applyBrandLogo(b: BBrandLogo): Boolean {
+        val ctx = context ?: return false
+        val bytes = b.image?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull() }
+        val path = bytes?.let { runCatching { org.imdtv.iptvtv.data.files.BrandLogo.save(ctx) { java.io.ByteArrayInputStream(it) } }.getOrNull() }
+        if (path == null && b.url == null) {
+            if (b.image != null) return false // an image that didn't decode: keep this box's logo
+            settings.update { it.copy(brandLogoPath = null, brandLogoUrl = null) }
+            org.imdtv.iptvtv.data.files.BrandLogo.clear(ctx)
+        } else settings.update { it.copy(brandLogoPath = path, brandLogoUrl = b.url) }
+        return true
+    }
 
     private val addonListSer = kotlinx.serialization.builtins.ListSerializer(org.imdtv.iptvtv.data.addons.InstalledAddon.serializer())
     private val addonJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -170,11 +215,12 @@ class BackupRepository(
                 failed += "${pl.name} (${message(e)})"
             }
         }
-        restoreSettings(b.settings)
+        restoreSettings(b.settings, keepLogoSize = b.brandLogo == null)
+        val logo = b.brandLogo?.let { applyBrandLogo(it) } ?: false
         // The first one added is in use, and may be one the backup has switched off.
         val all = db.providerDao().all()
         if (all.find { it.id == providers.activeProviderId.first() }?.enabled == false) all.filter { it.enabled }.minByOrNull { it.type.mediaServer }?.let { providers.setActive(it.id) }
-        return BackupResult(applied, skipped, failed)
+        return BackupResult(applied, skipped, failed, logo)
     }
 
     /** The backup plus each playlist's login (M3U: the one in its address), for a sync follower. */
@@ -366,8 +412,14 @@ class BackupRepository(
         return RestoreResult(applied, skipped)
     }
 
-    suspend fun restoreSettings(s: BSettings) {
-        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbKey = it.tmdbKey) }
+    /**
+     * The branding logo and the TMDB key stay as they are here (they come back from their own parts: applyBrandLogo,
+     * applySecrets), as do this box's folders and passwords. [keepLogoSize]: an older backup, with no logo part, keeps
+     * this box's logo size too.
+     */
+    suspend fun restoreSettings(s: BSettings, keepLogoSize: Boolean = false) {
+        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbKey = it.tmdbKey,
+            brandLogoPath = it.brandLogoPath, brandLogoUrl = it.brandLogoUrl).let { n -> if (keepLogoSize) n.copy(brandLogoScale = it.brandLogoScale) else n } }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()
         val opts = org.imdtv.iptvtv.data.repo.MergeOptions(m.mergeChannels, m.mergeAcross, m.mergeBy == org.imdtv.iptvtv.data.settings.MergeBy.RESOLUTION)

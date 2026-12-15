@@ -211,8 +211,8 @@ private fun BrandLogoRow(vm: SettingsViewModel, s: AppSettings) {
                 when {
                     url != null -> AsyncImage(url, null, m, alignment = Alignment.CenterStart, contentScale = ContentScale.Fit,
                         onError = { previewFailed = true }, onSuccess = { previewFailed = false })
-                    current != null -> AsyncImage(current, null, m, alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
-                    else -> Image(painterResource(R.drawable.logo), null, m, alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
+                    // The logo in use, as every screen shows it (the custom one, else the app's own).
+                    else -> org.imdtv.iptvtv.ui.AppLogo(m)
                 }
             }
             Text(status ?: if (previewFailed) stringResource(R.string.set_a_brand_logo_preview_failed) else stringResource(R.string.set_a_brand_logo_preview),

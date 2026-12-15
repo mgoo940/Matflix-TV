@@ -60,7 +60,7 @@ class TopBarLayoutTest {
             CompositionLocalProvider(LocalDensity provides density,
                 androidx.tv.material3.LocalTextStyle provides androidx.tv.material3.LocalTextStyle.current.copy(fontFamily = Inter)) {
                 Box(Modifier.size(960.dp, 540.dp)) {
-                    TopBar(null, scale, { TopNav(Tab.LIVE, {}, items = tabs.map(styles), trailing = false, idleAlpha = .45f) },
+                    TopBar(scale, { TopNav(Tab.LIVE, {}, items = tabs.map(styles), trailing = false, idleAlpha = .45f) },
                         { TopClock(showClock = true, dateUnder = true, pingMs = 29) }, Modifier.padding(start = 24.dp, top = 22.dp, end = 24.dp))
                 }
             }

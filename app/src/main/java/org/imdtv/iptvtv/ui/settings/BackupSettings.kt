@@ -53,22 +53,25 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
 
     status?.let { Text(it, fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(bottom = 8.dp)) }
     // With add-ons: a passphrase first (their addresses may hold personal tokens), or a backup without their list.
+    // A TMDB key likewise: it only goes in a backup protected with the passphrase.
     val hasAddons by vm.hasAddons.collectAsState()
+    val hasKey by vm.hasTmdbKey.collectAsState()
     var askPass by remember { mutableStateOf(false) }
     var pass by remember { mutableStateOf("") }
     SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) {
-        if (hasAddons) { pass = ""; askPass = !askPass } else vm.backUpNow()
+        if (hasAddons || hasKey) { pass = ""; askPass = !askPass } else vm.backUpNow()
     }
     if (askPass) {
         BackHandler { askPass = false }
-        Text(stringResource(R.string.set_b_addon_pass_expl), fontSize = 13.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(if (hasKey) R.string.set_b_lock_expl else R.string.set_b_addon_pass_expl), fontSize = 13.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(top = 4.dp))
         EditRow(stringResource(R.string.set_b_addon_pass), stringResource(R.string.set_b_addon_pass_min, org.imdtv.iptvtv.data.backup.AddonSeal.MIN_LENGTH),
             if (pass.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", pass, keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true) { pass = it }
         val ok = pass.length >= org.imdtv.iptvtv.data.backup.AddonSeal.MIN_LENGTH
-        SettingRow(stringResource(R.string.set_b_addon_save_with), if (ok) stringResource(R.string.set_b_addon_save_with_expl) else stringResource(R.string.set_b_addon_pass_min, org.imdtv.iptvtv.data.backup.AddonSeal.MIN_LENGTH), null) {
+        SettingRow(stringResource(R.string.set_b_addon_save_with), if (ok) stringResource(if (hasKey) R.string.set_b_lock_save_with_expl else R.string.set_b_addon_save_with_expl) else stringResource(R.string.set_b_addon_pass_min, org.imdtv.iptvtv.data.backup.AddonSeal.MIN_LENGTH), null) {
             if (ok) { askPass = false; park(); vm.backUpNow(pass) }
         }
-        SettingRow(stringResource(R.string.set_b_addon_save_without), stringResource(R.string.set_b_addon_save_without_expl), null) { askPass = false; park(); vm.backUpNow(null) }
+        SettingRow(stringResource(if (hasKey) R.string.set_b_save_unprotected else R.string.set_b_addon_save_without),
+            if (hasKey) stringResource(R.string.set_b_tmdb_left_out) else stringResource(R.string.set_b_addon_save_without_expl), null) { askPass = false; park(); vm.backUpNow(null) }
     }
     SettingRow(stringResource(R.string.set_b_backup_folder), stringResource(R.string.set_b_backup_folder_expl), settings.backupFolder?.substringAfterLast('/') ?: stringResource(R.string.set_b_downloads),
         Modifier.focusRequester(folderRow)) { listing = false; browsing = BrowseMode.SAVE }
@@ -153,22 +156,23 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
             }, modifier = Modifier.padding(top = 8.dp).width(240.dp), done = stringResource(R.string.set_b_phone_done_login))
         }
         }
-    } else if (b.addons?.sealed != null && !addonsDone) {
-        // The add-ons' list is sealed with the passphrase set when backing up.
+    } else if ((b.addons?.sealed != null || b.secrets != null) && !addonsDone) {
+        // The add-ons' list and the TMDB key are sealed with the passphrase set when backing up.
+        val secrets = b.secrets != null
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         var pass by remember { mutableStateOf("") }
         var wrong by remember { mutableStateOf(false) }
         var opening by remember { mutableStateOf(false) }
-        Text(stringResource(R.string.set_b_addon_unlock_title), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(if (secrets) R.string.set_b_unlock_title_secrets else R.string.set_b_addon_unlock_title), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
         EditRow(stringResource(R.string.set_b_addon_pass), stringResource(R.string.set_b_addon_unlock_expl), if (pass.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", pass,
             Modifier.focusRequester(firstRow), keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true) { pass = it; wrong = false }
         if (wrong) Text(stringResource(R.string.set_b_addon_wrong_pass), fontSize = 13.sp, color = Color(0xFFFF8A80))
-        SettingRow(stringResource(R.string.set_b_addon_unlock), if (opening) stringResource(R.string.live_looking) else stringResource(R.string.set_b_addon_unlock_go), null, busy = opening) {
+        SettingRow(stringResource(if (secrets) R.string.set_b_unlock_secrets else R.string.set_b_addon_unlock), if (opening) stringResource(R.string.live_looking) else stringResource(R.string.set_b_addon_unlock_go), null, busy = opening) {
             if (opening || pass.isEmpty()) return@SettingRow
             opening = true
-            scope.launch { val ok = vm.unlockAddons(b.addons, pass); opening = false; if (ok) { park(); addonsDone = true } else wrong = true }
+            scope.launch { val ok = vm.unlockBackup(b, pass); opening = false; if (ok) { park(); addonsDone = true } else wrong = true }
         }
-        SettingRow(stringResource(R.string.set_b_addon_restore_without), stringResource(R.string.set_b_addon_restore_without_expl), null) { park(); addonsDone = true }
+        SettingRow(stringResource(if (secrets) R.string.set_b_restore_without_locked else R.string.set_b_addon_restore_without), stringResource(R.string.set_b_addon_restore_without_expl), null) { park(); addonsDone = true }
     } else {
         val left = asks.filter { it !in logins }.map { b.playlists[it].name }
         SettingRow(stringResource(R.string.set_b_restore_now), if (left.isEmpty()) stringResource(R.string.set_b_restore_now_expl)
@@ -182,6 +186,11 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
                 else -> stringResource(R.string.set_b_addon_marks_only)
             }, fontSize = 13.sp, color = LocalTheme.current.colors.muted)
         }
+        // The branding logo and the TMDB key (never shown): what comes back, or that the key stays locked.
+        val opened = vm.restoreSecrets.collectAsState().value
+        listOfNotNull(stringResource(R.string.set_b_restore_logo).takeIf { b.brandLogo != null },
+            when { !opened?.tmdbKey.isNullOrBlank() -> stringResource(R.string.set_b_restore_tmdb); b.secrets != null -> stringResource(R.string.set_b_tmdb_locked); else -> null })
+            .takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(), fontSize = 13.sp, color = LocalTheme.current.colors.muted) }
         SettingRow(stringResource(R.string.set_b_cancel), stringResource(R.string.set_b_change_nothing), null) { onCancel() }
     }
 }

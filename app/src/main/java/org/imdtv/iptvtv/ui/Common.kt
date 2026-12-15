@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Icon
@@ -352,10 +353,26 @@ fun OpenOnTap(interaction: androidx.compose.foundation.interaction.InteractionSo
     }
 }
 
-/** The app's logo (res/drawable-xhdpi/logo.png, rendered from art/mark.svg). */
+/** The custom branding logo in use (data.files.BrandLogoSource), or null for the app's own. Provided once, at the root. */
+val LocalBrandLogo = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.graphics.ImageBitmap?> { null }
+
+/**
+ * THE branding logo, wherever the app shows one (top bar, categories panels, Settings, setup, Retro): the custom logo
+ * when one is set and loaded, else the app's own (res/drawable-xhdpi/logo.png, from art/mark.svg). It fills [modifier]'s
+ * box, aspect kept, pinned to the start like the top bar's; a change (Apply, Reset, a restore) fades over once. The
+ * launcher icon, banner and opening animation are not this.
+ */
 @Composable
-fun AppLogo(modifier: Modifier = Modifier) =
-    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(org.imdtv.iptvtv.R.drawable.logo), contentDescription = null, modifier = modifier)
+fun AppLogo(modifier: Modifier = Modifier) {
+    val custom = LocalBrandLogo.current
+    androidx.compose.animation.Crossfade(custom, modifier, label = "brandLogo") { img ->
+        val m = Modifier.fillMaxSize()
+        if (img == null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(org.imdtv.iptvtv.R.drawable.logo), null, m,
+            alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        else androidx.compose.foundation.Image(remember(img) { androidx.compose.ui.graphics.painter.BitmapPainter(img, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }, null, m,
+            alignment = Alignment.CenterStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    }
+}
 
 /** The small bottom information bar ("Press ↩ to exit application", "5 channels hidden"); the caller places and times it. */
 @Composable
