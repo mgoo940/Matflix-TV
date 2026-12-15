@@ -105,4 +105,33 @@ class BrandingBackupTest {
         assertEquals(1.5f, s.brandLogoScale)
         assertEquals(key, s.tmdbKey)
     }
+
+    @Test fun syncSendsTheLogoAndKeyToFollowers() = runTest {
+        val master = env(); master.customLogo()
+        val follower = env()
+        suspend fun snap() = org.imdtv.iptvtv.data.sync.decodeSnapshot(org.imdtv.iptvtv.data.sync.encodeSnapshot(master.backup.syncSnapshot()))
+        follower.backup.mirror(snap()) { }
+        val s = follower.settings.settings.first()
+        assertNotNull(BrandLogo.existing(s.brandLogoPath))
+        assertEquals("https://logo.example/brand.png", s.brandLogoUrl)
+        assertEquals(1.5f, s.brandLogoScale)
+        assertEquals(key, s.tmdbKey)
+        // The same logo again: no new copy.
+        follower.backup.mirror(snap()) { }
+        assertEquals(s.brandLogoPath, follower.settings.settings.first().brandLogoPath)
+        // The master clears its key and logo: so does the follower.
+        master.settings.update { it.copy(tmdbKey = "", brandLogoPath = null, brandLogoUrl = null) }
+        follower.backup.mirror(snap()) { }
+        val f = follower.settings.settings.first()
+        assertEquals("", f.tmdbKey); assertNull(f.brandLogoPath); assertNull(f.brandLogoUrl)
+    }
+
+    @Test fun anOlderMastersSnapshotKeepsTheFollowersOwn() = runTest {
+        val follower = env(); follower.customLogo()
+        val before = follower.settings.settings.first()
+        val old = org.imdtv.iptvtv.data.sync.SyncSnapshot(follower.backup.create(null).copy(brandLogo = null), emptyList())
+        follower.backup.mirror(old) { }
+        val s = follower.settings.settings.first()
+        assertEquals(before.brandLogoPath, s.brandLogoPath); assertEquals(key, s.tmdbKey)
+    }
 }

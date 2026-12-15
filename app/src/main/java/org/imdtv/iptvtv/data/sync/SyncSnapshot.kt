@@ -12,7 +12,9 @@ data class SLogin(val username: String, val password: String,
 
 /** What a master sends a follower: the backup plus the logins a backup never holds, and [active] = the playlist in use (index). Only ever sent encrypted. */
 @Serializable
-data class SyncSnapshot(val backup: Backup, val logins: List<SLogin?>, val active: Int? = null)
+data class SyncSnapshot(val backup: Backup, val logins: List<SLogin?>, val active: Int? = null,
+    /** The master's secrets as they are (TMDB key): the snapshot is only ever sent encrypted. Older masters send none (the follower keeps its own). */
+    val secrets: org.imdtv.iptvtv.data.backup.BSecrets? = null)
 
 private val syncJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 

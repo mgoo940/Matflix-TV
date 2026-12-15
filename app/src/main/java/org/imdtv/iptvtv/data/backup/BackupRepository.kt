@@ -83,6 +83,12 @@ class BackupRepository(
     suspend fun applyBrandLogo(b: BBrandLogo): Boolean {
         val ctx = context ?: return false
         val bytes = b.image?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull() }
+        // Already this logo (each sync sends it again): no new copy, so screens don't redraw it.
+        val now = settings.settings.first()
+        val here = org.imdtv.iptvtv.data.files.BrandLogo.existing(now.brandLogoPath)
+        // A copy of the same address here stays when the image didn't come (the sender's copy is gone): it's that logo.
+        if (now.brandLogoUrl == b.url && (if (bytes == null) b.image == null && (here == null || b.url != null) else here != null &&
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { here.readBytes() }.contentEquals(bytes))) return true
         val path = bytes?.let { runCatching { org.imdtv.iptvtv.data.files.BrandLogo.save(ctx) { java.io.ByteArrayInputStream(it) } }.getOrNull() }
         if (path == null && b.url == null) {
             if (b.image != null) return false // an image that didn't decode: keep this box's logo
@@ -227,14 +233,16 @@ class BackupRepository(
     suspend fun syncSnapshot(): org.imdtv.iptvtv.data.sync.SyncSnapshot {
         val all = db.providerDao().all()
         val active = providers.activeProviderId.first()
+        val s = settings.settings.first()
         return org.imdtv.iptvtv.data.sync.SyncSnapshot(
-            // The add-on list goes as it is: the snapshot is only ever sent encrypted, as the logins with it.
-            Backup(playlists = all.map { export(it) }, settings = BSettings.of(settings.settings.first()), addons = addonSection(sealWith = null, plain = true)),
+            // The add-on list and the TMDB key go as they are: the snapshot is only ever sent encrypted, as the logins with it.
+            Backup(playlists = all.map { export(it) }, settings = BSettings.of(s), addons = addonSection(sealWith = null, plain = true), brandLogo = brandLogoSection(s)),
             all.map { p ->
                 if (p.type == ProviderType.M3U) m3uLogin(p.url)?.let { org.imdtv.iptvtv.data.sync.SLogin(it.username, it.password) }
                 else p.username?.let { org.imdtv.iptvtv.data.sync.SLogin(it, p.password.orEmpty(), p.dvrKey.ifBlank { null }) }
             },
             all.indexOfFirst { it.id == active }.takeIf { it >= 0 },
+            org.imdtv.iptvtv.data.backup.BSecrets(s.tmdbKey.ifBlank { null }),
         )
     }
 
@@ -266,6 +274,9 @@ class BackupRepository(
         restoreSettings(s.backup.settings)
         // The master's add-ons (an older master sends none: this box's stay as they are).
         s.backup.addons?.let { applyAddons(it, it.plain, mirror = true) }
+        // The master's branding logo and TMDB key (an older master sends neither: this box's stay). A master without a key clears this box's.
+        s.backup.brandLogo?.let { applyBrandLogo(it) }
+        s.secrets?.let { k -> settings.update { it.copy(tmdbKey = k.tmdbKey.orEmpty()) } }
         return MirrorResult(keep.filter { it !in before }, failed, guideInputs() != guideBefore)
     }
 
