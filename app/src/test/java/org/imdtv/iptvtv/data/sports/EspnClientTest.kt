@@ -46,6 +46,20 @@ class EspnClientTest {
         assertEquals(1, asked.size)
     }
 
+    @Test fun oneEspnHostRefusingAsksTheOtherAndKeepsGoing() = runBlocking {
+        val refused = "site.web.api.espn.com"
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val url = chain.request().url.toString(); asked += url
+            val no = chain.request().url.host == refused
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (no) 403 else 200).message("OK")
+                .body((if (no) "<HTML>Access Denied</HTML>" else """{"events":[],"children":[]}""").toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val espn = EspnClient(http, Json, kotlin.io.path.createTempDirectory("espn").toFile())
+        repeat(2) { assertTrue(espn.day(listOf(pl), LocalDate.now()) != null) }
+        assertEquals(4, asked.size) // each day: the refused host, then the other; no pause
+        assertTrue(asked.count { "://site.api.espn.com/" in it } == 2)
+    }
+
     @Test fun aBusyBoxingDayShowsEveryCard() = runBlocking {
         val day = LocalDate.now()
         fun card(n: Int, d: LocalDate = day) = """{"idEvent":"$n","strEvent":"A$n vs B$n","intRound":"$n","strSeason":"2026","dateEvent":"$d","strTimestamp":"${d}T20:00:00","strTime":"20:00:00","strStatus":"NS"}"""

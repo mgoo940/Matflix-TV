@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- #67: the TV home screen's Play Next row (this app's own cards only). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <!-- Start on boot: a background activity start needs "Display over other apps". -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -75,5 +77,6 @@
 
         <!-- Install results for one-click updates (our own PendingIntent). -->
         <receiver android:name=".data.update.UpdateReceiver" android:exported="false" />
+        <provider android:name=".home.HomeArtProvider" android:authorities="${applicationId}.homeart" android:exported="true" />
     </application>
 </manifest>

@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">Op %1$s om %2$s</string>
     <string name="sports_not_on_tv">Nu op geen van jouw zenders</string>
     <string name="sports_where_to_watch">Waar te kijken</string>
+    <string name="sports_find_channel">🔍 Zoek een ander kanaal</string>
     <string name="sports_recent_form">Recente vorm</string>
     <string name="sports_subs">Wissels</string>
     <string name="sports_lineup_soon">Opstellingen verschijnen ongeveer een uur voor de aftrap.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">SportsHub tonen</string>
     <string name="sports_show_tab_expl">Het SportsHub-tabblad in het bovenmenu. Uitslagen worden alleen opgehaald terwijl het open is.</string>
+    <string name="sports_spoiler_free">Spoilervrij</string>
+    <string name="sports_spoiler_free_expl">Verberg scores, uitslagen, wedstrijdmomenten en recente vorm</string>
+    <string name="sports_reminders">Wedstrijdherinneringen</string>
+    <string name="sports_reminders_expl">Een melding 5 minuten voordat een gevolgd team speelt, met Kijken als de gids het uitzendt. Scores worden dan opgehaald zolang de app open is</string>
+    <string name="sports_reminder_body">%1$s begint om %2$s</string>
+    <string name="sports_reminder_match">Wedstrijddetails</string>
     <string name="sports_preview_fade">Voorbeeld laten vervagen</string>
     <string name="sports_preview_fade_expl">Laat het voorbeeld vervagen in de achtergrond, zoals de tv-gids. Uit: een kader.</string>
     <string name="sports_sports_title">Sporten</string>
@@ -87,6 +94,8 @@
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handbal</string>
     <string name="sports_sport_gaelic">Gaelic games</string>
+    <string name="sports_sport_wrestling">Worstelen</string>
+    <string name="sports_sport_lacrosse">Lacrosse</string>
     <string name="sports_sport_baseball">Honkbal</string>
     <string name="sports_sport_rugby_league">Rugby league</string>
     <string name="sports_sport_aussie_rules">Australian football</string>

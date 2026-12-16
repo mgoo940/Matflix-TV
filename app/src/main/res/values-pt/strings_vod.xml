@@ -100,6 +100,11 @@
 
     <string name="vod_rec_status_scheduled">Agendada</string>
     <string name="vod_rec_status_recording">A gravar · termina %1$s</string>
+    <string name="vod_rec_status_saving">A guardar do catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">A transferência de %1$s foi interrompida. Retomar?</string>
+    <string name="vod_rec_resume">Retomar transferência</string>
+    <string name="vod_rec_not_now">Agora não</string>
+    <string name="vod_rec_reason_cant_resume">Parado — o fornecedor não consegue retomar esta transferência</string>
     <string name="vod_rec_status_stopped">Parada</string>
     <string name="vod_rec_status_failed">Falhou</string>
     <string name="vod_rec_reason_app_closed">Parada — a aplicação foi fechada</string>

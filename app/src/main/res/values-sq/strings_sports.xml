@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">Në %1$s në %2$s</string>
     <string name="sports_not_on_tv">Tani nuk është në asnjë nga kanalet e tua</string>
     <string name="sports_where_to_watch">Ku mund ta shikosh</string>
+    <string name="sports_find_channel">🔍 Gjej një kanal tjetër</string>
     <string name="sports_recent_form">Forma e fundit</string>
     <string name="sports_subs">Zëvendësuesit</string>
     <string name="sports_lineup_soon">Formacionet shfaqen rreth një orë para fillimit.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Kriket</string>
     <string name="sports_show_tab">Shfaq SportsHub</string>
     <string name="sports_show_tab_expl">Skeda SportsHub në menynë e sipërme. Rezultatet merren vetëm kur është e hapur.</string>
+    <string name="sports_spoiler_free">Pa spoiler</string>
+    <string name="sports_spoiler_free_expl">Fshih rezultatet, ngjarjet e ndeshjes dhe formën e fundit</string>
+    <string name="sports_reminders">Kujtesa ndeshjesh</string>
+    <string name="sports_reminders_expl">Një njoftim 5 minuta para se të luajë një ekip që ndiqni, me Shiko kur udhëzuesi e shfaq. Rezultatet merren ndërsa aplikacioni është i hapur</string>
+    <string name="sports_reminder_body">%1$s fillon në %2$s</string>
+    <string name="sports_reminder_match">Detajet e ndeshjes</string>
     <string name="sports_preview_fade">Zbehja e parapamjes</string>
     <string name="sports_preview_fade_expl">Parapamja zbehet në sfond, si udhëzuesi TV. Joaktiv: një kuti me kornizë.</string>
     <string name="sports_sports_title">Sportet</string>
@@ -87,6 +94,8 @@
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Hendboll</string>
     <string name="sports_sport_gaelic">Sporte galike</string>
+    <string name="sports_sport_wrestling">Mundje</string>
+    <string name="sports_sport_lacrosse">Lakros</string>
     <string name="sports_sport_baseball">Bejsboll</string>
     <string name="sports_sport_rugby_league">Regbi ligë</string>
     <string name="sports_sport_aussie_rules">Futboll australian</string>

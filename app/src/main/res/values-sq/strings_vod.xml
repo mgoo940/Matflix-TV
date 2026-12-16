@@ -107,6 +107,11 @@
     <!-- Recording: list -->
     <string name="vod_rec_status_scheduled">I planifikuar</string>
     <string name="vod_rec_status_recording">Po regjistrohet · mbaron %1$s</string>
+    <string name="vod_rec_status_saving">Po ruhet nga catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">Shkarkimi i %1$s u ndërpre. Të vazhdohet?</string>
+    <string name="vod_rec_resume">Vazhdo shkarkimin</string>
+    <string name="vod_rec_not_now">Jo tani</string>
+    <string name="vod_rec_reason_cant_resume">U ndal — ofruesi nuk mund ta vazhdojë këtë shkarkim</string>
     <string name="vod_rec_status_stopped">I ndalur</string>
     <string name="vod_rec_status_failed">Dështoi</string>
     <string name="vod_rec_reason_app_closed">Ndalur — aplikacioni u mbyll</string>

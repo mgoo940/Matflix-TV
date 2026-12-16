@@ -100,6 +100,11 @@
 
     <string name="vod_rec_status_scheduled">Programmata</string>
     <string name="vod_rec_status_recording">Registrazione · termina %1$s</string>
+    <string name="vod_rec_status_saving">Salvataggio dal catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">Il download di %1$s si è interrotto. Riprendere?</string>
+    <string name="vod_rec_resume">Riprendi download</string>
+    <string name="vod_rec_not_now">Non ora</string>
+    <string name="vod_rec_reason_cant_resume">Interrotto — il fornitore non può riprendere questo download</string>
     <string name="vod_rec_status_stopped">Interrotta</string>
     <string name="vod_rec_status_failed">Non riuscita</string>
     <string name="vod_rec_reason_app_closed">Interrotta — l\'app è stata chiusa</string>

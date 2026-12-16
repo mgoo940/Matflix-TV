@@ -92,6 +92,11 @@
     </plurals>
     <string name="vod_rec_status_scheduled">Προγραμματισμένη</string>
     <string name="vod_rec_status_recording">Εγγραφή · λήγει %1$s</string>
+    <string name="vod_rec_status_saving">Αποθήκευση από catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">Η λήψη του %1$s διακόπηκε. Συνέχεια;</string>
+    <string name="vod_rec_resume">Συνέχεια λήψης</string>
+    <string name="vod_rec_not_now">Όχι τώρα</string>
+    <string name="vod_rec_reason_cant_resume">Σταμάτησε — ο πάροχος δεν μπορεί να συνεχίσει αυτή τη λήψη</string>
     <string name="vod_rec_status_stopped">Διακόπηκε</string>
     <string name="vod_rec_status_failed">Απέτυχε</string>
     <string name="vod_rec_reason_app_closed">Διακόπηκε — η εφαρμογή έκλεισε</string>

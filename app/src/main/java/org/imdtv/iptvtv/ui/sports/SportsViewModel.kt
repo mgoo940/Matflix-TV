@@ -50,6 +50,12 @@ data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean)
 /** The box's big cards: the favourite teams' games, then the game [picked] below them. */
 internal fun boxGames(heroes: List<Game>, picked: Game?) = if (picked == null || heroes.any { it.id == picked.id }) heroes else heroes + picked
 
+/** Game reminders (#96) pop up this long before kick-off. */
+const val REMIND_BEFORE_GAME = 5 * 60_000L
+
+/** A game worth a reminder: still to start, at a known time, one of [keys]' teams playing (race weekends left out: every session would remind). */
+internal fun remindable(g: Game, keys: Set<String>) = g.state == GameState.PRE && g.timed && g.race == null && keys.any(g::has)
+
 class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
     private val espn by lazy { EspnClient(c.http, c.json, java.io.File(app.cacheDir, "espn")) }
@@ -83,6 +89,25 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private fun dayLeagues(s: List<Sport>) = LEAGUES.filter { it.sport in s }.filter { !it.optIn || it.id in settings.value.sportsLeagues }
 
     fun day(): LocalDate = LocalDate.now().plusDays(dayOffset.value.toLong())
+
+    /** SportsHub › Game reminders (#96): the followed team's game whose popup shows; answering clears it. */
+    val dueGame = MutableStateFlow<Game?>(null)
+    // shortcut: kept in memory, so a restart before kick-off reminds again; persist it if that annoys anyone.
+    private val reminded = HashSet<String>()
+
+    /** While the app is open with reminders on: today's games of followed teams, each one's popup [REMIND_BEFORE_GAME] before it starts. */
+    suspend fun watchReminders() {
+        while (true) {
+            val keys = settings.value.sportsTeams.map { org.imdtv.iptvtv.data.sports.favouriteTeamKey(it) }.toSet()
+            val sports = Sport.entries.filter { sp -> keys.any { it.startsWith(sp.key + ":") } }
+            val now = System.currentTimeMillis()
+            val next = (if (keys.isEmpty()) null else runCatching { espn.day(dayLeagues(sports), LocalDate.now()) }.getOrNull())?.value.orEmpty()
+                .filter { g -> remindable(g, keys) && g.id !in reminded }.sortedBy { it.start }
+            next.firstOrNull { it.start - REMIND_BEFORE_GAME <= now }?.takeIf { dueGame.value == null }?.let { reminded += it.id; dueGame.value = it }
+            val wait = next.firstOrNull { it.id !in reminded }?.let { it.start - REMIND_BEFORE_GAME - now } ?: (30 * 60_000L)
+            delay(wait.coerceIn(30_000L, 30 * 60_000L))
+        }
+    }
 
     suspend fun warm(strip: List<String>) {
         c.providerRepository.activeProviderId.first()?.let { c.search.warm(it, strip, listOf(org.imdtv.iptvtv.data.model.Kind.LIVE)) }
@@ -208,7 +233,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         val nascar = g.league.sport == org.imdtv.iptvtv.data.sports.Sport.NASCAR
         val tennis = g.league.sport == org.imdtv.iptvtv.data.sports.Sport.TENNIS
         val sdb = g.league.sdbWords?.takeIf { race != null }
-        val names = when { sdb != null -> sdb.toSet(); nascar -> listOf("nascar"); tennis -> teamNames(g.home) + "tennis"; golf -> listOf("golf") + race!!.place; race != null -> listOf("formula 1", "f1", "grand prix"); else -> teamNames(g.home) }
+        val names = when { sdb != null -> sdb.toSet(); nascar -> listOf("nascar"); tennis -> teamNames(g.home) + "tennis"; golf -> listOf("golf") + race!!.place; race != null -> listOf("formula 1", "f1", "grand prix"); else -> teamNames(g.home) + teamNames(g.away) } // the away side too: a guide may name only it (Bradford, 15 Dec)
         fun strength(text: String) = when { sdb != null -> org.imdtv.iptvtv.data.sports.sdbMatch(text, g); nascar -> org.imdtv.iptvtv.data.sports.nascarMatch(text, race!!); tennis -> org.imdtv.iptvtv.data.sports.tennisMatch(text, g); golf -> org.imdtv.iptvtv.data.sports.golfMatch(text, race!!); race != null -> org.imdtv.iptvtv.data.sports.raceMatch(text, race); else -> gameMatch(text, g.home, g.away) }
         for (q in names) {
             // From kick-off (not now), so earlier mentions of a common word ("Villa") can't use up the cap before the game.
@@ -217,7 +242,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
                 // For Send logs: what the guide has for this team at kick-off, so a miss can be explained from the user's own guide.
                 .also { on -> android.util.Log.i("SportsHub", "${g.home.name} v ${g.away.name} \"$q\": ${on.size} on at kick-off; " + on.take(8).joinToString(" / ") { "${it.ch.name}: ${it.p.title} — ${it.p.desc.orEmpty().take(80)}" }) }
                 .forEach { h ->
-                    val m = strength(h.p.title + " " + h.p.desc.orEmpty()) ?: return@forEach
+                    val m = strength(h.p.title + ". " + h.p.desc.orEmpty()) ?: return@forEach // ". ": the description starts a sentence (see gameMatch)
                     if (hits[h.ch.id].let { it == null || m < it.second }) hits[h.ch.id] = h to m
                 }
         }

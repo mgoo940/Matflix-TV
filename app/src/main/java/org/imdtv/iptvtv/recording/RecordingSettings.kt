@@ -36,64 +36,68 @@ import org.imdtv.iptvtv.ui.MenuItem
 import org.imdtv.iptvtv.ui.settings.ChoiceRow
 import org.imdtv.iptvtv.ui.settings.EditRow
 import org.imdtv.iptvtv.ui.settings.SettingRow
+import org.imdtv.iptvtv.ui.settings.SettingsHeading
 import org.imdtv.iptvtv.ui.settings.SettingsViewModel
 import org.imdtv.iptvtv.ui.settings.SwitchRow
 
-/** Settings › Playback › Recording. */
+/** Settings › Playback › Recording & live pause, as a page of its own (Back closes it). */
 @Composable
 fun RecordingPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.set_b_group_recording), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+        RecordingGroupRows(vm, Modifier.focusRequester(first))
+    }
+}
+
+/** Settings › Recording & live pause: both on one page, sharing one USB drive and one network share login (#131). */
+@Composable
+fun RecordingGroupRows(vm: SettingsViewModel, first: Modifier) {
     val s by vm.settings.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf(false) }
     var confirmOff by remember { mutableStateOf(false) }
-    var test by remember { mutableStateOf<String?>(null) }
     var free by remember { mutableStateOf<Long?>(null) }
-    val drives = remember(s.recordTo) { usbDirs(context) }
+    val drives = remember(s.recordTo, s.shiftTo) { usbDirs(context) }
     val str = { id: Int -> context.getString(id) }
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     LaunchedEffect(s.recordingOn, s.recordTo, s.recordUsbPath, s.smbServer, s.smbShare, s.smbFolder, s.smbUser, s.smbPassword) {
         free = null
         if (s.recordingOn && (s.recordTo != RecStorage.SMB || s.smbServer.isNotBlank() && s.smbShare.isNotBlank())) free = vm.recordingFreeBytes(s)
     }
-
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.vod_rec_title), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
-        SwitchRow(stringResource(R.string.vod_rec_title), stringResource(R.string.vod_rec_switch_expl), s.recordingOn, Modifier.focusRequester(first)) { on ->
-            if (on) info = true else confirmOff = true
-        }
-        if (!s.recordingOn) return@Column
-        val usbLabel = stringResource(if (drives.isEmpty()) R.string.vod_rec_usb_none else R.string.vod_rec_usb)
-        // Dispatcharr server is offered when there is a Dispatcharr playlist (or it's already chosen).
-        val providers by vm.providers.collectAsState()
-        val dispatcharr = providers.filter { it.type == org.imdtv.iptvtv.data.db.ProviderType.DISPATCHARR }
-        val choices = RecStorage.entries.filter { it != RecStorage.SERVER || dispatcharr.isNotEmpty() || s.recordTo == RecStorage.SERVER }
-        ChoiceRow(stringResource(R.string.vod_rec_save_to), stringResource(R.string.vod_rec_save_to_expl), choices, s.recordTo,
-            { when (it) { RecStorage.INTERNAL -> stringResource(R.string.vod_rec_store_internal_title); RecStorage.USB -> usbLabel; RecStorage.SMB -> stringResource(R.string.vod_rec_store_smb_title)
-                RecStorage.SERVER -> stringResource(R.string.vod_rec_store_server_title) } }, default = AppSettings().recordTo) { to ->
-            if (to == RecStorage.USB && drives.isEmpty()) vm.notice(str(R.string.vod_rec_plug_usb))
-            else { vm.update { it.copy(recordTo = to) }; if (to == RecStorage.SERVER || s.recordTo == RecStorage.SERVER) vm.refreshServerRecordings() }
-        }
-        // Each Dispatcharr playlist: whether its server can record (API key, the user's DVR access); OK checks again.
-        if (s.recordTo == RecStorage.SERVER) dispatcharr.forEach { p -> androidx.compose.runtime.key(p.id) { ServerStatusRow(vm, p) } }
-        if (s.recordTo == RecStorage.USB && drives.size > 1) {
-            val current = drives.firstOrNull { it.path == s.recordUsbPath } ?: drives.first()
-            ChoiceRow(stringResource(R.string.vod_rec_usb), stringResource(R.string.vod_rec_usb_expl), drives, current, { driveName(context, it) }) { d -> vm.update { it.copy(recordUsbPath = d.path) } }
-        }
-        if (s.recordTo == RecStorage.SMB) {
-            EditRow(stringResource(R.string.vod_rec_server), stringResource(R.string.vod_rec_server_expl), s.smbServer.ifEmpty { stringResource(R.string.vod_rec_not_set) }, s.smbServer, keyboard = KeyboardType.Uri) { v -> vm.update { it.copy(smbServer = v) } }
-            EditRow(stringResource(R.string.vod_rec_share), stringResource(R.string.vod_rec_share_expl), s.smbShare.ifEmpty { stringResource(R.string.vod_rec_not_set) }, s.smbShare) { v -> vm.update { it.copy(smbShare = v) } }
-            EditRow(stringResource(R.string.vod_rec_folder), stringResource(R.string.vod_rec_folder_expl), s.smbFolder.ifEmpty { stringResource(R.string.vod_rec_folder_top) }, s.smbFolder) { v -> vm.update { it.copy(smbFolder = v) } }
-            EditRow(stringResource(R.string.vod_rec_username), stringResource(R.string.vod_rec_username_expl), s.smbUser.ifEmpty { stringResource(R.string.vod_rec_guest) }, s.smbUser, keyboard = KeyboardType.Password) { v -> vm.update { it.copy(smbUser = v) } }
-            EditRow(stringResource(R.string.vod_rec_password), stringResource(R.string.vod_rec_password_expl), if (s.smbPassword.isEmpty()) stringResource(R.string.vod_rec_not_set) else "••••••", s.smbPassword,
-                keyboard = KeyboardType.Password, secret = true) { v -> vm.update { it.copy(smbPassword = v) } }
-            SettingRow(stringResource(R.string.vod_rec_test), stringResource(R.string.vod_rec_test_expl), test) {
-                test = str(R.string.vod_rec_testing)
-                scope.launch { test = vm.testShare(s)?.let { context.getString(R.string.vod_rec_test_failed, it) } ?: str(R.string.vod_ok) }
-            }
-        }
+    val usbLabel = stringResource(if (drives.isEmpty()) R.string.vod_rec_usb_none else R.string.vod_rec_usb)
+    val storeLabel: @Composable (RecStorage) -> String = { when (it) { RecStorage.INTERNAL -> stringResource(R.string.vod_rec_store_internal_title); RecStorage.USB -> usbLabel
+        RecStorage.SMB -> stringResource(R.string.vod_rec_store_smb_title); RecStorage.SERVER -> stringResource(R.string.vod_rec_store_server_title) } }
+    // Dispatcharr server is offered for recordings when there is a Dispatcharr playlist (or it's already chosen); never for live pause.
+    val providers by vm.providers.collectAsState()
+    val dispatcharr = providers.filter { it.type == org.imdtv.iptvtv.data.db.ProviderType.DISPATCHARR }
+    val recordChoices = RecStorage.entries.filter { it != RecStorage.SERVER || dispatcharr.isNotEmpty() || s.recordTo == RecStorage.SERVER }
+    SettingsHeading(R.string.set_h_recording, top = false)
+    SwitchRow(stringResource(R.string.vod_rec_title), stringResource(R.string.vod_rec_switch_expl), s.recordingOn, first) { on ->
+        if (on) info = true else confirmOff = true
+    }
+    if (s.recordingOn) ChoiceRow(stringResource(R.string.vod_rec_save_recordings_to), stringResource(R.string.vod_rec_save_to_expl), recordChoices, s.recordTo, storeLabel, default = AppSettings().recordTo) { to ->
+        if (to == RecStorage.USB && drives.isEmpty()) vm.notice(str(R.string.vod_rec_plug_usb))
+        else { vm.update { it.copy(recordTo = to) }; if (to == RecStorage.SERVER || s.recordTo == RecStorage.SERVER) vm.refreshServerRecordings() }
+    }
+    // Each Dispatcharr playlist: whether its server can record (API key, the user's DVR access); OK checks again.
+    if (s.recordingOn && s.recordTo == RecStorage.SERVER) dispatcharr.forEach { p -> androidx.compose.runtime.key(p.id) { ServerStatusRow(vm, p) } }
+    SettingsHeading(R.string.set_h_live_pause)
+    ChoiceRow(stringResource(R.string.set_b_timeshift), stringResource(R.string.set_b_timeshift_expl), listOf(0, 15, 30, 60), s.timeshiftMinutes,
+        { if (it == 0) stringResource(R.string.set_b_off) else stringResource(R.string.set_b_timeshift_min, it) },
+        default = AppSettings().timeshiftMinutes) { v -> vm.update { it.copy(timeshiftMinutes = v) } }
+    val shiftOn = s.timeshiftMinutes != 0
+    if (shiftOn) ChoiceRow(stringResource(R.string.set_b_save_shift_to), stringResource(R.string.set_b_shift_to_expl), RecStorage.entries.filter { it != RecStorage.SERVER }, s.shiftTo, storeLabel, default = AppSettings().shiftTo) { to ->
+        if (to == RecStorage.USB && drives.isEmpty()) vm.notice(str(R.string.vod_rec_plug_usb)) else vm.update { it.copy(shiftTo = to) }
+    }
+    // One drive and one share for both, shown once when either uses it.
+    val uses = { r: RecStorage -> s.recordingOn && s.recordTo == r || shiftOn && s.shiftTo == r }
+    if (uses(RecStorage.INTERNAL) || uses(RecStorage.USB) || uses(RecStorage.SMB)) SettingsHeading(R.string.set_h_storage)
+    if (uses(RecStorage.USB)) UsbDriveRow(vm, drives, s.recordUsbPath)
+    if (uses(RecStorage.SMB)) SmbRows(vm)
+    if (s.recordingOn) {
         if (s.recordTo != RecStorage.SERVER) SettingRow(stringResource(R.string.vod_rec_free_space_title), stringResource(R.string.vod_rec_free_space_expl), free?.let { freeSpaceText(context, it) } ?: "…") {}
+        SettingsHeading(R.string.set_h_timing)
         ChoiceRow(stringResource(R.string.vod_rec_start_early), stringResource(R.string.vod_rec_start_early_expl), START_EARLY, s.startEarlyMin, { stringResource(R.string.vod_minutes_short, it) }, default = AppSettings().startEarlyMin) { m ->
             vm.update { it.copy(startEarlyMin = m) }
         }
@@ -136,6 +140,35 @@ private fun ServerStatusRow(vm: SettingsViewModel, p: org.imdtv.iptvtv.data.db.P
         else -> stringResource(R.string.set_b_dp_rec_ready)
     }
     SettingRow(p.name, text, null) { asked++ }
+}
+
+/** The drive Recording and Live pause use, when there is more than one. */
+@Composable
+private fun UsbDriveRow(vm: SettingsViewModel, drives: List<java.io.File>, path: String?) {
+    if (drives.size < 2) return
+    val context = LocalContext.current
+    val current = drives.firstOrNull { it.path == path } ?: drives.first()
+    ChoiceRow(stringResource(R.string.vod_rec_usb), stringResource(R.string.vod_rec_usb_expl), drives, current, { driveName(context, it) }) { d -> vm.update { it.copy(recordUsbPath = d.path) } }
+}
+
+/** The network share's rows, one login for Recording and Live pause (#131). */
+@Composable
+private fun SmbRows(vm: SettingsViewModel) {
+    val s by vm.settings.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var test by remember { mutableStateOf<String?>(null) }
+    val str = { id: Int -> context.getString(id) }
+    EditRow(stringResource(R.string.vod_rec_server), stringResource(R.string.vod_rec_server_expl), s.smbServer.ifEmpty { stringResource(R.string.vod_rec_not_set) }, s.smbServer, keyboard = KeyboardType.Uri) { v -> vm.update { it.copy(smbServer = v) } }
+    EditRow(stringResource(R.string.vod_rec_share), stringResource(R.string.vod_rec_share_expl), s.smbShare.ifEmpty { stringResource(R.string.vod_rec_not_set) }, s.smbShare) { v -> vm.update { it.copy(smbShare = v) } }
+    EditRow(stringResource(R.string.vod_rec_folder), stringResource(R.string.vod_rec_folder_expl), s.smbFolder.ifEmpty { stringResource(R.string.vod_rec_folder_top) }, s.smbFolder) { v -> vm.update { it.copy(smbFolder = v) } }
+    EditRow(stringResource(R.string.vod_rec_username), stringResource(R.string.vod_rec_username_expl), s.smbUser.ifEmpty { stringResource(R.string.vod_rec_guest) }, s.smbUser, keyboard = KeyboardType.Password) { v -> vm.update { it.copy(smbUser = v) } }
+    EditRow(stringResource(R.string.vod_rec_password), stringResource(R.string.vod_rec_password_expl), if (s.smbPassword.isEmpty()) stringResource(R.string.vod_rec_not_set) else "••••••", s.smbPassword,
+        keyboard = KeyboardType.Password, secret = true) { v -> vm.update { it.copy(smbPassword = v) } }
+    SettingRow(stringResource(R.string.vod_rec_test), stringResource(R.string.vod_rec_test_expl), test) {
+        test = str(R.string.vod_rec_testing)
+        scope.launch { test = vm.testShare(s)?.let { context.getString(R.string.vod_rec_test_failed, it) } ?: str(R.string.vod_ok) }
+    }
 }
 
 /** A drive's name as Android shows it ("SanDisk", "USB drive"), from the volume holding [dir]. */

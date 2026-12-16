@@ -10,9 +10,27 @@ import org.imdtv.iptvtv.data.epg.effectiveOffsetMinutes
 data class GuideProgramme(val title: String, val desc: String?, val episodeNum: String?, val start: Long, val stop: Long, val ageRating: Int? = null,
     /** The programme's image (XMLTV `<icon src>`; Xtream's xmltv.php carries it too); shown in the empty preview. */ val icon: String? = null,
     /** Series recording: the feed's series id, 1-based season/episode, new/repeat flags (see ProgrammeEntity). */
-    val seriesId: String? = null, val season: Int? = null, val episode: Int? = null, val flags: Int = 0)
+    val seriesId: String? = null, val season: Int? = null, val episode: Int? = null, val flags: Int = 0,
+    /** Made from the channel's name (name as guide): no real times or description to show. */ val fromName: Boolean = false)
 
-class GuideRepository(private val db: AppDatabase) {
+/**
+ * Channel name as guide (flchamp89, 8 Dec): event channels (ESPN+, Big Ten+, …) carry the event in their name and have no guide.
+ * The event part: what follows the first ':' or '|' (the name itself when there's none).
+ */
+fun nameGuideTitle(name: String): String {
+    val i = name.indexOfFirst { it == ':' || it == '|' }
+    return name.substring(i + 1).trim().ifEmpty { name.trim() }.takeIf { i in 1..24 } ?: name.trim()
+}
+
+// A time, a date, "vs"/"v"/"@", or the words PPV or Event, anywhere in the name.
+private val EVENT_HINT = Regex("""\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(am|pm)\b|\b\d{1,2}/\d{1,2}\b| (vs?\.?|@) |\b(ppv|event)\b""", RegexOption.IGNORE_CASE)
+
+/** The programme title for a channel without a guide whose name looks like an event ("ESPN+ 07: Duke vs UNC", "DAZN PPV 1"), or null. */
+fun eventTitle(name: String): String? = nameGuideTitle(name).takeIf { EVENT_HINT.containsMatchIn(name) }
+
+class GuideRepository(private val db: AppDatabase,
+                      /** A channel without guide data shown with its name as the programme, or null for none. */
+                      private val nameGuide: suspend (ChannelEntity) -> String? = { null }) {
     /** Programmes overlapping [from, to) per channel id, in start order. Unlinked channels are absent. */
     suspend fun programmes(providerId: Long, channels: List<ChannelEntity>, from: Long, to: Long): Map<Long, List<GuideProgramme>> {
         val links = channels.map { it.id }.chunked(SQL_CHUNK).flatMap { db.epgDao().linksFor(it) }.associateBy { it.channelId }
@@ -22,12 +40,22 @@ class GuideRepository(private val db: AppDatabase) {
             val s = sources[l.sourceId] ?: return@mapNotNull null
             c.id to (ProgrammeEntity.key(l.sourceId, l.xmltvId) to effectiveOffsetMinutes(c, s) * MIN)
         }.toMap()
-        if (offsets.isEmpty()) return emptyMap()
+        if (offsets.isEmpty()) return withNames(channels, emptyMap(), from, to)
         val slack = offsets.values.maxOf { kotlin.math.abs(it.second) }
         val byKey = offsets.values.map { it.first }.distinct().chunked(SQL_CHUNK)
             .flatMap { db.programmeDao().window(it, from - slack, to + slack) }
             .groupBy { it.epgChannelKey }
-        return offsets.mapValues { (_, ko) -> onChannelClock(byKey[ko.first].orEmpty(), ko.second, from, to) }
+        return withNames(channels, offsets.mapValues { (_, ko) -> onChannelClock(byKey[ko.first].orEmpty(), ko.second, from, to) }, from, to)
+    }
+
+    /** Channels with nothing in the window that use their name as guide: one programme per day, so the header has a title. */
+    private suspend fun withNames(channels: List<ChannelEntity>, found: Map<Long, List<GuideProgramme>>, from: Long, to: Long): Map<Long, List<GuideProgramme>> {
+        val extra = channels.filter { found[it.id].isNullOrEmpty() }.mapNotNull { ch ->
+            val title = nameGuide(ch) ?: return@mapNotNull null
+            val day0 = java.util.Calendar.getInstance().apply { timeInMillis = from; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            ch.id to generateSequence(day0) { it + DAY }.takeWhile { it < to }.map { GuideProgramme(title, null, null, it, it + DAY, fromName = true) }.toList()
+        }
+        return if (extra.isEmpty()) found else found + extra
     }
 
     companion object {
@@ -41,6 +69,7 @@ class GuideRepository(private val db: AppDatabase) {
     }
 
     private val MIN = 60_000L
+    private val DAY = 24 * 60 * MIN
 }
 
 /** This programme on a channel's clock: start and stop both moved by [offsetMs]. */

@@ -96,6 +96,11 @@
     </plurals>
     <string name="vod_rec_status_scheduled">Zaplanowane</string>
     <string name="vod_rec_status_recording">Nagrywanie · koniec %1$s</string>
+    <string name="vod_rec_status_saving">Zapisywanie z catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">Pobieranie %1$s zostało przerwane. Wznowić?</string>
+    <string name="vod_rec_resume">Wznów pobieranie</string>
+    <string name="vod_rec_not_now">Nie teraz</string>
+    <string name="vod_rec_reason_cant_resume">Zatrzymano — dostawca nie może wznowić tego pobierania</string>
     <string name="vod_rec_status_stopped">Zatrzymane</string>
     <string name="vod_rec_status_failed">Nie powiodło się</string>
     <string name="vod_rec_reason_app_closed">Zatrzymane — aplikacja została zamknięta</string>

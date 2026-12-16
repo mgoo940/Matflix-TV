@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Proporcje obrazu: %1$s</string>
     <string name="live_menu_cancel_recording">Anuluj nagrywanie</string>
     <string name="live_menu_catchup">Oglądanie wstecz</string>
+    <string name="live_menu_from_start">Oglądaj od początku</string>
     <string name="live_menu_catchup_on">Oglądanie wstecz: %1$s</string>
     <string name="live_menu_category_name">Nazwa kategorii</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d z %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Zostaw</string>
     <string name="live_menu_move">Przenieś</string>
     <string name="live_menu_sort_by">Sortuj według…</string>
+    <string name="live_menu_copy_to">Kopiuj kanały do</string>
+    <string name="live_menu_copy_to_title">Kopiuj %1$s do</string>
     <string name="live_menu_sort_playlist">Playlista</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Ręcznie</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Brak minionych audycji w przewodniku</string>
     <string name="live_menu_pick_day">Wybierz dzień · %1$s</string>
     <string name="live_menu_record">Nagraj</string>
+    <string name="live_menu_name_guide">Nazwa kanału jako przewodnik</string>
     <string name="live_menu_record_later">Nagraj późniejszą audycję</string>
     <string name="live_menu_record_now">Nagraj teraz</string>
     <string name="live_menu_remind">Przypomnij mi</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Zatrzymaj nagrywanie</string>
     <string name="live_menu_subtitles_off">Napisy: wył.</string>
     <string name="live_menu_subtitles_on">Napisy: wł.</string>
+    <string name="live_menu_stats_off">Statystyki dla nerdów: wył.</string>
+    <string name="live_menu_stats_on">Statystyki dla nerdów: wł.</string>
     <string name="live_menu_use_guide_from">Użyj przewodnika z…</string>
     <string name="live_menu_use_guide_offset">Użyj przesunięcia z przewodnika</string>
     <string name="live_no_channel">Brak kanału %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Ulubione</string>
     <string name="live_rail_move_hint">Góra/Dół przenosi · OK upuszcza · Wstecz anuluje</string>
     <string name="live_rail_recent">Ostatnio oglądane</string>
+    <string name="live_genre_entertainment">Wszystkie rozrywkowe</string>
+    <string name="live_genre_movies">Wszystkie filmy</string>
+    <string name="live_genre_sports">Wszystkie sportowe</string>
+    <string name="live_genre_news">Wszystkie wiadomości</string>
+    <string name="live_genre_documentaries">Wszystkie dokumentalne</string>
+    <string name="live_genre_kids">Wszystkie dla dzieci</string>
+    <string name="live_genre_music">Wszystkie muzyczne</string>
+    <string name="live_genre_religion">Wszystkie religijne</string>
+    <string name="live_genre_shopping">Wszystkie zakupowe</string>
     <string name="live_row_move_hint">Góra/Dół – przenieś · OK – upuść · Wstecz – anuluj</string>
     <string name="live_save">Zapisz</string>
     <string name="live_tab_live">Na żywo</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Opcje scalania</string>
     <string name="live_menu_merge_options_title">Opcje scalania · %1$s</string>
     <string name="live_rail_jump_hint">Przytrzymaj w górę: początek / poprzednia lista\nPrzytrzymaj w dół: następna lista / koniec</string>
+    <string name="live_rail_jump_hint_sides">Przytrzymaj w lewo: początek / poprzednia lista\nPrzytrzymaj w prawo: następna lista / koniec</string>
     <string name="live_menu_change_number">Zmień numer kanału</string>
     <string name="live_menu_parental_on">Włącz kontrolę rodzicielską</string>
     <string name="live_menu_parental_off">Wyłącz kontrolę rodzicielską</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Odtwórz</string>
     <string name="live_shift_back">Przewiń do tyłu</string>
     <string name="live_shift_forward">Przewiń do przodu</string>
+    <string name="live_no_channels">Ta playlista nie ma kanałów na żywo. Sprawdź ją w Ustawienia › Playlisty.</string>
+    <string name="live_guide_waiting">"  Aktualizacja przewodnika czeka na połączenie z internetem"</string>
+    <string name="live_guide_retry">"  Aktualizacja przewodnika nie powiodła się; ponowna próba o %1$s"</string>
+    <string name="live_rail_pick_playlist">Zmień playlistę</string>
+    <string name="tt_fastext_categories">◀ Kategorie</string>
+    <string name="tt_fastext_watch">OK Oglądaj</string>
+    <string name="tt_fastext_options">Przytrzymaj OK Opcje</string>
+    <string name="tt_fastext_menu">Wstecz Menu</string>
 </resources>

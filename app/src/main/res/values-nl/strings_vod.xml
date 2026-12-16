@@ -92,6 +92,11 @@
     </plurals>
     <string name="vod_rec_status_scheduled">Ingepland</string>
     <string name="vod_rec_status_recording">Opnemen · eindigt %1$s</string>
+    <string name="vod_rec_status_saving">Opslaan uit terugkijken · %1$s</string>
+    <string name="vod_rec_resume_q">Het downloaden van %1$s is onderbroken. Hervatten?</string>
+    <string name="vod_rec_resume">Download hervatten</string>
+    <string name="vod_rec_not_now">Niet nu</string>
+    <string name="vod_rec_reason_cant_resume">Gestopt — de provider kan deze download niet hervatten</string>
     <string name="vod_rec_status_stopped">Gestopt</string>
     <string name="vod_rec_status_failed">Mislukt</string>
     <string name="vod_rec_reason_app_closed">Gestopt — app was gesloten</string>

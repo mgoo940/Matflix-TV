@@ -61,13 +61,14 @@ private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
  * channels, Settings, rewind / fast-forward / LIVE with live pause). Not live: the player's own controls.
  */
 @Composable
-fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
+fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, matchFrameRate: Boolean = false, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {},
                  /** Where the episode's intro is, in ms: Skip intro shows while inside it (#71). */ intro: LongRange? = null,
                  /** The episode playing has one after it (#71): its button shows near the end. */ next: NextUp? = null,
                  onStop: () -> Unit = {}, recordingOn: Boolean = false) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
+    if (matchFrameRate) MatchFrameRate(player, context as? android.app.Activity)
     val zapLeftRight = liveVm?.settings?.collectAsState()?.value?.zapLeftRight == true
     val dpadKeys = liveVm?.settings?.collectAsState()?.value?.dpadKeys.orEmpty()
     val dpad = remember(dpadKeys) { org.imdtv.iptvtv.data.settings.parseDpadKeys(dpadKeys) }
@@ -143,7 +144,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .onPreviewKeyEvent { lastKey = System.nanoTime(); shifting && mediaKey(it) || liveVm?.numberKey(it, true) == true },
+            .onPreviewKeyEvent { lastKey = System.nanoTime(); (shifting || live && it.key == Key.MediaRewind) && mediaKey(it) || liveVm?.numberKey(it, true) == true },
     ) {
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
@@ -176,17 +177,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         if (liveVm != null) {
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
-            fun arrow(k: org.imdtv.iptvtv.data.settings.Dpad, first: Boolean) {
+            // #151: actions that leave the player wait for the key-up, as Back does, so the release can't land on the next page.
+            fun arrow(k: org.imdtv.iptvtv.data.settings.Dpad, first: Boolean, up: Boolean = true) {
                 when (org.imdtv.iptvtv.data.settings.dpadAction(k, zapLeftRight, dpad)) {
                     org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_PREV -> liveVm.zapBy(-1)
                     org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_NEXT -> liveVm.zapBy(1)
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_BACK -> liveVm.toPreviousChannel(1)
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> liveVm.toPreviousChannel(-1)
-                    org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
-                    org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
-                    org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlay = true
-                    org.imdtv.iptvtv.data.settings.DpadAction.SETTINGS -> if (first) onSettings()
-                    org.imdtv.iptvtv.data.settings.DpadAction.MULTI_WATCH -> if (first) focused?.let { liveVm.multiWatch.tryEmit(it) }
+                    org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (up) onGuide()
+                    org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (up) onCategories()
+                    org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first && !up) overlay = true
+                    org.imdtv.iptvtv.data.settings.DpadAction.SETTINGS -> if (up) onSettings()
+                    org.imdtv.iptvtv.data.settings.DpadAction.MULTI_WATCH -> if (first && !up) focused?.let { liveVm.multiWatch.tryEmit(it) }
                     else -> Unit
                 }
             }
@@ -233,7 +235,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         true
                     }
                     // By default one pair zaps and the other steps through the channels watched before (Playback › View Previous Channel With).
-                    k != null -> { if (e.type == KeyEventType.KeyDown) arrow(k, e.nativeKeyEvent.repeatCount == 0); true }
+                    k != null -> { if (e.type == KeyEventType.KeyDown) arrow(k, e.nativeKeyEvent.repeatCount == 0, up = false) else if (e.type == KeyEventType.KeyUp) arrow(k, first = false); true }
+                    // #145: Back held stops the stream; its release still goes back to the guide.
+                    e.key == Key.Back && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 1 -> { player.stop(); false }
                     // The remote's Channel Up/Down zap whatever the arrow setting (Up = next channel).
                     e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) liveVm.zapBy(if (e.key == Key.ChannelUp) 1 else -1); true }
                     else -> false
@@ -288,7 +292,20 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         var recent by remember { mutableStateOf(true) }
         LaunchedEffect(lastKey, overlay) { recent = true; delay(5_000); recent = false }
         if (shifting && !overlay && !osd) ShiftBadge(player, recent, Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp))
-        if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
+        if (player.showStats.collectAsState().value && !overlay) StatsPanel(player, Modifier.align(Alignment.TopStart).padding(top = 64.dp, start = 48.dp))
+        // The info overlay has its own clock in the same place.
+        if (showClock && !overlay) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
+        // #117: a zap (also Previous, or a pick in the overlay) shows the channel and what's on for 4 s; keys keep zapping.
+        if (liveVm != null) {
+            var zapBanner by remember { mutableStateOf(false) }
+            var bannerFor by remember { mutableStateOf(focused?.id) } // not for the channel full screen opened on
+            LaunchedEffect(focused?.id) {
+                val id = focused?.id
+                if (id == null || id == bannerFor) return@LaunchedEffect
+                bannerFor = id; zapBanner = true; delay(4_000); zapBanner = false
+            }
+            if (zapBanner && !overlay && !osd) org.imdtv.iptvtv.ui.live.ZapBanner(liveVm, Modifier.align(Alignment.BottomStart))
+        }
         error?.let {
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp))
         }
@@ -351,14 +368,24 @@ private fun ShiftBadge(player: PlayerManager, recent: Boolean, modifier: Modifie
         modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
 }
 
+/** #139: refreshed every second while shown. */
+@Composable
+private fun StatsPanel(player: PlayerManager, modifier: Modifier) {
+    var lines by remember { mutableStateOf(player.stats()) }
+    LaunchedEffect(player) { while (true) { delay(1_000); lines = player.stats() } }
+    Text(lines.joinToString("\n"), fontSize = 11.sp, lineHeight = 15.sp, color = Color.White, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 10.dp, vertical = 6.dp))
+}
+
 /** Its own composable, so the minute tick recomposes only this Text. */
 @Composable
 private fun PlayerClock(modifier: Modifier) {
     val now by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
         while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() }
     }
-    Text(clockTime(now), fontSize = 14.sp, color = Color.White,
-        modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
+    // No backing, as the guide's ping; the shadow keeps it readable on bright pictures.
+    Text(clockTime(now), fontSize = 14.sp, color = Color.White, modifier = modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+        style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 6f)))
 }
 
 /** Moves the controller's bottom bar (cog, time) and time bar into the TV-safe area; the dark backdrop stays full-screen. */
@@ -396,4 +423,41 @@ private class VodPlayerView(context: android.content.Context, private val skip: 
         if (ok && swallowUp) { if (event.action == android.view.KeyEvent.ACTION_UP) swallowUp = false; return true }
         return super.dispatchKeyEvent(event)
     }
+}
+
+/** Playback › Match frame rate (#100): full screen sets the display mode to the stream's rate. It stays when full screen closes
+ *  (the guide's mini player, the next channel is usually the same rate); MainActivity hands it back when playback stops. */
+@Composable
+private fun MatchFrameRate(player: PlayerManager, activity: android.app.Activity?) {
+    val fps = player.formats.collectAsState().value.let { it.frameRate ?: it.measuredFrameRate }
+    androidx.compose.runtime.LaunchedEffect(fps, activity) {
+        val window = activity?.window
+        val display = window?.decorView?.display
+        if (fps == null || window == null || display == null) return@LaunchedEffect
+        val mode = pickMode(display.supportedModes.toList(), display.mode, fps)
+        android.util.Log.i("IptvPlayer", "match frame rate: $fps fps, display ${display.mode.physicalWidth}x${display.mode.physicalHeight}@${display.mode.refreshRate}" +
+            " → ${mode?.refreshRate ?: "stay"}; modes ${display.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${it.refreshRate}" }}")
+        if (mode != null) window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
+    }
+}
+
+/** Hands the display mode back to the TV (Match frame rate off, or nothing playing). */
+fun releaseFrameRate(activity: android.app.Activity) {
+    val window = activity.window
+    if (window.attributes.preferredDisplayModeId != 0) window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
+}
+
+/** The mode to switch to for [fps], or null to stay on [current]: same size, the rate [bestRate] picks. */
+internal fun pickMode(modes: List<android.view.Display.Mode>, current: android.view.Display.Mode, fps: Float): android.view.Display.Mode? {
+    val same = modes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+    val rate = bestRate(same.map { it.refreshRate }, current.refreshRate, fps) ?: return null
+    return same.firstOrNull { it.refreshRate == rate }?.takeIf { it.modeId != current.modeId }
+}
+
+/** A refresh rate that is a whole multiple of [fps] (25 fps → 50 Hz, 23.976 → 23.976 or 47.95 Hz): the closest match, then the highest;
+ *  null when [current] already matches or none does. */
+internal fun bestRate(rates: List<Float>, current: Float, fps: Float): Float? {
+    fun err(rate: Float): Float { val k = kotlin.math.round(rate / fps).coerceAtLeast(1f); return kotlin.math.abs(rate - k * fps) / rate }
+    if (fps < 10f || err(current) < 0.0005f) return null
+    return rates.filter { err(it) < 0.002f }.sortedWith(compareBy<Float> { kotlin.math.round(err(it) * 10_000) }.thenByDescending { it }).firstOrNull()
 }

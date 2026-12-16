@@ -30,7 +30,7 @@
     <string name="set_h_shown">Widoczny (ukryty, gdy pusty)</string>
     <string name="set_h_hidden">Ukryty</string>
     <string name="set_h_move">Przenieś</string>
-    <string name="set_h_reset">Przywróć rzędy ekranu Start</string>
+    <string name="set_h_reset_home">Przywróć rzędy ekranu Start</string>
     <string name="set_h_reset_expl">Wszystkie rzędy widoczne, w domyślnej kolejności</string>
     <string name="set_h_confirm">Naciśnij OK ponownie, aby potwierdzić</string>
     <string name="set_h_hero_image">Obraz tła</string>

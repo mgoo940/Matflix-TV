@@ -75,3 +75,10 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
+
+// Tiles with four or more shots: the CSS timings cover two or three, so step through the rest here.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('.shot.rotate').forEach(f => {
+  const im = [...f.querySelectorAll('img')]; if (im.length < 4) return;
+  f.classList.add('js'); let i = 0;
+  setInterval(() => { im[i].classList.remove('on'); i = (i + 1) % im.length; if (i) im[i].classList.add('on'); }, 7000);
+});

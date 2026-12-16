@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">Sur %1$s à %2$s</string>
     <string name="sports_not_on_tv">Sur aucune de vos chaînes pour le moment</string>
     <string name="sports_where_to_watch">Où regarder</string>
+    <string name="sports_find_channel">🔍 Trouver une autre chaîne</string>
     <string name="sports_recent_form">Forme récente</string>
     <string name="sports_subs">Remplaçants</string>
     <string name="sports_lineup_soon">Les compositions apparaissent environ une heure avant le coup d\'envoi.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Afficher SportsHub</string>
     <string name="sports_show_tab_expl">L\'onglet SportsHub du menu du haut. Les scores ne sont récupérés que lorsqu\'il est ouvert.</string>
+    <string name="sports_spoiler_free">Sans spoiler</string>
+    <string name="sports_spoiler_free_expl">Masquer les scores, les résultats, les faits de match et la forme récente</string>
+    <string name="sports_reminders">Rappels de match</string>
+    <string name="sports_reminders_expl">Une alerte 5 minutes avant qu\'une équipe suivie joue, avec Regarder si le guide le diffuse. Les scores sont alors chargés tant que l\'appli est ouverte</string>
+    <string name="sports_reminder_body">%1$s commence à %2$s</string>
+    <string name="sports_reminder_match">Détails du match</string>
     <string name="sports_preview_fade">Fondu de l\'aperçu</string>
     <string name="sports_preview_fade_expl">Fond l\'aperçu dans l\'arrière-plan, comme le guide TV. Désactivé : un cadre.</string>
     <string name="sports_sports_title">Sports</string>
@@ -87,6 +94,8 @@
     <string name="sports_sport_darts">Fléchettes</string>
     <string name="sports_sport_handball">Handball</string>
     <string name="sports_sport_gaelic">Sports gaéliques</string>
+    <string name="sports_sport_wrestling">Catch</string>
+    <string name="sports_sport_lacrosse">Crosse</string>
     <string name="sports_sport_baseball">Baseball</string>
     <string name="sports_sport_rugby_league">Rugby à XIII</string>
     <string name="sports_sport_aussie_rules">Football australien</string>

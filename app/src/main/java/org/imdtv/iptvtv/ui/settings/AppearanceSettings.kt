@@ -48,9 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import org.imdtv.iptvtv.data.settings.AppSettings
+import org.imdtv.iptvtv.data.settings.DateFormat
 import org.imdtv.iptvtv.data.settings.guideRowChoices
 import org.imdtv.iptvtv.data.settings.HeaderSize
 import org.imdtv.iptvtv.data.settings.PlayerClock
@@ -60,22 +65,50 @@ import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.settings.TitleSize
 
 private fun AppSettings.glass() = theme == ThemeId.CELESTIAL_GLASS
+/** #86/#92: the themes that take Theme colour and mode (the others are their colours by design). */
+private fun AppSettings.colourable() = glass() || theme == ThemeId.TV_FRIEND
 
 /** Appearance › App: theme, its colour and mode, Date and time ›, Reset appearance. */
 @Composable
 fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map<ChannelPage, FocusRequester>, onOpen: (ChannelPage) -> Unit) {
     val s by vm.settings.collectAsState()
+    // Glass themes add two rows and padding: more than fits, so the page scrolls (as Live TV does).
+    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
     // Each theme keeps its own colour, mode, rows, header and fade (withTheme).
-    ChoiceRow(stringResource(R.string.set_a_theme), stringResource(R.string.set_a_theme_expl), ThemeId.entries, s.theme, { stringResource(it.labelRes) }, Modifier.focusRequester(first), default = AppSettings().theme, onPick = { t -> vm.update { it.withTheme(t) } })
-    // Only the two glass themes take a background colour.
-    if (s.glass()) {
-        ChoiceRow(stringResource(R.string.set_a_theme_colour), stringResource(R.string.set_a_theme_colour_expl, stringResource(s.theme.labelRes)), ThemeColour.entries, s.themeColour, { stringResource(it.labelRes) }, default = AppSettings().themeColour) { c -> vm.update { it.copy(themeColour = c) } }
+    SettingsHeading(R.string.set_h_theme, top = false)
+    ChoiceRow(stringResource(R.string.set_a_theme), stringResource(R.string.set_a_theme_expl), ThemeId.entries, s.theme, { stringResource(it.labelRes) }, Modifier.focusRequester(first), default = AppSettings().theme,
+        // NEW! on the new themes until each has been highlighted once (not picked): seen when focus lands on it.
+        badge = { t -> if (t.isNew && t.name !in s.seenThemes) "NEW!" else null },
+        onFocusOption = { t -> if (t.isNew && t.name !in s.seenThemes) vm.update { it.copy(seenThemes = it.seenThemes + t.name) } },
+        preview = { t -> ThemePreview(t) },
+        onPick = { t -> vm.update { it.withTheme(t) } })
+    if (s.colourable()) {
+        ChoiceRow(stringResource(R.string.set_a_theme_colour), stringResource(R.string.set_a_theme_colour_expl, stringResource(s.theme.labelRes)), ThemeColour.entries, s.themeColour, { stringResource(it.labelRes) }) { c -> vm.update { it.copy(themeColour = c) } }
+        // #92: four hex colours; an empty one keeps the theme's own. Under their own row, folded until it's opened.
+        var customOpen by remember { mutableStateOf(false) }
+        if (s.themeColour == ThemeColour.CUSTOM) SettingRow(stringResource(R.string.set_a_colour_custom), stringResource(R.string.set_a_custom_colours_expl), if (customOpen) "▾" else "›") { customOpen = !customOpen }
+        if (s.themeColour == ThemeColour.CUSTOM && customOpen) {
+            val c = org.imdtv.iptvtv.data.settings.CustomColours.parse(s.customColours)
+            listOf(R.string.set_a_custom_accent to c.accent, R.string.set_a_custom_background to c.background, R.string.set_a_custom_text to c.text,
+                R.string.set_a_custom_accent_text to c.accentText).forEachIndexed { i, (label, v) ->
+                val shown = v?.let { "#%06X".format(it and 0xFFFFFF) }
+                EditRow(stringResource(label), stringResource(R.string.set_a_custom_colour_expl), shown ?: stringResource(R.string.set_a_colour_default), shown.orEmpty(), Modifier.padding(start = 24.dp)) { typed ->
+                    val parsed = org.imdtv.iptvtv.data.settings.CustomColours.hex(typed)
+                    if (typed.isBlank() || parsed != null) vm.update {
+                        val now = org.imdtv.iptvtv.data.settings.CustomColours.parse(it.customColours)
+                        it.copy(customColours = when (i) { 0 -> now.copy(accent = parsed); 1 -> now.copy(background = parsed); 2 -> now.copy(text = parsed); else -> now.copy(accentText = parsed) }.encode())
+                    }
+                }
+            }
+        }
         ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
     }
     // Dim top menu (every screen with the menu), and how faint.
     SwitchRow(stringResource(R.string.set_d_dim_menu), stringResource(R.string.set_d_dim_menu_expl), s.dimTopMenu) { on -> vm.update { it.copy(dimTopMenu = on) } }
     if (s.dimTopMenu) ChoiceRow(stringResource(R.string.set_d_dim_level), stringResource(R.string.set_d_dim_level_expl), MenuDim.entries, s.menuDim, { stringResource(it.labelRes) },
         default = AppSettings().menuDim) { d -> vm.update { it.copy(menuDim = d) } }
+    // TV Friend: its side menu can hide until used (this build's own themes keep the top bar, with Dim top menu above).
+    if (s.theme == ThemeId.TV_FRIEND) SwitchRow(stringResource(R.string.set_a_auto_hide_menu), stringResource(R.string.set_a_auto_hide_menu_expl), s.autoHideMenu) { on -> vm.update { it.copy(autoHideMenu = on) } }
     // Not an AppSettings value: Android (13+) or AppLanguage keeps it, and the screen restarts in the new language.
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val activity = remember(ctx) { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().first() }
@@ -86,10 +119,13 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     }
     val dt = ChannelPage.DATE_TIME
     SettingRow(stringResource(dt.titleRes), stringResource(dt.explanationRes), "›", Modifier.focusRequester(openers.getValue(dt))) { onOpen(dt) }
+    SwitchRow(stringResource(R.string.set_b_show_ping), stringResource(R.string.set_b_show_ping_expl), s.showPing) { on -> vm.update { it.copy(showPing = on) } }
     var confirmReset by remember { mutableStateOf(false) }
     val resetNotice = stringResource(R.string.set_b_appearance_reset)
+    SettingsHeading(R.string.set_h_reset)
     SettingRow(stringResource(R.string.set_a_reset_appearance), if (confirmReset) stringResource(R.string.set_a_reset_appearance_confirm) else stringResource(R.string.set_a_reset_appearance_expl), null) {
         if (confirmReset) { vm.update { it.resetAppearance() }; confirmReset = false; vm.notice.value = resetNotice } else confirmReset = true
+    }
     }
 }
 
@@ -100,6 +136,7 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     val f = Modifier.focusRequester(first)
     // Scrolls: with the header sizes and Brand logo the page is taller than the screen, and focus only moves to rows it can show.
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SettingsHeading(R.string.set_h_guide_layout, top = false)
     if (s.glass()) {
         val rowChoices = guideRowChoices(s.headerSize)
         ChoiceRow(stringResource(R.string.set_a_guide_rows), stringResource(R.string.set_a_guide_rows_expl), rowChoices, s.guideRows, { "$it" }, f, default = rowChoices.first()) { n -> vm.update { it.copy(guideRows = n) } }
@@ -107,16 +144,25 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
         // (Preview fade is gone from here: the guide's window is Home's, always faded into the background.)
         HeroSizeRows(vm, s)
         BrandLogoRow(vm, s)
+        SwitchRow(stringResource(R.string.set_a_rail_docked), stringResource(R.string.set_a_rail_docked_expl), s.railDocked) { on -> vm.update { it.copy(railDocked = on) } }
     }
-    SwitchRow(stringResource(R.string.set_a_live_indicator), stringResource(R.string.set_a_live_indicator_expl), s.showLiveIndicator, if (s.glass()) Modifier else f) { on -> vm.update { it.copy(showLiveIndicator = on) } }
+    if (s.theme == ThemeId.TV_FRIEND) SwitchRow(stringResource(R.string.set_a_rail_docked), stringResource(R.string.set_a_rail_docked_expl), s.railDocked, f) { on -> vm.update { it.copy(railDocked = on) } }
+    SwitchRow(stringResource(R.string.set_a_live_indicator), stringResource(R.string.set_a_live_indicator_expl), s.showLiveIndicator, if (s.glass() || s.theme == ThemeId.TV_FRIEND) Modifier else f) { on -> vm.update { it.copy(showLiveIndicator = on) } }
     SwitchRow(stringResource(R.string.set_d_hero_progress), stringResource(R.string.set_d_hero_progress_expl), s.heroProgress) { on -> vm.update { it.copy(heroProgress = on) } }
     SwitchRow(stringResource(R.string.set_a_multi_line), stringResource(R.string.set_a_multi_line_expl), s.multiLineGuide) { on -> vm.update { it.copy(multiLineGuide = on) } }
+    SettingsHeading(R.string.set_h_channel_names)
+    SwitchRow(stringResource(R.string.set_a_wide_names), stringResource(R.string.set_a_wide_names_expl), s.wideGuideNames) { on -> vm.update { it.copy(wideGuideNames = on) } }
     SwitchRow(stringResource(R.string.set_a_mark_playing), stringResource(R.string.set_a_mark_playing_expl), s.markPlaying) { on -> vm.update { it.copy(markPlaying = on) } }
+    SettingsHeading(R.string.set_h_playlist_name)
+    SwitchRow(stringResource(R.string.set_a_playlist_guide), stringResource(R.string.set_a_playlist_guide_expl), s.playlistInGuide) { on -> vm.update { it.copy(playlistInGuide = on) } }
+    SwitchRow(stringResource(R.string.set_a_playlist_player), stringResource(R.string.set_a_playlist_player_expl), s.playlistInPlayer) { on -> vm.update { it.copy(playlistInPlayer = on) } }
+    SettingsHeading(R.string.set_h_text)
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_live_expl), TitleSize.entries, s.titleSize, { stringResource(it.labelRes) }, default = AppSettings().titleSize, onPick = { v -> vm.update { it.copy(titleSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_logo_size), stringResource(R.string.set_a_logo_size_expl), org.imdtv.iptvtv.data.settings.LogoSize.entries, s.logoSize, { stringResource(it.labelRes) }, default = AppSettings().logoSize, onPick = { v -> vm.update { it.copy(logoSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_epg_text_size), stringResource(R.string.set_a_epg_text_size_expl), org.imdtv.iptvtv.data.settings.EpgTextSize.entries, s.epgTextSize, { stringResource(it.labelRes) }, default = AppSettings().epgTextSize, onPick = { v -> vm.update { it.copy(epgTextSize = v) } })
     SwitchRow(stringResource(R.string.set_a_logo_bg), stringResource(R.string.set_a_logo_bg_expl), s.guideLogoBackground) { on -> vm.update { it.copy(guideLogoBackground = on) } }
     ChoiceRow(stringResource(R.string.set_a_corners), stringResource(R.string.set_a_corners_expl), org.imdtv.iptvtv.data.settings.CardCorners.entries, s.cardCorners, { stringResource(it.labelRes) }, default = AppSettings().cardCorners, onPick = { v -> vm.update { it.copy(cardCorners = v) } })
+    ChoiceRow(stringResource(R.string.set_a_desc_scroll), stringResource(R.string.set_a_desc_scroll_expl), listOf(5, 3, 2), s.descScrollSec, { stringResource(R.string.set_a_desc_scroll_sec, it) }, default = AppSettings().descScrollSec, onPick = { v -> vm.update { it.copy(descScrollSec = v) } })
     }
 }
 
@@ -132,6 +178,7 @@ fun AppearanceVodRows(vm: SettingsViewModel, first: FocusRequester) {
 @Composable
 fun DateTimeRows(vm: SettingsViewModel, first: FocusRequester) {
     val s by vm.settings.collectAsState()
+    SettingsHeading(R.string.set_h_clock, top = false)
     SwitchRow(stringResource(R.string.set_a_clock), stringResource(R.string.set_a_clock_expl), s.showDateTime, Modifier.focusRequester(first)) { on -> vm.update { it.copy(showDateTime = on) } }
     // Show date: Off / Under the time / In the Today cell (null = off; other screens show it beside the time either way).
     val place = s.datePlace.takeIf { s.showDate }
@@ -144,6 +191,17 @@ fun DateTimeRows(vm: SettingsViewModel, first: FocusRequester) {
         { stringResource(when (it) { null -> R.string.set_d_time_device; true -> R.string.set_d_time_24; false -> R.string.set_d_time_12 }) }, default = null) { h ->
         vm.update { if (h == null) it.copy(clockFollowsDevice = true) else it.copy(clockFollowsDevice = false, clock24h = h) }
     }
+    // #116: the 12-hour style only matters on a 12-hour clock.
+    if (!s.clockFollowsDevice && !s.clock24h) SwitchRow(stringResource(R.string.set_a_clock_colon), stringResource(R.string.set_a_clock_colon_expl), s.clock12Colon) { on -> vm.update { it.copy(clock12Colon = on) } }
+    // Each with today's date as the example: the codes alone mean little to most people.
+    val today = java.time.LocalDate.now()
+    SettingsHeading(R.string.set_h_date)
+    ChoiceRow(stringResource(R.string.set_a_date_format), stringResource(R.string.set_a_date_format_expl), DateFormat.entries, s.dateFormat,
+        // "dd/mm - 15/12 (Default)" (user, 15 Dec).
+        { f -> f.code + " - " + java.time.format.DateTimeFormatter.ofPattern(f.pattern, org.imdtv.iptvtv.ui.namesLocale).format(today) }, default = AppSettings().dateFormat) { f ->
+        vm.update { it.copy(dateFormat = f) }
+    }
+    SettingsHeading(R.string.set_h_full_screen)
     ChoiceRow(stringResource(R.string.set_a_player_clock), stringResource(R.string.set_a_player_clock_expl), PlayerClock.entries, s.playerClock, { stringResource(it.labelRes) }, default = AppSettings().playerClock) { c ->
         vm.update { it.copy(playerClock = c) }
     }
@@ -233,3 +291,30 @@ private fun BrandLogoRow(vm: SettingsViewModel, s: AppSettings) {
         }
     }
 }
+
+/** A picture of [t]'s guide beside the theme list. */
+@Composable
+private fun ThemePreview(t: ThemeId) = androidx.compose.foundation.Image(
+    androidx.compose.ui.res.painterResource(when (t) {
+        ThemeId.CELESTIAL_GLASS -> R.drawable.theme_preview_celestial_glass
+        ThemeId.CELESTIAL_PLUS -> R.drawable.theme_preview_celestial_plus
+        ThemeId.CELESTIAL_RETRO -> R.drawable.theme_preview_celestial_retro
+        ThemeId.TV_FRIEND -> R.drawable.theme_preview_tv_friend
+        ThemeId.CELESTIAL_Q -> R.drawable.theme_preview_celestial_q
+    }),
+    contentDescription = null,
+    modifier = androidx.compose.ui.Modifier.width(480.dp).height(270.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+)
+
+/** Settings › System › Language. Not an AppSettings value: Android (13+) or AppLanguage keeps it, and the screen restarts in the new language. */
+@Composable
+fun LanguageChoiceRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(ctx) { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().first() }
+    ChoiceRow(stringResource(R.string.set_b_language), stringResource(R.string.set_b_language_expl), listOf("") + org.imdtv.iptvtv.ui.AppLanguage.TAGS,
+        remember(activity) { org.imdtv.iptvtv.ui.AppLanguage.get(activity).substringBefore('-').substringBefore(',') },
+        { if (it.isEmpty()) stringResource(R.string.set_b_system_default) else org.imdtv.iptvtv.ui.AppLanguage.nativeName(it) }) { tag -> // no "(Default)": the option is already called System default
+        org.imdtv.iptvtv.ui.AppLanguage.set(activity, tag)
+    }
+}
+

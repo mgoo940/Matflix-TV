@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.hasCatchUp
 import org.imdtv.iptvtv.data.settings.encodeChannelDelays
 import org.imdtv.iptvtv.R
 
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.data.parental.parentalLocked
@@ -58,6 +60,8 @@ import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.repo.CategoryRepository
 import org.imdtv.iptvtv.data.repo.GuideRepository
+import org.imdtv.iptvtv.data.repo.eventTitle
+import org.imdtv.iptvtv.data.repo.nameGuideTitle
 import org.imdtv.iptvtv.data.repo.RailEntry
 import org.imdtv.iptvtv.data.repo.RailItem
 import org.imdtv.iptvtv.data.repo.RailRepository
@@ -74,7 +78,11 @@ data class GuidePos(val channelId: Long?, val index: Int, val offset: Int)
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
-    private val guide = GuideRepository(c.db)
+    private val guide = GuideRepository(c.db) { ch ->
+        val s = c.settings.settings.first() // not the properties below: this can run while the view model is still being built
+        val name = ch.displayName(org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(ch.providerId)?.nameStrip, s.removeNameSymbols))
+        if (nameGuideKey(ch) in s.nameGuideChannels) nameGuideTitle(name) else if (s.nameGuideAuto) eventTitle(name) else null
+    }
     private val railRepo = RailRepository(c.db)
     val player get() = c.playerManager
 
@@ -87,29 +95,46 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         org.imdtv.iptvtv.data.catalogue.channelStrip(p?.nameStrip, sym) }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** Playlist names by id: the player (#105) names the playing channel's, which needn't be the active one. */
+    val playlistNames: StateFlow<Map<Long, String>> = c.db.providerDao().observeAll().map { l -> l.associate { it.id to it.name } }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    /** The guide's playlist (#106). */
+    val playlistName: StateFlow<String?> = provider.map { it?.name }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     // Keyed on the id only: the provider row also changes on every sync (lastSync) and name-strip edit.
     private val providerId = provider.map { it?.id }.distinctUntilChanged().filterNotNull()
 
+    /** The active playlist with the #132 "Your categories in every playlist" switch. */
+    private fun globalGroupsOf(p: kotlinx.coroutines.flow.Flow<Long>) = combine(p, c.settings.settings.map { it.globalGroups }.distinctUntilChanged()) { id, g -> id to g }
+
     // Counts are observed too: a background re-sync can add categories while the guide is open.
     /** Null until first loaded, so the guide can tell "everything hidden" from "not loaded yet". */
-    val rail: StateFlow<List<RailItem>?> = combine(providerId.flatMapLatest { railRepo.rail(it) }, c.settings.settings.map { it.showRecent to it.catchUpOn }.distinctUntilChanged()) { r, (recent, catchUp) ->
+    val rail: StateFlow<List<RailItem>?> = combine(globalGroupsOf(providerId).flatMapLatest { (p, g) -> railRepo.rail(p, g) }, c.settings.settings.map { listOf(it.showRecent, it.catchUpOn, it.categoriesAz, it.genreGroups) }.distinctUntilChanged()) { r, (recent, catchUp, az, genres) ->
         r.filter { (recent || it.entry != RailEntry.Recent) && (catchUp || it.entry != RailEntry.CatchUp) }
+            .let { if (az) org.imdtv.iptvtv.data.repo.providerCategoriesAz(it) else it }
+            .let { if (genres) org.imdtv.iptvtv.data.repo.withGenres(it) else it }
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val entry = MutableStateFlow<RailEntry?>(null)
 
+    /** False when the playlist has no live channels at all: then "all categories hidden" would be wrong. */
+    val hasChannels: StateFlow<Boolean> = providerId.flatMapLatest { c.db.channelDao().anyIn(it) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     /** The rail's sections for the other playlists (Live on), and which are opened (this session only). */
     val otherPlaylists: StateFlow<List<org.imdtv.iptvtv.data.repo.OtherPlaylist>> =
-        org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, c.providerRepository.activeProviderId, flowOf(Kind.LIVE))
+        combine(org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, c.providerRepository.activeProviderId, flowOf(Kind.LIVE)), c.settings.settings.map { it.categoriesAz }.distinctUntilChanged()) { o, az ->
+            if (az) o.map { p -> p.copy(categories = p.categories.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first.name })) } else o
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()) // only while a rail shows: counts re-run on every sync write
     val expandedPlaylists = MutableStateFlow<Set<Long>>(emptySet())
+    /** #108: the active playlist's section closed in the live category list (this session only). */
+    val activeCollapsed = MutableStateFlow(false)
     /** The rail entry to open once the playlist switched to by [usePlaylistAt] has loaded its rail. */
     private var pendingEntryKey: String? = null
 
     /** Makes [providerId] the active playlist (as Settings › Use this playlist does) and opens its live category [categoryId]. */
     fun usePlaylistAt(providerId: Long, categoryId: Long?) {
-        player.stop()
+        // #119: what's playing keeps playing (and stays the previewed channel) while the other playlist is browsed.
         resetForPlaylistSwitch()
         pendingEntryKey = categoryId?.let { "c$it" }
         viewModelScope.launch { c.providerRepository.setActive(providerId) }
@@ -194,6 +219,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val guideUpdating: StateFlow<Boolean> = org.imdtv.iptvtv.work.EpgRefreshWorker.updating(app, visibleOnly = true).stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** #162: the running guide update's stage, for "Update now" and the guide's status line. */
+    val guideProgress: StateFlow<org.imdtv.iptvtv.work.GuideProgress?> = org.imdtv.iptvtv.work.EpgRefreshWorker.progress(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val guideWaiting: StateFlow<Long?> = org.imdtv.iptvtv.work.EpgRefreshWorker.waiting(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val logoSource: StateFlow<List<LogoKind>> = c.settings.settings.map { it.logoOrder }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings().logoOrder)
 
@@ -211,6 +239,16 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     var guidePos: GuidePos? = null
     /** Celestial Retro: the guide is open (else its category menu shows). Kept here so full screen and back returns to it. */
     var retroGuideOpen by androidx.compose.runtime.mutableStateOf(false)
+    /** Celestial Q: Home shows instead of the guide (kept here so full screen and back returns to it). */
+    var qHome by androidx.compose.runtime.mutableStateOf(false)
+    /** Celestial Q Home: the card opened last ("c<channel id>" / "v<title id>"), focused again on coming back. */
+    var qHomeKey: String? = null
+    /** Celestial Q: Movies/Series picked in the menu; the page opens its category list (user, 15 Dec). */
+    var qOpenVodRail by androidx.compose.runtime.mutableStateOf(false)
+    /** The category before Catch-up was picked: Celestial Q's TV Guide goes back to it (it went to the first, Favourites). */
+    var beforeCatchUp: RailEntry? = null
+    /** Celestial Q's Catch-Up TV: Right never leaves the past. */
+    var pastOnly = false
     /** An arrow set to Categories (#21) left full screen: the rail themes' guide opens its category rail once. */
     var openRail by androidx.compose.runtime.mutableStateOf(false)
 
@@ -250,7 +288,6 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         // Entry null until the new rail arrives: keys such as "recent" exist in every playlist and would keep the old list.
         entry.value = null
         focused.value = null
-        previewed.value = null
         history.clear()
         guidePos = null
         leavePast()
@@ -258,6 +295,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun select(e: RailEntry) {
+        if (e == RailEntry.CatchUp && entry.value != RailEntry.CatchUp) beforeCatchUp = entry.value
         entry.value = e
         leavePast()
     }
@@ -275,8 +313,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun moveCursor(progs: List<GuideProgramme>, dir: Int, windowMin: Int, archiveDays: Int? = null): Boolean {
         val now = System.currentTimeMillis()
         if (inPast.value) {
-            val to = Timeline.stepPast(progs, cursor.value ?: now, now, dir, now - (archiveDays ?: 0) * DAY)
-            if (to == null) leavePast() else if (to != cursor.value) showCursor(to, windowMin) else return false // at the archive limit
+            val to = Timeline.stepPast(progs, cursor.value ?: now, now, dir, now - (archiveDays ?: 0) * DAY, current = pastOnly)
+            if (to == null) { if (pastOnly) return false; leavePast() } else if (to != cursor.value) showCursor(to, windowMin) else return false // at the archive limit
             return true
         }
         val to = Timeline.stepCursor(progs, cursor.value, now, dir)
@@ -287,7 +325,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Left held on now (catch-up channel): the cursor goes to the programme before the one on now. */
     fun enterPast(ch: ChannelEntity, windowMin: Int) {
         viewModelScope.launch {
-            val p = catchUpProgrammes(ch).firstOrNull() ?: return@launch
+            val now = System.currentTimeMillis()
+            val p = catchUpProgrammes(ch).firstOrNull { it.stop <= now } ?: return@launch
             inPast.value = true
             showCursor(p.start, windowMin)
         }
@@ -334,12 +373,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Catch-up (Xtream) ---
 
-    /** [ch]'s past programmes still in its catch-up window, newest first. */
+    /** [ch]'s programmes still in its catch-up window, the one on now included (#98), newest first. */
     suspend fun catchUpProgrammes(ch: ChannelEntity): List<org.imdtv.iptvtv.data.repo.GuideProgramme> {
         val days = ch.archiveDays?.takeIf { org.imdtv.iptvtv.ui.catchUpOn } ?: return emptyList()
         val now = System.currentTimeMillis()
         return guide.programmes(ch.providerId, listOf(ch), now - days * 86_400_000L, now)[ch.id].orEmpty()
-            .filter { it.stop <= now }.sortedByDescending { it.start }
+            .filter { it.start <= now }.sortedByDescending { it.start }
     }
 
     /** Title for the full-screen player a catch-up programme opens in (movie controls: it can be paused and seeked). */
@@ -350,34 +389,34 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
             val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
-            if (prov.type == org.imdtv.iptvtv.data.db.ProviderType.M3U) {
-                val url = org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, p.start, p.stop, System.currentTimeMillis())
-                if (url != null) {
-                    previewed.value = null
-                    player.play(url, prov.userAgent, prov.login(), vod = true, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch))
-                    openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
-                    return@launch
-                }
-                if (ch.catchupSource?.substringBefore('|') != "xc") return@launch
-            }
-            // Start times are in the server's time zone; the TV's is the best guess when the server doesn't say.
-            val zone = (c.sourceFor(prov) as? org.imdtv.iptvtv.data.source.XtreamSource)?.serverTimeZone() ?: java.util.TimeZone.getDefault()
-            val urls = org.imdtv.iptvtv.data.source.catchUpUrls(ch.streamUrl, p.start, p.stop, zone)
+            val urls = c.catchUpLinks(prov, ch, p.start, p.stop)
             if (urls.isEmpty()) return@launch
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
-            player.play(urls[0], prov.userAgent, prov.login(), vod = true, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
+            player.play(urls[0], prov.userAgent, prov.login(), vod = true, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
                 channelAudioDelayMs = channelAudioDelay(ch))
             openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
         }
     }
 
-    /** Full screen, Left held on a catch-up channel: catch-up of the programme on now, 30 s behind live. */
-    fun jumpBack(ch: ChannelEntity) {
+    /** Full screen, Left held on a catch-up channel: catch-up of the programme on now, 30 s behind live; [fromStart]: from its start (#140). */
+    fun jumpBack(ch: ChannelEntity, fromStart: Boolean = false) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val p = guide.programmes(ch.providerId, listOf(ch), now, now + 1)[ch.id].orEmpty().firstOrNull { it.start <= now && now < it.stop } ?: return@launch
-            playCatchUp(ch, p, (now - 30_000 - p.start).coerceAtLeast(0))
+            playCatchUp(ch, p, if (fromStart) 0 else (now - 30_000 - p.start).coerceAtLeast(0))
+        }
+    }
+
+    // #140: rewinding live past what live pause kept (or with it off) goes on in catch-up, 30 s further back.
+    init {
+        player.onRewindPastStart = { behind ->
+            previewed.value?.takeIf { it.hasCatchUp }?.let { ch ->
+                viewModelScope.launch {
+                    val at = System.currentTimeMillis() - behind - 30_000
+                    catchUpTarget(guide.programmes(ch.providerId, listOf(ch), at, at + 1)[ch.id].orEmpty(), at)?.let { (p, off) -> playCatchUp(ch, p, off) }
+                }
+            }
         }
     }
 
@@ -428,7 +467,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 else c.db.providerDao().get(ch.providerId) ?: return@launch
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
-                settings.value.mergeBy, p.userAgent, p.login()) else ch
+                settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = player::stop) else ch
             if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
             saveLast(ch, key)
         }
@@ -468,7 +507,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
         if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return false
         val p = c.db.providerDao().get(ch.providerId) ?: return false
-        val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch, settings.value.mergeBy, p.userAgent, p.login()) else ch
+        val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch, settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = pm::stop) else ch
         // The player is only touched on the main thread (this may resume on a database thread).
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             pm.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch))
@@ -511,6 +550,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private var recentJob: kotlinx.coroutines.Job? = null
+
+    fun removeRecent(ch: ChannelEntity) { viewModelScope.launch { c.db.recentDao().delete(ch.id) } }
 
     /** Now and next for the overlay's Recents cards, which may be outside the selected category. */
     val recentProgrammes: StateFlow<Map<Long, List<GuideProgramme>>> =
@@ -638,7 +679,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val favouriteIds: StateFlow<Set<Long>> = c.db.favouriteDao().observeLiveIds().map { it.toHashSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    val groups: StateFlow<List<CustomGroupEntity>> = providerId.flatMapLatest { c.db.customGroupDao().observe(it) }
+    val groups: StateFlow<List<CustomGroupEntity>> = globalGroupsOf(providerId).flatMapLatest { (p, g) -> if (g) c.db.customGroupDao().observeGlobal(p) else c.db.customGroupDao().observe(p) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleFavourite(ch: ChannelEntity) {
@@ -650,6 +691,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addToGroup(ch: ChannelEntity, groupId: Long) { viewModelScope.launch { c.db.customGroupDao().addChannel(groupId, ch.id) } }
+
+    /** #104: copies every channel of [cat], in its order, into your category [groupId], or a new one called [newName]. */
+    fun copyCategory(cat: CategoryEntity, groupId: Long?, newName: String? = null) {
+        viewModelScope.launch {
+            val dao = c.db.customGroupDao()
+            val g = groupId ?: dao.create(cat.providerId, newName ?: return@launch)
+            c.db.channelDao().observeByCategory(cat.id).first().forEach { dao.addChannel(g, it.id) }
+        }
+    }
 
     fun removeFromGroup(ch: ChannelEntity, groupId: Long) { viewModelScope.launch { c.db.customGroupDao().removeChannel(groupId, ch.id) } }
 
@@ -758,6 +808,19 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val source = c.db.epgDao().linksFor(listOf(ch.id)).firstOrNull()?.let { c.db.epgDao().source(it.sourceId) }
         return org.imdtv.iptvtv.data.epg.ChannelOffset(own, source?.offsetMinutes ?: 0)
     }
+    init { // the Event channels setting: redraw the guide when it changes
+        viewModelScope.launch { c.settings.settings.map { it.nameGuideAuto }.distinctUntilChanged().drop(1).collect { guideBump.value++ } }
+    }
+
+    /** Channel name as guide, for this channel (long-press › Guide options). */
+    fun toggleNameGuide(ch: ChannelEntity) {
+        viewModelScope.launch {
+            val k = nameGuideKey(ch)
+            c.settings.update { it.copy(nameGuideChannels = if (k in it.nameGuideChannels) it.nameGuideChannels - k else it.nameGuideChannels + k) }
+            guideBump.value++
+        }
+    }
+
     /** null = follow the EPG source's offset. Only reloads the guide rows from the database: no guide download. */
     fun setEpgOffset(ch: ChannelEntity, minutes: Int?) {
         viewModelScope.launch { c.db.channelDao().setEpgOffset(ch.id, minutes); guideBump.value++ }
@@ -798,6 +861,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             m.values.mapNotNull { r -> r.channelId?.let { it to r.id } }.toMap()
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    /** Channels recording live now; a catch-up download of an old programme isn't one (it once lit the programme on now). */
+    val liveRecordingChannels: StateFlow<Set<Long>> = c.recordings.running
+        .map { m -> m.values.filter { it.scheduledEnd > System.currentTimeMillis() }.mapNotNull { it.channelId }.toSet() } // the service's row has no actualStart yet, so not fromCatchUp
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Now and the next programmes (up to 8, next 24 h) for "Record a later programme…". */
     suspend fun upcoming(ch: ChannelEntity): List<GuideProgramme> {
@@ -812,6 +879,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun recordCatchUp(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch { c.recordings.recordCatchUp(ch, ch.displayName(strip.value), p) } }
     fun schedule(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { c.recordings.schedule(ch, ch.displayName(strip.value), p) } }
 
     /** The scheduled (or running) recording of [p] on [ch]: cancelled, or stopped if it has started. */
@@ -869,7 +937,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                     val all = c.db.channelDao().allByCategory(at.category.id)
                     CategoryRepository(c.db).moveChannel(at.category.id, ch.id, all.indexOfFirst { it.id == target.id } - all.indexOfFirst { it.id == ch.id })
                 }
-                RailEntry.Recent, RailEntry.CatchUp -> Unit
+                RailEntry.Recent, RailEntry.CatchUp, is RailEntry.Genres -> Unit
             }
         } }
     }
@@ -930,3 +998,10 @@ internal fun <T> stepAmong(all: List<T>, item: T, delta: Int, peer: (T) -> Boole
     val rest = all.filter { it != item }
     return rest.toMutableList().apply { add(rest.indexOf(peers[j]) + if (delta > 0) 1 else 0, item) }
 }
+
+/** Settings key of a channel that uses its name as guide: playlist and the provider's id survive refreshes. */
+internal fun nameGuideKey(ch: ChannelEntity) = "${ch.providerId}:${ch.remoteId}"
+
+/** #140: the programme of [progs] on at [at], and how far into it [at] is; null when none covers it. */
+fun catchUpTarget(progs: List<org.imdtv.iptvtv.data.repo.GuideProgramme>, at: Long): Pair<org.imdtv.iptvtv.data.repo.GuideProgramme, Long>? =
+    progs.firstOrNull { it.start <= at && at < it.stop }?.let { it to at - it.start }

@@ -100,6 +100,11 @@
 
     <string name="vod_rec_status_scheduled">Geplant</string>
     <string name="vod_rec_status_recording">Aufnahme · endet %1$s</string>
+    <string name="vod_rec_status_saving">Wird aus Catch-up gespeichert · %1$s</string>
+    <string name="vod_rec_resume_q">Der Download von %1$s wurde unterbrochen. Fortsetzen?</string>
+    <string name="vod_rec_resume">Download fortsetzen</string>
+    <string name="vod_rec_not_now">Nicht jetzt</string>
+    <string name="vod_rec_reason_cant_resume">Gestoppt — der Anbieter kann diesen Download nicht fortsetzen</string>
     <string name="vod_rec_status_stopped">Beendet</string>
     <string name="vod_rec_status_failed">Fehlgeschlagen</string>
     <string name="vod_rec_reason_app_closed">Beendet — App wurde geschlossen</string>

@@ -76,6 +76,39 @@ class StreamCaptureTest {
         assertTrue(now in 60_000L..80_000L)
     }
 
+    @Test fun wholeFileEndsAtEndOfBodyWithoutRetrying() = runTest {
+        var n = 0
+        route = { body(bytes(MiB, ++n)) }
+        assertEquals(CaptureEnd.Finished, capture().capture(req("/timeshift/1.ts"), out, Long.MAX_VALUE, { null }, wholeFile = true) {})
+        assertArrayEquals(bytes(MiB, 1), out.toByteArray())
+        assertEquals(1, n)
+    }
+
+    @Test fun wholeFileDropResumesFromTheByteReached() = runTest {
+        val full = ByteArray(MiB) { (it % 251).toByte() }
+        var ranges = mutableListOf<String?>()
+        route = { r ->
+            val range = r.getHeader("Range"); ranges += range
+            if (range == null) body(full).setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+            else body(full.copyOfRange(range.removePrefix("bytes=").removeSuffix("-").toInt(), full.size)).setResponseCode(206)
+        }
+        assertEquals(CaptureEnd.Finished, capture().capture(req("/timeshift/1.ts"), out, Long.MAX_VALUE, { null }, wholeFile = true) {})
+        assertArrayEquals(full, out.toByteArray())
+        assertTrue(ranges.size == 2 && ranges[1] != null)
+    }
+
+    @Test fun resumeWhenTheServerIgnoresTheRangeIsCantResume() = runTest {
+        route = { body(bytes(MiB, 1)) } // 200, from the start
+        assertEquals(CaptureEnd.CantResume, capture().capture(req("/timeshift/1.ts"), out, Long.MAX_VALUE, { null }, wholeFile = true, from = 1000) {})
+        assertEquals(0, out.size())
+    }
+
+    @Test fun wholeFileHlsEndlistIsFinished() = runTest {
+        route = { r -> segment(r) ?: MockResponse().setBody(media(1L..3, ended = true)) }
+        assertEquals(CaptureEnd.Finished, capture().capture(req("/hls/index.m3u8"), out, Long.MAX_VALUE, { null }, wholeFile = true) {})
+        assertEquals(3000, out.size())
+    }
+
     @Test fun firstRequestErrorIsRefused() = runTest {
         route = { MockResponse().setResponseCode(403) }
         assertEquals(CaptureEnd.Refused(403), run("/live/1.ts"))
@@ -96,6 +129,12 @@ class StreamCaptureTest {
         route = { body(bytes(MiB, 1)) }
         val bad = object : OutputStream() { override fun write(b: Int) = throw IOException("Share went away") }
         assertEquals(CaptureEnd.WriteError("Share went away"), run("/live/1.ts", sink = bad))
+    }
+
+    @Test fun shareDiskFullIsStorageFull() = runTest {
+        route = { body(bytes(MiB, 1)) }
+        val full = object : OutputStream() { override fun write(b: Int) = throw RuntimeException("STATUS_DISK_FULL (0xc000007f): Write failed") }
+        assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = full))
     }
 
     @Test fun lowFreeSpaceIsStorageFull() = runTest {

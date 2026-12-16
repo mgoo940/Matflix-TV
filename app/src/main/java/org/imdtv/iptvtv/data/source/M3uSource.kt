@@ -49,6 +49,11 @@ class M3uSource(
         val req = Request.Builder().url(url).apply { userAgent?.let { header("User-Agent", it) } }.build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw UiIOException("Playlist request failed: HTTP ${resp.code} ${resp.message}", R.string.set_b_m3u_request_failed, listOf(resp.code, resp.message))
+            // A web page parses as an empty playlist; refuse it instead (wrong address, or a block page on this network).
+            if (resp.peekBody(512).string().trimStart('\uFEFF', ' ', '\t', '\r', '\n').startsWith("<")) {
+                android.util.Log.w("M3U", "web page instead of a playlist from ${resp.request.url.host}, server '${resp.header("Server")}'")
+                throw webPage()
+            }
             M3uParser.parse(resp.body!!.byteStream())
         }
     }

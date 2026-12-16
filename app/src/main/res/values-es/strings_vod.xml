@@ -107,6 +107,11 @@
     <!-- Grabación: lista -->
     <string name="vod_rec_status_scheduled">Programada</string>
     <string name="vod_rec_status_recording">Grabando · termina %1$s</string>
+    <string name="vod_rec_status_saving">Guardando desde catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">La descarga de %1$s se interrumpió. ¿Reanudar?</string>
+    <string name="vod_rec_resume">Reanudar descarga</string>
+    <string name="vod_rec_not_now">Ahora no</string>
+    <string name="vod_rec_reason_cant_resume">Detenida — el proveedor no puede reanudar esta descarga</string>
     <string name="vod_rec_status_stopped">Detenida</string>
     <string name="vod_rec_status_failed">Fallida</string>
     <string name="vod_rec_reason_app_closed">Detenida — se cerró la aplicación</string>

@@ -92,6 +92,7 @@ enum class ChannelPage(@StringRes val titleRes: Int, @StringRes val explanationR
     APPEARANCE_LIVE(R.string.set_b_live_tv, R.string.set_a_page_live_tv_expl, "Live TV", "Guide rows, header and titles"),
     APPEARANCE_VOD(R.string.set_b_movies_series, R.string.set_a_page_vod_expl, "Movies & Series", "Rows and titles"),
     PARENTAL(R.string.set_b_parental, R.string.set_b_parental_expl, "Parental controls", "A PIN for rated programmes and locked categories"),
+    WATCHING(R.string.set_b_watching_full, R.string.set_b_watching_full_expl, "While watching full screen", "What each arrow does on full screen live TV"),
     DATE_TIME(R.string.set_a_page_date_time, R.string.set_a_page_date_time_expl, "Date and time", "The clock and date at the top of the screen, and in the player", parent = APPEARANCE_APP),
 }
 
@@ -114,8 +115,10 @@ private fun ChannelsPageRows(vm: SettingsViewModel, first: FocusRequester, opene
     val logos = ChannelPage.CHANNEL_LOGOS
     // Scrolls: in short themes (Xcube) the rows below Channel logos were out of reach.
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SettingsHeading(R.string.set_h_manage, top = false)
         val manage = ChannelPage.MANAGE_CHANNELS
         SettingRow(stringResource(manage.titleRes), stringResource(manage.explanationRes), "›", Modifier.focusRequester(first).focusRequester(openers.getValue(manage))) { onOpen(manage) }
+        SettingsHeading(R.string.set_h_merging)
         // On: Merge options › appears (Merge across, Merge by, Playlists), so all of them hide at once when it's off.
         // Spinner while a merge run works in the background (about 10 s for a 46k-channel playlist on a Chromecast).
         val merging by vm.merging.collectAsState()
@@ -126,6 +129,7 @@ private fun ChannelsPageRows(vm: SettingsViewModel, first: FocusRequester, opene
             val opts = ChannelPage.MERGE_OPTIONS
             SettingRow(stringResource(opts.titleRes), stringResource(opts.explanationRes), "›", Modifier.focusRequester(openers.getValue(opts))) { onOpen(opts) }
         }
+        SettingsHeading(R.string.set_h_logos_names)
         SettingRow(stringResource(logos.titleRes), stringResource(logos.explanationRes), s.logoOrder.map { it.short() }.joinToString(" → ") + "  ›",
             Modifier.focusRequester(openers.getValue(logos)), matching) { onOpen(logos) }
         val names = ChannelPage.CHANNEL_NAME_CLEANUP
@@ -157,10 +161,18 @@ fun ChannelPageView(
             ChannelPage.OPEN_LOGOS -> { BackHandler(onBack = onClose); OpenLogosPage(vm, first) }
             ChannelPage.CATEGORIES -> {
                 BackHandler(onBack = onClose)
-                PageRows(listOf(ChannelPage.LANGUAGES, ChannelPage.YOUR_CATEGORIES, ChannelPage.PROVIDER_CATEGORIES, ChannelPage.CATEGORY_NAME_CLEANUP), vm, first, openers, onOpen)
-                val s by vm.settings.collectAsState()
-                SwitchRow(stringResource(R.string.set_a_recently_watched), stringResource(R.string.set_a_recently_watched_expl), s.showRecent) { on -> vm.update { it.copy(showRecent = on) } }
-                SwitchRow(stringResource(R.string.set_a_rail_hold_jump), stringResource(R.string.set_a_rail_hold_jump_expl), s.railHoldJump) { on -> vm.update { it.copy(railHoldJump = on) } }
+                // Its own scroll: the last row was cut off and out of reach on 1080p boxes (email 11 Dec).
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SettingsHeading(R.string.set_h_manage, top = false)
+                    PageRows(listOf(ChannelPage.LANGUAGES, ChannelPage.YOUR_CATEGORIES, ChannelPage.PROVIDER_CATEGORIES, ChannelPage.CATEGORY_NAME_CLEANUP), vm, first, openers, onOpen)
+                    val s by vm.settings.collectAsState()
+                    SettingsHeading(R.string.set_h_category_list)
+                    SwitchRow(stringResource(R.string.set_a_recently_watched), stringResource(R.string.set_a_recently_watched_expl), s.showRecent) { on -> vm.update { it.copy(showRecent = on) } }
+                    SwitchRow(stringResource(R.string.set_a_categories_az), stringResource(R.string.set_a_categories_az_expl), s.categoriesAz) { on -> vm.update { it.copy(categoriesAz = on) } }
+                    SwitchRow(stringResource(R.string.set_a_rail_other_playlists), stringResource(R.string.set_a_rail_other_playlists_expl), s.railOtherPlaylists) { on -> vm.update { it.copy(railOtherPlaylists = on) } }
+                    SwitchRow(stringResource(R.string.set_a_global_groups), stringResource(R.string.set_a_global_groups_expl), s.globalGroups) { on -> vm.update { it.copy(globalGroups = on) } }
+                    SwitchRow(stringResource(R.string.set_a_genre_groups), stringResource(R.string.set_a_genre_groups_expl), s.genreGroups) { on -> vm.update { it.copy(genreGroups = on) } }
+                }
             }
             ChannelPage.PROVIDER_CATEGORIES -> { BackHandler(onBack = onClose); PageRows(listOf(ChannelPage.LIVE_CATEGORIES, ChannelPage.MOVIE_CATEGORIES, ChannelPage.SERIES_CATEGORIES), vm, first, openers, onOpen) }
             ChannelPage.LIVE_CATEGORIES -> CategoryListPage(vm, Kind.LIVE, first, onClose)
@@ -174,9 +186,10 @@ fun ChannelPageView(
             ChannelPage.MANAGE_CHANNELS -> ManageChannelsPage(vm, first, onClose)
             ChannelPage.MERGE_OPTIONS -> { BackHandler(onBack = onClose); MergeOptionsPage(vm, first, openers, onOpen) }
             ChannelPage.MERGE_PLAYLISTS -> { BackHandler(onBack = onClose); MergePlaylistsPage(vm, first) }
-            ChannelPage.SUBTITLES -> { BackHandler(onBack = onClose); SubtitleRows(vm, first) }
-            ChannelPage.PARENTAL -> { BackHandler(onBack = onClose); ParentalRows(vm, first) }
+            ChannelPage.SUBTITLES -> { BackHandler(onBack = onClose); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { SubtitleRows(vm, first) } } // its own scroll, as #122
+            ChannelPage.PARENTAL -> { BackHandler(onBack = onClose); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { ParentalRows(vm, first) } } // #141/#142 rows: its own scroll, as #122
             ChannelPage.DATE_TIME -> { BackHandler(onBack = onClose); DateTimeRows(vm, first) }
+            ChannelPage.WATCHING -> { BackHandler(onBack = onClose); WatchingRows(vm, first) }
             ChannelPage.APPEARANCE_APP -> { BackHandler(onBack = onClose); AppearanceAppRows(vm, first, openers, onOpen) }
             ChannelPage.APPEARANCE_LIVE -> { BackHandler(onBack = onClose); AppearanceLiveRows(vm, first) }
             ChannelPage.APPEARANCE_VOD -> { BackHandler(onBack = onClose); AppearanceVodRows(vm, first) }

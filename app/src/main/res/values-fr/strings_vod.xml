@@ -107,6 +107,11 @@
     <!-- Enregistrement : liste -->
     <string name="vod_rec_status_scheduled">Programmé</string>
     <string name="vod_rec_status_recording">Enregistrement · se termine %1$s</string>
+    <string name="vod_rec_status_saving">Sauvegarde depuis le replay · %1$s</string>
+    <string name="vod_rec_resume_q">Le téléchargement de %1$s a été interrompu. Reprendre ?</string>
+    <string name="vod_rec_resume">Reprendre le téléchargement</string>
+    <string name="vod_rec_not_now">Pas maintenant</string>
+    <string name="vod_rec_reason_cant_resume">Arrêté — le fournisseur ne peut pas reprendre ce téléchargement</string>
     <string name="vod_rec_status_stopped">Arrêté</string>
     <string name="vod_rec_status_failed">Échec</string>
     <string name="vod_rec_reason_app_closed">Arrêté — l\'application a été fermée</string>

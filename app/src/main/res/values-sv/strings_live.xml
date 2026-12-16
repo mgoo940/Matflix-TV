@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Bildformat: %1$s</string>
     <string name="live_menu_cancel_recording">Avbryt inspelning</string>
     <string name="live_menu_catchup">Catch-up</string>
+    <string name="live_menu_from_start">Titta från början</string>
     <string name="live_menu_catchup_on">Catch-up för %1$s</string>
     <string name="live_menu_category_name">Kategorinamn</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d av %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Behåll</string>
     <string name="live_menu_move">Flytta</string>
     <string name="live_menu_sort_by">Sortera efter…</string>
+    <string name="live_menu_copy_to">Kopiera kanaler till</string>
+    <string name="live_menu_copy_to_title">Kopiera %1$s till</string>
     <string name="live_menu_sort_playlist">Spellista</string>
     <string name="live_menu_sort_az_switch">A–Ö</string>
     <string name="live_menu_sort_manual">Manuell</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Inga tidigare program i guiden</string>
     <string name="live_menu_pick_day">Välj dag · %1$s</string>
     <string name="live_menu_record">Spela in</string>
+    <string name="live_menu_name_guide">Kanalnamn som guide</string>
     <string name="live_menu_record_later">Spela in ett senare program</string>
     <string name="live_menu_record_now">Spela in nu</string>
     <string name="live_menu_remind">Påminn mig</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Stoppa inspelning</string>
     <string name="live_menu_subtitles_off">Undertexter: Av</string>
     <string name="live_menu_subtitles_on">Undertexter: På</string>
+    <string name="live_menu_stats_off">Statistik för nördar: Av</string>
+    <string name="live_menu_stats_on">Statistik för nördar: På</string>
     <string name="live_menu_use_guide_from">Använd guide från…</string>
     <string name="live_menu_use_guide_offset">Använd guidens förskjutning</string>
     <string name="live_no_channel">Ingen kanal %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favoriter</string>
     <string name="live_rail_move_hint">Upp/Ned flyttar · OK släpper · Tillbaka avbryter</string>
     <string name="live_rail_recent">Nyligen sedda</string>
+    <string name="live_genre_entertainment">Alla underhållning</string>
+    <string name="live_genre_movies">Alla filmer</string>
+    <string name="live_genre_sports">Alla sport</string>
+    <string name="live_genre_news">Alla nyheter</string>
+    <string name="live_genre_documentaries">Alla dokumentärer</string>
+    <string name="live_genre_kids">Alla barn</string>
+    <string name="live_genre_music">Alla musik</string>
+    <string name="live_genre_religion">Alla religion</string>
+    <string name="live_genre_shopping">Alla shopping</string>
     <string name="live_row_move_hint">Upp/Ned för att flytta · OK för att släppa · Tillbaka för att avbryta</string>
     <string name="live_save">Spara</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Sammanslagning</string>
     <string name="live_menu_merge_options_title">Sammanslagning · %1$s</string>
     <string name="live_rail_jump_hint">Håll upp: toppen / föregående spellista\nHåll ner: nästa spellista / botten</string>
+    <string name="live_rail_jump_hint_sides">Håll vänster: toppen / föregående spellista\nHåll höger: nästa spellista / botten</string>
     <string name="live_menu_change_number">Ändra kanalnummer</string>
     <string name="live_menu_parental_on">Aktivera föräldralås</string>
     <string name="live_menu_parental_off">Inaktivera föräldralås</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Spela</string>
     <string name="live_shift_back">Spola bakåt</string>
     <string name="live_shift_forward">Spola framåt</string>
+    <string name="live_no_channels">Den här spellistan har inga livekanaler. Kontrollera den under Inställningar › Spellistor.</string>
+    <string name="live_guide_waiting">"  Guideuppdateringen väntar på en internetanslutning"</string>
+    <string name="live_guide_retry">"  Guideuppdateringen misslyckades; nytt försök kl. %1$s"</string>
+    <string name="live_rail_pick_playlist">Byt spellista</string>
+    <string name="tt_fastext_categories">◀ Kategorier</string>
+    <string name="tt_fastext_watch">OK Titta</string>
+    <string name="tt_fastext_options">Håll OK Alternativ</string>
+    <string name="tt_fastext_menu">Tillbaka Meny</string>
 </resources>

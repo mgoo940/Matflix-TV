@@ -129,7 +129,7 @@ fun RetroMenuScreen(
             .focusProperties { enter = { menuFocus } }.focusGroup(),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             AppLogo(Modifier.size(52.dp))
-            RETRO_TABS.filter { it.first != Tab.RECORDINGS || recordings != null }.forEach { (t, labelRes) ->
+            RETRO_TABS.filter { (it.first != Tab.RECORDINGS || recordings != null) && it.first in org.imdtv.iptvtv.ui.visibleTabs(true, true) }.forEach { (t, labelRes) ->
                 FocusBox(onClick = { onTab(t) }, modifier = if (t == tab) Modifier.focusRequester(menuFocus) else Modifier) { f ->
                     Column(
                         Modifier.background(when { f -> colors.focus; t == tab -> colors.cell; else -> Color.Transparent }, RoundedCornerShape(4.dp))

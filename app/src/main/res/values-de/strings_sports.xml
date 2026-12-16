@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">Auf %1$s um %2$s</string>
     <string name="sports_not_on_tv">Aktuell auf keinem deiner Sender</string>
     <string name="sports_where_to_watch">Wo läuft es?</string>
+    <string name="sports_find_channel">🔍 Anderen Sender suchen</string>
     <string name="sports_recent_form">Aktuelle Form</string>
     <string name="sports_subs">Bank</string>
     <string name="sports_lineup_soon">Aufstellungen erscheinen etwa eine Stunde vor Anpfiff.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">SportsHub anzeigen</string>
     <string name="sports_show_tab_expl">Der SportsHub-Tab im oberen Menü. Ergebnisse werden nur abgerufen, solange er geöffnet ist.</string>
+    <string name="sports_spoiler_free">Spoilerfrei</string>
+    <string name="sports_spoiler_free_expl">Ergebnisse, Spielereignisse und die letzte Form ausblenden</string>
+    <string name="sports_reminders">Spiel-Erinnerungen</string>
+    <string name="sports_reminders_expl">Ein Hinweis 5 Minuten bevor ein verfolgtes Team spielt, mit Ansehen, wenn der Guide es zeigt. Ergebnisse werden dann geladen, solange die App offen ist</string>
+    <string name="sports_reminder_body">%1$s beginnt um %2$s</string>
+    <string name="sports_reminder_match">Spieldetails</string>
     <string name="sports_preview_fade">Vorschau-Überblendung</string>
     <string name="sports_preview_fade_expl">Die Vorschau blendet in den Hintergrund über, wie im TV-Guide. Aus: ein Rahmen.</string>
     <string name="sports_sports_title">Sport</string>
@@ -87,6 +94,8 @@
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handball</string>
     <string name="sports_sport_gaelic">Gaelic Games</string>
+    <string name="sports_sport_wrestling">Wrestling</string>
+    <string name="sports_sport_lacrosse">Lacrosse</string>
     <string name="sports_sport_baseball">Baseball</string>
     <string name="sports_sport_rugby_league">Rugby League</string>
     <string name="sports_sport_aussie_rules">Australian Football</string>

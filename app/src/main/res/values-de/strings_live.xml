@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Seitenverhältnis: %1$s</string>
     <string name="live_menu_cancel_recording">Aufnahme abbrechen</string>
     <string name="live_menu_catchup">Catch-up</string>
+    <string name="live_menu_from_start">Von Anfang an ansehen</string>
     <string name="live_menu_catchup_on">Catch-up für %1$s</string>
     <string name="live_menu_category_name">Kategoriename</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d von %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Behalten</string>
     <string name="live_menu_move">Verschieben</string>
     <string name="live_menu_sort_by">Sortieren nach…</string>
+    <string name="live_menu_copy_to">Sender kopieren nach</string>
+    <string name="live_menu_copy_to_title">%1$s kopieren nach</string>
     <string name="live_menu_sort_playlist">Playlist</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Manuell</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Keine vergangenen Sendungen im Programm</string>
     <string name="live_menu_pick_day">Tag wählen · %1$s</string>
     <string name="live_menu_record">Aufnehmen</string>
+    <string name="live_menu_name_guide">Sendername als Programm</string>
     <string name="live_menu_record_later">Spätere Sendung aufnehmen</string>
     <string name="live_menu_record_now">Jetzt aufnehmen</string>
     <string name="live_menu_remind">Erinnern</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Aufnahme beenden</string>
     <string name="live_menu_subtitles_off">Untertitel: Aus</string>
     <string name="live_menu_subtitles_on">Untertitel: An</string>
+    <string name="live_menu_stats_off">Statistiken für Nerds: Aus</string>
+    <string name="live_menu_stats_on">Statistiken für Nerds: An</string>
     <string name="live_menu_use_guide_from">Programm verwenden von…</string>
     <string name="live_menu_use_guide_offset">Versatz des Programms verwenden</string>
     <string name="live_no_channel">Kein Sender %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favoriten</string>
     <string name="live_rail_move_hint">Auf/Ab bewegen · OK ablegen · Zurück abbrechen</string>
     <string name="live_rail_recent">Zuletzt gesehen</string>
+    <string name="live_genre_entertainment">Alle Unterhaltung</string>
+    <string name="live_genre_movies">Alle Filme</string>
+    <string name="live_genre_sports">Alle Sport</string>
+    <string name="live_genre_news">Alle Nachrichten</string>
+    <string name="live_genre_documentaries">Alle Dokus</string>
+    <string name="live_genre_kids">Alle Kinder</string>
+    <string name="live_genre_music">Alle Musik</string>
+    <string name="live_genre_religion">Alle Religion</string>
+    <string name="live_genre_shopping">Alle Shopping</string>
     <string name="live_row_move_hint">Auf/Ab bewegen · OK ablegen · Zurück abbrechen</string>
     <string name="live_save">Speichern</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Zusammenführen</string>
     <string name="live_menu_merge_options_title">Zusammenführen · %1$s</string>
     <string name="live_rail_jump_hint">Hoch halten: oben / vorige Playlist\nRunter halten: nächste Playlist / unten</string>
+    <string name="live_rail_jump_hint_sides">Links halten: oben / vorige Playlist\nRechts halten: nächste Playlist / unten</string>
     <string name="live_menu_change_number">Sendernummer ändern</string>
     <string name="live_menu_parental_on">Kindersicherung aktivieren</string>
     <string name="live_menu_parental_off">Kindersicherung deaktivieren</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Wiedergabe</string>
     <string name="live_shift_back">Zurückspulen</string>
     <string name="live_shift_forward">Vorspulen</string>
+    <string name="live_no_channels">Diese Playlist hat keine Live-Sender. Prüfe sie unter Einstellungen › Playlists.</string>
+    <string name="live_guide_waiting">"  Guide-Update wartet auf eine Internetverbindung"</string>
+    <string name="live_guide_retry">"  Guide-Update fehlgeschlagen; neuer Versuch um %1$s"</string>
+    <string name="live_rail_pick_playlist">Playlist wechseln</string>
+    <string name="tt_fastext_categories">◀ Kategorien</string>
+    <string name="tt_fastext_watch">OK Ansehen</string>
+    <string name="tt_fastext_options">OK halten Optionen</string>
+    <string name="tt_fastext_menu">Zurück Menü</string>
 </resources>

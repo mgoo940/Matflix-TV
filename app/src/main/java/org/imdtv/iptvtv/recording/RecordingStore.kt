@@ -15,6 +15,8 @@ interface RecordingStore {
     fun create(fileName: String): Pair<String, OutputStream>
     fun delete(location: String)
     fun freeBytes(): Long?
+    /** The file at [location], opened to add to its end (resuming a catch-up download). */
+    fun append(location: String): OutputStream = throw java.io.IOException("can't add to a file here")
 }
 
 /** Internal storage or a USB drive: a folder this app owns, so no storage permission is needed. */
@@ -25,8 +27,13 @@ class FileStore(override val kind: RecStorage, private val dir: File) : Recordin
         return f.path to FileOutputStream(f)
     }
     override fun delete(location: String) { File(location).delete() }
+    override fun append(location: String): OutputStream = FileOutputStream(File(location), true)
+    // The box's own storage keeps 500 MB back: a recording that ran it to 64 MB left the guide unable to update (Thomson, 7 Dec).
     override fun freeBytes(): Long? = generateSequence(dir) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
+        ?.let { if (kind == RecStorage.INTERNAL) (it - INTERNAL_RESERVE).coerceAtLeast(0) else it }
 }
+
+private const val INTERNAL_RESERVE = 500L shl 20
 
 fun internalDir(context: Context) = File(context.filesDir, "recordings")
 

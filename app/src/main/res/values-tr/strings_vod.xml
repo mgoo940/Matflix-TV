@@ -100,6 +100,11 @@
 
     <string name="vod_rec_status_scheduled">Planlandı</string>
     <string name="vod_rec_status_recording">Kaydediliyor · bitiş %1$s</string>
+    <string name="vod_rec_status_saving">Catch-up\'tan kaydediliyor · %1$s</string>
+    <string name="vod_rec_resume_q">%1$s indirmesi kesildi. Devam edilsin mi?</string>
+    <string name="vod_rec_resume">İndirmeye devam et</string>
+    <string name="vod_rec_not_now">Şimdi değil</string>
+    <string name="vod_rec_reason_cant_resume">Durdu — sağlayıcı bu indirmeye devam edemiyor</string>
     <string name="vod_rec_status_stopped">Durduruldu</string>
     <string name="vod_rec_status_failed">Başarısız</string>
     <string name="vod_rec_reason_app_closed">Durduruldu — uygulama kapatıldı</string>

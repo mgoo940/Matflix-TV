@@ -30,7 +30,7 @@
     <string name="set_h_shown">Εμφανίζεται (κρυφή όσο είναι κενή)</string>
     <string name="set_h_hidden">Κρυφή</string>
     <string name="set_h_move">Μετακίνηση</string>
-    <string name="set_h_reset">Επαναφορά σειρών Αρχικής</string>
+    <string name="set_h_reset_home">Επαναφορά σειρών Αρχικής</string>
     <string name="set_h_reset_expl">Όλες οι σειρές, με την προεπιλεγμένη σειρά</string>
     <string name="set_h_confirm">Πατήστε ξανά OK για επιβεβαίωση</string>
     <string name="set_h_hero_image">Εικόνα φόντου</string>

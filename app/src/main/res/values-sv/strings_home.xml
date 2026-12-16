@@ -30,7 +30,7 @@
     <string name="set_h_shown">Visas (dold så länge den är tom)</string>
     <string name="set_h_hidden">Dold</string>
     <string name="set_h_move">Flytta</string>
-    <string name="set_h_reset">Återställ hemrader</string>
+    <string name="set_h_reset_home">Återställ hemrader</string>
     <string name="set_h_reset_expl">Alla rader visas, i standardordning</string>
     <string name="set_h_confirm">Tryck OK igen för att bekräfta</string>
     <string name="set_h_hero_image">Bakgrundsbild</string>

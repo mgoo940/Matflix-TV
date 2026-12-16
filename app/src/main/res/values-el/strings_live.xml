@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Αναλογία εικόνας: %1$s</string>
     <string name="live_menu_cancel_recording">Ακύρωση εγγραφής</string>
     <string name="live_menu_catchup">Catch-up</string>
+    <string name="live_menu_from_start">Παρακολούθηση από την αρχή</string>
     <string name="live_menu_catchup_on">Catch-up στο %1$s</string>
     <string name="live_menu_category_name">Όνομα κατηγορίας</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d από %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Διατήρηση</string>
     <string name="live_menu_move">Μετακίνηση</string>
     <string name="live_menu_sort_by">Ταξινόμηση κατά…</string>
+    <string name="live_menu_copy_to">Αντιγραφή καναλιών σε</string>
+    <string name="live_menu_copy_to_title">Αντιγραφή %1$s σε</string>
     <string name="live_menu_sort_playlist">Λίστα</string>
     <string name="live_menu_sort_az_switch">Α–Ω</string>
     <string name="live_menu_sort_manual">Χειροκίνητη</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Δεν υπάρχουν παλαιότερες εκπομπές στον οδηγό</string>
     <string name="live_menu_pick_day">Επιλογή ημέρας · %1$s</string>
     <string name="live_menu_record">Εγγραφή</string>
+    <string name="live_menu_name_guide">Όνομα καναλιού ως πρόγραμμα</string>
     <string name="live_menu_record_later">Εγγραφή μεταγενέστερης εκπομπής</string>
     <string name="live_menu_record_now">Εγγραφή τώρα</string>
     <string name="live_menu_remind">Υπενθύμιση</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Διακοπή εγγραφής</string>
     <string name="live_menu_subtitles_off">Υπότιτλοι: Ανενεργοί</string>
     <string name="live_menu_subtitles_on">Υπότιτλοι: Ενεργοί</string>
+    <string name="live_menu_stats_off">Στατιστικά για σπασίκλες: Ανενεργά</string>
+    <string name="live_menu_stats_on">Στατιστικά για σπασίκλες: Ενεργά</string>
     <string name="live_menu_use_guide_from">Χρήση οδηγού από…</string>
     <string name="live_menu_use_guide_offset">Χρήση μετατόπισης του οδηγού</string>
     <string name="live_no_channel">Κανένα κανάλι %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Αγαπημένα</string>
     <string name="live_rail_move_hint">Πάνω/Κάτω μετακίνηση · OK απόθεση · Πίσω ακύρωση</string>
     <string name="live_rail_recent">Πρόσφατες προβολές</string>
+    <string name="live_genre_entertainment">Όλη η ψυχαγωγία</string>
+    <string name="live_genre_movies">Όλες οι ταινίες</string>
+    <string name="live_genre_sports">Όλα τα αθλητικά</string>
+    <string name="live_genre_news">Όλες οι ειδήσεις</string>
+    <string name="live_genre_documentaries">Όλα τα ντοκιμαντέρ</string>
+    <string name="live_genre_kids">Όλα τα παιδικά</string>
+    <string name="live_genre_music">Όλη η μουσική</string>
+    <string name="live_genre_religion">Όλα τα θρησκευτικά</string>
+    <string name="live_genre_shopping">Όλα τα αγορών</string>
     <string name="live_row_move_hint">Πάνω/Κάτω για μετακίνηση · OK για απόθεση · Πίσω για ακύρωση</string>
     <string name="live_save">Αποθήκευση</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Επιλογές συγχώνευσης</string>
     <string name="live_menu_merge_options_title">Επιλογές συγχώνευσης · %1$s</string>
     <string name="live_rail_jump_hint">Κρατήστε πάνω: αρχή / προηγούμενη λίστα\nΚρατήστε κάτω: επόμενη λίστα / τέλος</string>
+    <string name="live_rail_jump_hint_sides">Κρατήστε αριστερά: αρχή / προηγούμενη λίστα\nΚρατήστε δεξιά: επόμενη λίστα / τέλος</string>
     <string name="live_menu_change_number">Αλλαγή αριθμού καναλιού</string>
     <string name="live_menu_parental_on">Ενεργοποίηση γονικού ελέγχου</string>
     <string name="live_menu_parental_off">Απενεργοποίηση γονικού ελέγχου</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Αναπαραγωγή</string>
     <string name="live_shift_back">Επαναφορά προς τα πίσω</string>
     <string name="live_shift_forward">Γρήγορη προώθηση</string>
+    <string name="live_no_channels">Αυτή η λίστα δεν έχει ζωντανά κανάλια. Έλεγξέ τη στις Ρυθμίσεις › Λίστες.</string>
+    <string name="live_guide_waiting">"  Η ενημέρωση οδηγού περιμένει σύνδεση στο διαδίκτυο"</string>
+    <string name="live_guide_retry">"  Η ενημέρωση οδηγού απέτυχε· νέα προσπάθεια στις %1$s"</string>
+    <string name="live_rail_pick_playlist">Αλλαγή λίστας</string>
+    <string name="tt_fastext_categories">◀ Κατηγορίες</string>
+    <string name="tt_fastext_watch">OK Προβολή</string>
+    <string name="tt_fastext_options">Κρατήστε OK Επιλογές</string>
+    <string name="tt_fastext_menu">Πίσω Μενού</string>
 </resources>

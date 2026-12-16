@@ -219,7 +219,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     MediaServerPage(vm, t, pane, rowsFocus, focusFirst = reopenPlaylist == null, playlistOpeners, { park(); playlist = it }) { park(); reopenServer = t; server = null }
                 }
             }
-            if (sourcesOpen) EpgSourcesPage(vm, pane, rowsFocus, { park() }) { park(); reopenSources = true; sourcesOpen = false }
+            if (sourcesOpen) EpgSourcesPage(vm, pane, rowsFocus, { park() }, { enterTarget.value = it }) { park(); reopenSources = true; sourcesOpen = false }
             if (recordingOpen) org.imdtv.iptvtv.recording.RecordingPage(vm, pane, rowsFocus) { park(); reopenRecording = true; recordingOpen = false }
             if (syncOpen) SyncPage(vm, pane, rowsFocus) { park(); reopenSync = true; syncOpen = false }
             if (backupOpen) BackupPage(vm, pane, rowsFocus) { park(); reopenBackup = true; backupOpen = false }
@@ -241,6 +241,8 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.VOD -> {
                         ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
                             { stringResource(it.labelRes) }, first, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
+                        SwitchRow(stringResource(R.string.set_b_vod_tabs), stringResource(R.string.set_b_vod_tabs_expl), s.vodTabs) { on -> vm.update { it.copy(vodTabs = on) } }
+                        SwitchRow(stringResource(R.string.set_b_vod_all_one), stringResource(R.string.set_b_vod_all_one_expl), s.vodAllOneList) { on -> vm.update { it.copy(vodAllOneList = on) } }
                         SwitchRow(stringResource(R.string.set_b_addon_favourites), stringResource(R.string.set_b_addon_favourites_expl), s.addonFavourites) { on ->
                             vm.update { it.copy(addonFavourites = on) }
                         }
@@ -252,6 +254,10 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.PLAYBACK -> {
                         SwitchRow(stringResource(R.string.set_b_autoplay_title), stringResource(R.string.set_b_autoplay_expl),
                             s.autoplayOnScroll, first) { on -> vm.update { it.copy(autoplayOnScroll = on) } }
+                        SwitchRow(stringResource(R.string.set_b_ok_full), stringResource(R.string.set_b_ok_full_expl),
+                            s.okFullScreen) { on -> vm.update { it.copy(okFullScreen = on) } }
+                        SwitchRow(stringResource(R.string.set_b_match_fps), stringResource(R.string.set_b_match_fps_expl),
+                            s.matchFrameRate) { on -> vm.update { it.copy(matchFrameRate = on) } }
                         ChoiceRow(stringResource(R.string.set_b_audio_decoder), stringResource(R.string.set_b_audio_decoder_expl),
                             listOf(AudioDecoder.SOFTWARE, AudioDecoder.HARDWARE), s.audioDecoder,
                             { if (it == AudioDecoder.HARDWARE) stringResource(R.string.set_b_hardware) else stringResource(R.string.set_b_software) }, default = AppSettings().audioDecoder) { d -> vm.update { it.copy(audioDecoder = d) } }
@@ -261,8 +267,6 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         ChoiceRow(stringResource(R.string.set_b_buffer), stringResource(R.string.set_b_buffer_expl), listOf(0, 5, 10, 15, 30), s.bufferSeconds,
                             { if (it == 0) stringResource(R.string.set_b_buffer_default) else stringResource(R.string.set_b_buffer_s, it) },
                             ) { v -> vm.update { it.copy(bufferSeconds = v) } } // no "(Default)" tag: the option is already called Default
-                        ChoiceRow(stringResource(R.string.set_b_timeshift), stringResource(R.string.set_b_timeshift_expl), listOf(0, 15, 30, 60), s.timeshiftMinutes,
-                            { if (it == 0) stringResource(R.string.set_b_off) else stringResource(R.string.set_b_timeshift_min, it) }, default = AppSettings().timeshiftMinutes) { v -> vm.update { it.copy(timeshiftMinutes = v) } }
                         // Each arrow's own action (#21). The old "Change channel with" pair is gone: a saved choice still shows
                         // here as the arrow's action, and the default pair is tagged (Default).
                         val dpad = org.imdtv.iptvtv.data.settings.parseDpadKeys(s.dpadKeys)
@@ -276,7 +280,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         }
                         SwitchRow(stringResource(R.string.set_b_autoplay_next), stringResource(R.string.set_b_autoplay_next_expl), s.autoplayNext) { on -> vm.update { it.copy(autoplayNext = on) } }
                         SwitchRow(stringResource(R.string.set_b_external_player), stringResource(R.string.set_b_external_player_expl), s.externalPlayer) { on -> vm.update { it.copy(externalPlayer = on) } }
-                        SettingRow(stringResource(R.string.set_b_recording), stringResource(R.string.set_b_recording_expl),
+                        SettingRow(stringResource(R.string.set_b_group_recording), stringResource(R.string.set_b_recording_expl),
                             if (s.recordingOn) stringResource(R.string.set_b_on_arrow) else stringResource(R.string.set_b_off_arrow), Modifier.focusRequester(recordingOpener)) { park(); recordingOpen = true }
                         SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
                         val subs = ChannelPage.SUBTITLES
@@ -294,6 +298,12 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                             { stringResource(when (it) { 2 -> R.string.set_b_go_fullscreen; 1 -> R.string.set_b_go_categories; else -> R.string.set_b_go_menu }) }, default = 0) { v ->
                             vm.update { it.copy(backToFullScreen = v == 2, backToCategories = v == 1) } }
                         SwitchRow(stringResource(R.string.set_b_hold_back), stringResource(R.string.set_b_hold_back_expl), s.holdBackOther) { on -> vm.update { it.copy(holdBackOther = on) } }
+                        SwitchRow(stringResource(R.string.set_a_rail_open_on_focus), stringResource(R.string.set_a_rail_open_on_focus_expl), s.railOpenOnFocus) { on -> vm.update { it.copy(railOpenOnFocus = on) } }
+                        // #129: Off / Up and down / Left and right, kept as the two switches it was built from.
+                        ChoiceRow(stringResource(R.string.set_a_rail_hold_jump), stringResource(R.string.set_a_rail_hold_jump_expl), listOf(0, 1, 2),
+                            if (!s.railHoldJump) 0 else if (s.railHoldSides) 2 else 1,
+                            { stringResource(when (it) { 2 -> R.string.set_a_rail_hold_sides; 1 -> R.string.set_a_rail_hold_updown; else -> R.string.set_b_off }) }, default = 1,
+                        ) { v -> vm.update { it.copy(railHoldJump = v != 0, railHoldSides = v == 2) } }
                         ChoiceRow(stringResource(R.string.set_b_guide_timeout), stringResource(R.string.set_b_guide_timeout_expl), listOf(0, 1, 2, 5, 10, 30), s.guideTimeoutMin,
                             { if (it == 0) stringResource(R.string.set_b_off) else stringResource(R.string.set_b_minutes, it) }, default = 0) { v -> vm.update { it.copy(guideTimeoutMin = v) } }
                         // Programme reminders (OK on a later programme in the TV guide): how early they go off.
@@ -310,6 +320,9 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                             vm.update { it.copy(confirmExit = on) }
                         }
                         StartOnBootRow(s.startOnBoot) { on -> vm.update { it.copy(startOnBoot = on) } }
+                        // #67: rows on the Android TV home screen (Play Next, and the app's own channel).
+                        SwitchRow(stringResource(R.string.set_b_home_live), stringResource(R.string.set_b_home_live_expl), s.homeLive) { on -> vm.update { it.copy(homeLive = on) } }
+                        SwitchRow(stringResource(R.string.set_b_home_vod), stringResource(R.string.set_b_home_vod_expl), s.homeVod) { on -> vm.update { it.copy(homeVod = on) } }
                         SwitchRow(stringResource(R.string.set_b_show_ping), stringResource(R.string.set_b_show_ping_expl), s.showPing) { on ->
                             vm.update { it.copy(showPing = on) }
                         }
@@ -352,6 +365,18 @@ fun SubtitleRows(vm: SettingsViewModel, first: FocusRequester) {
     }
     SwitchRow(stringResource(R.string.set_b_live_tv), stringResource(R.string.set_b_live_tv_expl), s.liveSubtitlesOn) { on ->
         vm.update { it.copy(liveSubtitlesOn = on) }
+    }
+    // #133: the user's own subtitle-site account; the file it finds is one more track in the player's subtitle choices.
+    val online = runCatching { org.imdtv.iptvtv.data.source.OnlineSubs.valueOf(s.onlineSubs) }.getOrDefault(org.imdtv.iptvtv.data.source.OnlineSubs.OFF)
+    ChoiceRow(stringResource(R.string.set_b_online_subs), stringResource(R.string.set_b_online_subs_expl),
+        org.imdtv.iptvtv.data.source.OnlineSubs.entries.toList(), online,
+        { if (it == org.imdtv.iptvtv.data.source.OnlineSubs.OFF) stringResource(R.string.set_b_online_subs_off) else if (it == org.imdtv.iptvtv.data.source.OnlineSubs.SUBDL) "SubDL" else "OpenSubtitles" },
+        default = org.imdtv.iptvtv.data.source.OnlineSubs.OFF) { o -> vm.update { it.copy(onlineSubs = o.name) } }
+    if (online != org.imdtv.iptvtv.data.source.OnlineSubs.OFF) {
+        EditRow(stringResource(R.string.set_b_online_subs_key), stringResource(R.string.set_b_online_subs_key_expl),
+            if (s.onlineSubsKey.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", s.onlineSubsKey, secret = true) { k ->
+            vm.update { it.copy(onlineSubsKey = k.trim()) }
+        }
     }
 }
 
@@ -436,6 +461,27 @@ private fun StartOnBootRow(on: Boolean, onToggle: (Boolean) -> Unit) {
         SettingRow(stringResource(R.string.set_b_allow_overlay), stringResource(R.string.set_b_allow_overlay_expl), null) {
             val i = android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}"))
             runCatching { context.startActivity(i) }
+        }
+    }
+}
+
+/** A sub-heading over related rows, as on the EPG sources page (user, 15 Dec). [top] false for a page's first. */
+@Composable
+fun SettingsHeading(@StringRes res: Int, top: Boolean = true) =
+    Text(stringResource(res), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(top = if (top) 16.dp else 0.dp))
+
+/** Remote control › While watching full screen: each arrow's own action (#21). A saved old "Change channel with" pair shows here as the arrows' actions. */
+@Composable
+fun WatchingRows(vm: SettingsViewModel, first: FocusRequester) {
+    val s by vm.settings.collectAsState()
+    val dpad = org.imdtv.iptvtv.data.settings.parseDpadKeys(s.dpadKeys)
+    listOf(org.imdtv.iptvtv.data.settings.Dpad.UP to R.string.set_b_dpad_up, org.imdtv.iptvtv.data.settings.Dpad.DOWN to R.string.set_b_dpad_down,
+        org.imdtv.iptvtv.data.settings.Dpad.LEFT to R.string.set_b_dpad_left, org.imdtv.iptvtv.data.settings.Dpad.RIGHT to R.string.set_b_dpad_right).forEachIndexed { i, (k, title) ->
+        ChoiceRow(stringResource(title), stringResource(R.string.set_b_dpad_expl), org.imdtv.iptvtv.data.settings.DPAD_CHOICES,
+            org.imdtv.iptvtv.data.settings.dpadAction(k, s.zapLeftRight, dpad), { stringResource(it.labelRes) },
+            if (i == 0) Modifier.focusRequester(first) else Modifier,
+            default = org.imdtv.iptvtv.data.settings.dpadAction(k, AppSettings().zapLeftRight, emptyMap())) { a ->
+            vm.update { it.copy(dpadKeys = (org.imdtv.iptvtv.data.settings.parseDpadKeys(it.dpadKeys) + (k to a)).encodeDpadKeys()) }
         }
     }
 }

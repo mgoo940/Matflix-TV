@@ -14,7 +14,7 @@ class ThemesTest {
     }
 
     /** Liquid Glass, Xcube 360 and Gamestation were removed: a box set to one opens in Celestial Glass. */
-    @Test fun removedThemesReadAsCelestialGlass() = listOf("LIQUID_GLASS", "XCUBE_180", "GAMESTATION")
+    @Test fun removedThemesReadAsCelestialGlass() = listOf("LIQUID_GLASS", "XCUBE_180", "GAMESTATION", "TELETEXT")
         .forEach { assertEquals(it, ThemeId.CELESTIAL_GLASS, themeIdOf(it)) }
 
     @Test fun theThreeThemesLeft() = assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.CELESTIAL_PLUS, ThemeId.CELESTIAL_RETRO), ThemeId.entries.toList())
@@ -23,7 +23,8 @@ class ThemesTest {
     @Test fun defaultColourKeepsGlass() = assertEquals(colorsOf(ThemeId.CELESTIAL_GLASS), colorsOf(ThemeId.CELESTIAL_GLASS, ThemeColour.DEFAULT))
 
     @Test fun colourChangesGlassBackground() {
-        ThemeColour.entries.drop(1).forEach { c -> assertTrue(c.name, colorsOf(ThemeId.CELESTIAL_GLASS, c).bg != colorsOf(ThemeId.CELESTIAL_GLASS).bg) }
+        // Custom with no colours typed is the theme's own (#92).
+        ThemeColour.entries.drop(1).filter { it != ThemeColour.CUSTOM }.forEach { c -> assertTrue(c.name, colorsOf(ThemeId.CELESTIAL_GLASS, c).bg != colorsOf(ThemeId.CELESTIAL_GLASS).bg) }
     }
 
     @Test fun colourIgnoredByOtherThemes() = assertEquals(colorsOf(ThemeId.CELESTIAL_PLUS), colorsOf(ThemeId.CELESTIAL_PLUS, ThemeColour.RED))
@@ -31,7 +32,7 @@ class ThemesTest {
     /** Theme mode › Dark: every colour's background is darker than its light version. */
     @Test fun darkIsDarkerForEveryColour() {
         fun sum(c: ThemeColors) = c.bg.sumOf { (it.red + it.green + it.blue).toDouble() }
-        for (id in listOf(ThemeId.CELESTIAL_GLASS)) ThemeColour.entries.forEach { c ->
+        for (id in listOf(ThemeId.CELESTIAL_GLASS, ThemeId.TV_FRIEND)) ThemeColour.entries.forEach { c ->
             assertTrue("$id $c", sum(colorsOf(id, c, dark = true)) < sum(colorsOf(id, c)))
             assertTrue("$id $c", colorsOf(id, c, dark = true).bg.all { it.alpha == 1f })
         }
@@ -47,10 +48,16 @@ class ThemesTest {
     @Test fun darkIgnoredByOtherThemes() = listOf(ThemeId.CELESTIAL_PLUS, ThemeId.CELESTIAL_RETRO)
         .forEach { assertEquals(it.name, colorsOf(it, ThemeColour.RED), colorsOf(it, ThemeColour.RED, dark = true)) }
 
+    /** TV Friend's default is Celestial Glass's blue, and it follows the colour picked. */
+    @Test fun tvFriendFollowsCelestialColours() {
+        assertEquals(colorsOf(ThemeId.CELESTIAL_GLASS).onFocus, colorsOf(ThemeId.TV_FRIEND).onFocus)
+        assertTrue(colorsOf(ThemeId.TV_FRIEND, ThemeColour.RED).bg[0] != colorsOf(ThemeId.TV_FRIEND).bg[0])
+    }
+
     @Test fun everyThemeHasColours() {
         ThemeId.entries.forEach { assertTrue(it.name, colorsOf(it).bg.size >= 2) }
     }
 
-    @Test fun interOnlyForTheGlassThemes() = assertEquals(
-        setOf(ThemeId.CELESTIAL_GLASS), ThemeId.entries.filter { usesInter(it) }.toSet())
+    @Test fun interForGlassTvFriendAndCelestialQ() = assertEquals(
+        setOf(ThemeId.CELESTIAL_GLASS, ThemeId.TV_FRIEND, ThemeId.CELESTIAL_Q), ThemeId.entries.filter { themeFont(it) == Inter }.toSet())
 }

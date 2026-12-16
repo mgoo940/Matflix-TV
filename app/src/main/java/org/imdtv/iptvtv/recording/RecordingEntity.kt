@@ -76,3 +76,6 @@ interface RecordingDao {
     @Query("UPDATE recording SET positionMs = :ms WHERE id = :id") suspend fun setPosition(id: Long, ms: Long)
     @Query("UPDATE recording SET bytes = :bytes WHERE id = :id") suspend fun setBytes(id: Long, bytes: Long)
 }
+
+/** Saved from catch-up (#103): the programme had ended when the saving started. */
+val RecordingEntity.fromCatchUp get() = actualStart?.let { scheduledEnd <= it } == true

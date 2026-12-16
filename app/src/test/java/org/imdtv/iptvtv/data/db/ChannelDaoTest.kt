@@ -23,6 +23,16 @@ class ChannelDaoTest {
     @After fun tearDown() { db.close() }
 
     @Test
+    fun anyInCountsHiddenChannelsButNotOtherPlaylists() = runTest {
+        val p = db.insertTestProvider()
+        val empty = db.insertTestProvider()
+        db.channelDao().upsert(listOf(ChannelEntity(providerId = p, categoryId = null, remoteId = "h", name = "h", logo = null, number = null,
+            hidden = true, tvgId = null, streamUrl = "http://x/h")))
+        assertEquals(true, db.channelDao().anyIn(p).first())
+        assertEquals(false, db.channelDao().anyIn(empty).first())
+    }
+
+    @Test
     fun observeByCategoryOrdersByEffectiveNumberAndExcludesHidden() = runTest {
         val p = db.insertTestProvider()
         db.categoryDao().upsert(listOf(CategoryEntity(providerId = p, kind = Kind.LIVE, remoteId = "1", name = "News", sortOrder = 0)))

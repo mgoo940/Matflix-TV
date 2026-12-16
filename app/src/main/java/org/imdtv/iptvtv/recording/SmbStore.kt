@@ -44,7 +44,9 @@ internal class Connected(val share: DiskShare, private val closers: List<AutoClo
 internal fun connectShare(s: SmbSettings, server: String = s.server, shareName: String = s.share): Connected {
     val client = SMBClient(com.hierynomus.smbj.SmbConfig.builder().withTimeout(30, TimeUnit.SECONDS).withSoTimeout(60, TimeUnit.SECONDS).build())
     try {
-        val conn = client.connect(server)
+        // "host:port" for a share on another port than 445 (an IPv6 address has more than one ':' and stays whole).
+        val port = server.substringAfter(':', "").toIntOrNull()?.takeIf { server.count { it == ':' } == 1 }
+        val conn = if (port != null) client.connect(server.substringBefore(':'), port) else client.connect(server)
         val auth = if (s.user.isBlank()) AuthenticationContext.guest() else {
             // "DOMAIN\user" logins are common on Windows shares.
             val (domain, user) = if ('\\' in s.user) s.user.substringBefore('\\') to s.user.substringAfter('\\') else "" to s.user
@@ -94,10 +96,32 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         }
     }
 
+    override fun append(location: String): OutputStream {
+        val (server, share, path) = parseSmbLocation(location) ?: throw IOException("not a network share file")
+        val c = connectShare(s, server, share)
+        try {
+            val file = c.share.openFile(path.replace('/', '\\'), setOf(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL,
+                SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE))
+            return object : FilterOutputStream(file.getOutputStream(true)) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun close() { try { super.close() } finally { runCatching { file.close() }; c.close() } }
+            }
+        } catch (e: Exception) {
+            c.close()
+            throw e
+        }
+    }
+
     override fun delete(location: String) {
         val (server, share, path) = parseSmbLocation(location) ?: return
         connectShare(s, server, share).use { it.share.rm(path.replace('/', '\\')) }
     }
+
+    /** #155: the .ts files in the recordings folder, other boxes' included (empty when it can't be read). */
+    fun listTs(): List<String> = runCatching { connectShare(s).use { c ->
+        c.share.list(s.folder.trim('/', '\\').replace('/', '\\')).map { it.fileName }.filter { it.endsWith(".ts", true) } } }.getOrDefault(emptyList())
+
+    fun locationOf(name: String) = smbLocation(s.server, s.share, pathIn(s.folder, name).replace('\\', '/'))
 
     override fun freeBytes(): Long? = runCatching { connectShare(s).use { it.share.shareInformation.freeSpace } }.getOrNull()
 }

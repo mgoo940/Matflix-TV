@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import coil.compose.AsyncImage
 import org.imdtv.iptvtv.data.files.BrandLogo
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 
 @Composable
 fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, pingMs: Int? = null,
@@ -61,6 +64,7 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     val entry by vm.entry.collectAsState()
     val updating by vm.guideUpdating.collectAsState()
     val loadingChannels by vm.listingLoading.collectAsState()
+    val waiting by vm.guideWaiting.collectAsState()
     val settings = vm.settings.collectAsState().value
     // Header size: everything below the nav moves up by [shift]; the grid gains rows of about the same height.
     val shift = org.imdtv.iptvtv.data.settings.headerShiftDp(settings.headerSize).dp
@@ -71,6 +75,9 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     // The hero window (Home's, shared): Home's size with a Large header; smaller headers move the grid up, so it shrinks
     // (16:9, same corner) to overlap the grid by no more than Home's overlaps its rows, all within its faded bottom.
     val windowH = minOf(org.imdtv.iptvtv.ui.heroWindowHeight, gridTop + 54.dp)
+    // #101: the category list docked on the left of the grid, which moves right to make room.
+    val docked = settings.railDocked
+    val gridStart = if (docked) org.imdtv.iptvtv.ui.screenStartPadding + 260.dp + 8.dp else org.imdtv.iptvtv.ui.screenStartPadding
     val previewingId by vm.previewingId.collectAsState()
     Box(Modifier.fillMaxSize().guideBackground()) { // the guide's own background (not Home's)
         org.imdtv.iptvtv.ui.HeroMediaWindow(guideArt(vm), vm.logoSource.collectAsState().value, vm.player, video = state.previewing && previewingId != null,
@@ -84,27 +91,32 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
             logoScale = settings.heroLogoScale, titleScale = settings.heroTitleScale, showProgress = settings.heroProgress)
 
         if (rail?.isEmpty() == true) {
-            Text(stringResource(R.string.live_all_hidden), fontSize = 16.sp,
+            Text(stringResource(if (vm.hasChannels.collectAsState().value) R.string.live_all_hidden else R.string.live_no_channels), fontSize = 16.sp,
                 color = Color.White, modifier = Modifier.padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = 380.dp))
         }
         // Touch: a tap on the "◀ category" line opens the rail (a remote presses Left).
-        Row(Modifier.padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = gridTop - 18.dp).onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = gridStart, top = gridTop - 18.dp).onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "◀ ${entry?.titleText().orEmpty()}", fontSize = 11.sp, color = Color.White, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(colors.cellDim).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             Text(stringResource(R.string.live_press_left), fontSize = 11.sp, color = colors.muted)
-            if (loadingChannels || updating) {
+            waiting?.let { Text(guideWaitText(it), fontSize = 11.sp, color = colors.muted) }
+            if (loadingChannels || waiting == null && updating) {
                 Spacer(Modifier.width(16.dp)); Spinner(size = 11.dp, color = colors.muted)
-                Text(stringResource(if (loadingChannels) R.string.live_loading_channels else R.string.live_updating_guide), fontSize = 11.sp, color = colors.muted)
+                Text(if (loadingChannels) stringResource(R.string.live_loading_channels)
+                    else vm.guideProgress.collectAsState().value?.let { "  " + org.imdtv.iptvtv.ui.settings.guideProgressText(it, short = true) } ?: stringResource(R.string.live_updating_guide),
+                    fontSize = 11.sp, color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
 
         // The grid runs off the right edge and stops 12dp above the bottom, so the last row's border shows; GuideGrid splits it into 5–9 whole rows.
         val grid = GLASS_GRID.copy(gap = if (rows > 5) 2.dp else 4.dp)
         GuideGrid(vm, state, grid, onFullScreen, onLeftAtStart = { state.railOpen = true }, rows = rows,
-            modifier = Modifier.backOpensRail(vm, state).padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = gridTop, bottom = 12.dp).fillMaxSize()) // no backdrop patch on the grid: the performance gate (ledger)
-        if (state.railOpen) CategoryRail(vm, state, menuFocus)
+            modifier = Modifier.backOpensRail(vm, state).padding(start = gridStart, top = gridTop, bottom = 12.dp).fillMaxSize()) // no backdrop patch on the grid: the performance gate (ledger)
+        // #101: Keep the category list on the left: docked beside the grid; else it opens over the guide.
+        if (docked) CategoryRail(vm, state, menuFocus, Modifier.padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = gridTop - 18.dp, bottom = 12.dp), docked = true)
+        else if (state.railOpen) CategoryRail(vm, state, menuFocus)
         GuideMenus(vm, state)
     }
 }
@@ -184,3 +196,8 @@ internal fun TopBar(scale: Float, nav: @Composable () -> Unit, clock: @Composabl
 /** The time line's height in [TopClock] (16sp text on a 20sp line; font scale is pinned to 1). */
 private val CLOCK_LINE = 20.dp
 
+/** The guide status line for [EpgRefreshWorker.waiting]. */
+@Composable
+fun guideWaitText(waiting: Long): String =
+    if (waiting == org.imdtv.iptvtv.work.EpgRefreshWorker.WAITING_FOR_NETWORK) stringResource(R.string.live_guide_waiting)
+    else stringResource(R.string.live_guide_retry, android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current).format(java.util.Date(waiting)))

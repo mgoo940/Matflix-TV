@@ -72,6 +72,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.spoilerFree
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.LEAGUES
 import org.imdtv.iptvtv.data.sports.League
@@ -94,6 +95,7 @@ import org.imdtv.iptvtv.ui.clockTime
 import org.imdtv.iptvtv.ui.dayDate
 import org.imdtv.iptvtv.ui.live.LiveViewModel
 import org.imdtv.iptvtv.ui.live.Preview
+import org.imdtv.iptvtv.ui.live.PreviewEdge
 import org.imdtv.iptvtv.ui.live.backgroundBitmap
 import org.imdtv.iptvtv.ui.settings.SwitchRow
 import org.imdtv.iptvtv.ui.theme.LocalTheme
@@ -105,6 +107,7 @@ fun sportName(s: Sport) = stringResource(when (s) {
     Sport.RUGBY -> R.string.sports_sport_rugby; Sport.CRICKET -> R.string.sports_sport_cricket
     Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma; Sport.NASCAR -> R.string.sports_sport_nascar; Sport.MOTORSPORT -> R.string.sports_sport_motorsport
     Sport.BOXING -> R.string.sports_sport_boxing; Sport.DARTS -> R.string.sports_sport_darts; Sport.HANDBALL -> R.string.sports_sport_handball; Sport.GAELIC -> R.string.sports_sport_gaelic
+    Sport.WRESTLING -> R.string.sports_sport_wrestling; Sport.LACROSSE -> R.string.sports_sport_lacrosse
     Sport.BASEBALL -> R.string.sports_sport_baseball; Sport.RUGBY_LEAGUE -> R.string.sports_sport_rugby_league; Sport.AUSSIE_RULES -> R.string.sports_sport_aussie_rules; Sport.TENNIS -> R.string.sports_sport_tennis
 })
 
@@ -216,7 +219,8 @@ internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modif
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
+fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit,
+                 /** Celestial Q: the picture plays in its left column, so the pane keeps the score card. */ colPreview: Boolean = false) {
     val s by vm.settings.collectAsState()
     val page by vm.page.collectAsState()
     val sport = vm.sport(s)
@@ -253,7 +257,7 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         // Back from a page: focus its row of pills (the page's own items have gone).
         LaunchedEffect(page) { if (pillsAfterBack) { pillsAfterBack = false; androidx.compose.runtime.withFrameNanos { }; runCatching { pageFocus.requestFocus() } } }
         when (page) {
-            SportsPage.GAMES -> GamesPage(vm, live, s, vm.gameSports(s), screen, onFull, onMatch)
+            SportsPage.GAMES -> GamesPage(vm, live, s, vm.gameSports(s), screen, onFull, onMatch, colPreview)
             SportsPage.TEAMS -> TeamsPage(vm, s, sport)
             SportsPage.LEAGUES -> LeaguesPage(vm, s, sport)
             SportsPage.STANDINGS -> StandingsPage(vm, s, sport)
@@ -267,11 +271,15 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
 /** SportsHub settings: here and in Settings › SportsHub. */
 @Composable
 fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, first: Modifier = Modifier) {
+    org.imdtv.iptvtv.ui.settings.SettingsHeading(R.string.set_h_games, top = false)
     SwitchRow(stringResource(R.string.sports_show_tab), stringResource(R.string.sports_show_tab_expl), s.sportsTab, first) { on -> update { it.copy(sportsTab = on) } }
-    SwitchRow(stringResource(R.string.sports_preview_fade), stringResource(R.string.sports_preview_fade_expl), s.sportsPreviewFade) { on -> update { it.copy(sportsPreviewFade = on) } }
+    SwitchRow(stringResource(R.string.sports_reminders), stringResource(R.string.sports_reminders_expl), s.sportsReminders) { on -> update { it.copy(sportsReminders = on) } }
+    SwitchRow(stringResource(R.string.sports_spoiler_free), stringResource(R.string.sports_spoiler_free_expl), s.spoilerFree) { on -> update { it.copy(spoilerFree = on) } }
     SwitchRow(stringResource(R.string.sports_team_results), stringResource(R.string.sports_team_results_expl), s.sportsTeamResults) { on -> update { it.copy(sportsTeamResults = on) } }
+    org.imdtv.iptvtv.ui.settings.SettingsHeading(R.string.set_h_preview)
+    SwitchRow(stringResource(R.string.sports_preview_fade), stringResource(R.string.sports_preview_fade_expl), s.sportsPreviewFade) { on -> update { it.copy(sportsPreviewFade = on) } }
     SwitchRow(stringResource(R.string.sports_focus_preview), stringResource(R.string.sports_focus_preview_expl), s.sportsFocusPreview) { on -> update { it.copy(sportsFocusPreview = on) } }
-    Text(stringResource(R.string.sports_sports_title), fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+    org.imdtv.iptvtv.ui.settings.SettingsHeading(R.string.sports_sports_title)
     for (sp in Sport.entries) {
         val on = sp.key in s.sports
         // The last sport can't be switched off: Change sport needs one.
@@ -282,11 +290,11 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sports: List<Sport>, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
+private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sports: List<Sport>, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit, colPreview: Boolean) {
     val offset by vm.dayOffset.collectAsState()
-    val fetched by vm.games.collectAsState()
+    val fetched = vm.games.collectAsState().value.let { f -> if (s.spoilerFree && f != null) f.copy(value = f.value.map { it.spoilerFree() }) else f }
     val failed by vm.failed.collectAsState()
-    val pane by vm.pane.collectAsState()
+    val pane = vm.pane.collectAsState().value.let { p -> if (s.spoilerFree && p != null) p.copy(game = p.game.spoilerFree()) else p }
     val lineups by vm.lineupsOut.collectAsState()
     val strip by live.strip.collectAsState()
     val colors = LocalTheme.current.colors
@@ -399,7 +407,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
         val tv = pane?.tv?.takeIf { it.liveAt(System.currentTimeMillis()) }
-        LaunchedEffect(tv?.ch?.id) { if (tv != null) live.preview(tv.ch, ask = false) else live.player.stop() }
+        LaunchedEffect(tv?.ch?.id) { if (tv != null) live.preview(tv.ch, ask = false) else if (!colPreview) live.player.stop() } // Q: the column's picture carries on
         val fade = s.sportsPreviewFade
         val multiFocus = remember { FocusRequester() }
         LaunchedEffect(toPane, pane?.game?.id) { if (toPane != null && pane?.game?.id == toPane) { toPane = null; runCatching { paneFocus.requestFocus() } } }
@@ -409,8 +417,8 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 // Unhandled (card scrolled away): the usual Down.
                 .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && cameFrom != null && runCatching { fromCard.requestFocus() }.isSuccess }) { f ->
             Box(Modifier.fillMaxSize()) {
-                if (tv != null) {
-                    Preview(live, visible = true, screen = screen, modifier = Modifier.fillMaxSize())
+                if (tv != null && !colPreview) {
+                    Preview(live, visible = true, screen = screen, edge = if (fade) PreviewEdge.NONE else PreviewEdge.RIM, modifier = Modifier.fillMaxSize())
                     if (fade) PanelFade(screen)
                 } else pane?.game?.let { ScoreCard(it, Modifier.fillMaxSize()) }
                 val line = when {
@@ -556,8 +564,9 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
                 Name(g.away)
                 }
             }
-            val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
+            // Merged, not new: a bare TextStyle drops the theme's font (Teletext showed these two lines in the default font).
+            val big = androidx.tv.material3.LocalTextStyle.current.merge(fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            val small = androidx.tv.material3.LocalTextStyle.current.merge(fontSize = 12.sp)
             // The line changes when its countdown ends, not only when something else redraws the card.
             val due by produceState(System.currentTimeMillis() >= lineupsAt(g), g.id, g.start) { kotlinx.coroutines.delay(lineupsAt(g) - System.currentTimeMillis()); value = true }
             when (g.state) {
@@ -743,7 +752,7 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     val form by produceState(emptyMap<String, String>(), league, tables) {
         value = emptyMap()
         val ids = tables?.value?.flatMap { t -> t.rows.map { it.team.id } }?.toSet() ?: return@produceState
-        if (football) value = league?.let { vm.form(it, ids) }.orEmpty()
+        if (football && !s.spoilerFree) value = league?.let { vm.form(it, ids) }.orEmpty()
     }
     val favTeams = s.sportsTeams.map(::favouriteTeamKey).toSet()
     val picker = remember { FocusRequester() }

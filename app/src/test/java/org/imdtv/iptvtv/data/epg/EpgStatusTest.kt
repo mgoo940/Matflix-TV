@@ -71,4 +71,15 @@ class EpgStatusTest {
         assertNull(src.lastFetched)
         db.close()
     }
+
+    @Test fun typedOffsets() {
+        assertEquals(60, offsetOf(false, "1", ""))
+        assertEquals(-150, offsetOf(true, "2", "30"))
+        assertEquals(-45, offsetOf(true, "", "45"))
+        assertEquals(0, offsetOf(false, "", ""))
+        assertEquals(720, offsetOf(false, "12", "00"))
+        assertEquals(null, offsetOf(false, "12", "15"))
+        assertEquals(null, offsetOf(true, "1", "75"))
+    }
 }
+

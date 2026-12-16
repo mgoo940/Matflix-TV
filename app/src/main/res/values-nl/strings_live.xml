@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Beeldverhouding: %1$s</string>
     <string name="live_menu_cancel_recording">Opname annuleren</string>
     <string name="live_menu_catchup">Terugkijken</string>
+    <string name="live_menu_from_start">Vanaf het begin kijken</string>
     <string name="live_menu_catchup_on">Terugkijken op %1$s</string>
     <string name="live_menu_category_name">Naam van categorie</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d van %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Behouden</string>
     <string name="live_menu_move">Verplaatsen</string>
     <string name="live_menu_sort_by">Sorteren op…</string>
+    <string name="live_menu_copy_to">Zenders kopiëren naar</string>
+    <string name="live_menu_copy_to_title">%1$s kopiëren naar</string>
     <string name="live_menu_sort_playlist">Playlist</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Handmatig</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Geen afgelopen programma\'s in de gids</string>
     <string name="live_menu_pick_day">Kies een dag · %1$s</string>
     <string name="live_menu_record">Opnemen</string>
+    <string name="live_menu_name_guide">Zendernaam als gids</string>
     <string name="live_menu_record_later">Later programma opnemen</string>
     <string name="live_menu_record_now">Nu opnemen</string>
     <string name="live_menu_remind">Herinner me</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Opname stoppen</string>
     <string name="live_menu_subtitles_off">Ondertitels: uit</string>
     <string name="live_menu_subtitles_on">Ondertitels: aan</string>
+    <string name="live_menu_stats_off">Statistieken voor nerds: uit</string>
+    <string name="live_menu_stats_on">Statistieken voor nerds: aan</string>
     <string name="live_menu_use_guide_from">Gids gebruiken van…</string>
     <string name="live_menu_use_guide_offset">Verschuiving van de gids gebruiken</string>
     <string name="live_no_channel">Geen zender %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favorieten</string>
     <string name="live_rail_move_hint">Omhoog/Omlaag verplaatsen · OK neerzetten · Terug annuleren</string>
     <string name="live_rail_recent">Onlangs bekeken</string>
+    <string name="live_genre_entertainment">Alle entertainment</string>
+    <string name="live_genre_movies">Alle films</string>
+    <string name="live_genre_sports">Alle sport</string>
+    <string name="live_genre_news">Alle nieuws</string>
+    <string name="live_genre_documentaries">Alle documentaires</string>
+    <string name="live_genre_kids">Alle kinderen</string>
+    <string name="live_genre_music">Alle muziek</string>
+    <string name="live_genre_religion">Alle religie</string>
+    <string name="live_genre_shopping">Alle shopping</string>
     <string name="live_row_move_hint">Omhoog/Omlaag om te verplaatsen · OK om neer te zetten · Terug om te annuleren</string>
     <string name="live_save">Opslaan</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Samenvoegopties</string>
     <string name="live_menu_merge_options_title">Samenvoegopties · %1$s</string>
     <string name="live_rail_jump_hint">Houd omhoog: boven / vorige afspeellijst\nHoud omlaag: volgende afspeellijst / onder</string>
+    <string name="live_rail_jump_hint_sides">Houd links: boven / vorige afspeellijst\nHoud rechts: volgende afspeellijst / onder</string>
     <string name="live_menu_change_number">Zendernummer wijzigen</string>
     <string name="live_menu_parental_on">Ouderlijk toezicht inschakelen</string>
     <string name="live_menu_parental_off">Ouderlijk toezicht uitschakelen</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Afspelen</string>
     <string name="live_shift_back">Terugspoelen</string>
     <string name="live_shift_forward">Vooruitspoelen</string>
+    <string name="live_no_channels">Deze playlist heeft geen live-zenders. Controleer hem in Instellingen › Playlists.</string>
+    <string name="live_guide_waiting">"  Gids-update wacht op een internetverbinding"</string>
+    <string name="live_guide_retry">"  Gids-update mislukt; nieuwe poging om %1$s"</string>
+    <string name="live_rail_pick_playlist">Playlist wisselen</string>
+    <string name="tt_fastext_categories">◀ Categorieën</string>
+    <string name="tt_fastext_watch">OK Kijken</string>
+    <string name="tt_fastext_options">OK lang Opties</string>
+    <string name="tt_fastext_menu">Terug Menu</string>
 </resources>

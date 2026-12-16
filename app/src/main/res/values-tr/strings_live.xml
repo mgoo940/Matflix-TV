@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">En boy oranı: %1$s</string>
     <string name="live_menu_cancel_recording">Kaydı iptal et</string>
     <string name="live_menu_catchup">Geri izleme</string>
+    <string name="live_menu_from_start">Baştan izle</string>
     <string name="live_menu_catchup_on">%1$s için geri izleme</string>
     <string name="live_menu_category_name">Kategori adı</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d / %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Koru</string>
     <string name="live_menu_move">Taşı</string>
     <string name="live_menu_sort_by">Sırala…</string>
+    <string name="live_menu_copy_to">Kanalları şuraya kopyala</string>
+    <string name="live_menu_copy_to_title">%1$s şuraya kopyala</string>
     <string name="live_menu_sort_playlist">Oynatma listesi</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Manuel</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Rehberde geçmiş program yok</string>
     <string name="live_menu_pick_day">Gün seç · %1$s</string>
     <string name="live_menu_record">Kaydet</string>
+    <string name="live_menu_name_guide">Kanal adını rehber olarak kullan</string>
     <string name="live_menu_record_later">Sonraki bir programı kaydet</string>
     <string name="live_menu_record_now">Şimdi kaydet</string>
     <string name="live_menu_remind">Hatırlat</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Kaydı durdur</string>
     <string name="live_menu_subtitles_off">Altyazı: Kapalı</string>
     <string name="live_menu_subtitles_on">Altyazı: Açık</string>
+    <string name="live_menu_stats_off">Meraklısı için istatistikler: Kapalı</string>
+    <string name="live_menu_stats_on">Meraklısı için istatistikler: Açık</string>
     <string name="live_menu_use_guide_from">Rehberi şuradan kullan…</string>
     <string name="live_menu_use_guide_offset">Rehberin zaman kaymasını kullan</string>
     <string name="live_no_channel">%1$d numaralı kanal yok</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favoriler</string>
     <string name="live_rail_move_hint">Yukarı/Aşağı taşı · OK bırak · Geri iptal</string>
     <string name="live_rail_recent">Son izlenenler</string>
+    <string name="live_genre_entertainment">Tüm eğlence</string>
+    <string name="live_genre_movies">Tüm filmler</string>
+    <string name="live_genre_sports">Tüm spor</string>
+    <string name="live_genre_news">Tüm haberler</string>
+    <string name="live_genre_documentaries">Tüm belgeseller</string>
+    <string name="live_genre_kids">Tüm çocuk</string>
+    <string name="live_genre_music">Tüm müzik</string>
+    <string name="live_genre_religion">Tüm din</string>
+    <string name="live_genre_shopping">Tüm alışveriş</string>
     <string name="live_row_move_hint">Taşımak için Yukarı/Aşağı · Bırakmak için OK · İptal için Geri</string>
     <string name="live_save">Kaydet</string>
     <string name="live_tab_live">Canlı</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Birleştirme seçenekleri</string>
     <string name="live_menu_merge_options_title">Birleştirme seçenekleri · %1$s</string>
     <string name="live_rail_jump_hint">Yukarı basılı tut: başa / önceki liste\nAşağı basılı tut: sonraki liste / sona</string>
+    <string name="live_rail_jump_hint_sides">Sola basılı tut: başa / önceki liste\nSağa basılı tut: sonraki liste / sona</string>
     <string name="live_menu_change_number">Kanal numarasını değiştir</string>
     <string name="live_menu_parental_on">Ebeveyn Kilidini etkinleştir</string>
     <string name="live_menu_parental_off">Ebeveyn Kilidini devre dışı bırak</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Oynat</string>
     <string name="live_shift_back">Geri sar</string>
     <string name="live_shift_forward">İleri sar</string>
+    <string name="live_no_channels">Bu oynatma listesinde canlı kanal yok. Ayarlar › Oynatma listeleri bölümünden kontrol edin.</string>
+    <string name="live_guide_waiting">"  Rehber güncellemesi internet bağlantısı bekliyor"</string>
+    <string name="live_guide_retry">"  Rehber güncellemesi başarısız; %1$s saatinde yeniden denenecek"</string>
+    <string name="live_rail_pick_playlist">Listeyi değiştir</string>
+    <string name="tt_fastext_categories">◀ Kategoriler</string>
+    <string name="tt_fastext_watch">OK İzle</string>
+    <string name="tt_fastext_options">OK basılı tut Seçenekler</string>
+    <string name="tt_fastext_menu">Geri Menü</string>
 </resources>

@@ -30,7 +30,7 @@
     <string name="set_h_shown">Shown (hidden while empty)</string>
     <string name="set_h_hidden">Hidden</string>
     <string name="set_h_move">Move</string>
-    <string name="set_h_reset">Reset Home rows</string>
+    <string name="set_h_reset_home">Reset Home rows</string>
     <string name="set_h_reset_expl">Every row shown, in the default order</string>
     <string name="set_h_confirm">Press OK again to confirm</string>
     <string name="set_h_hero_image">Background image</string>

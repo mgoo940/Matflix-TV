@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.heightIn
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -68,8 +72,11 @@ enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int
 }
 
 /** The main menu's entries: Recordings only while recording is switched on, SportsHub unless hidden in its settings. */
+/** Movies & Series › Show Movies & Series tabs (#95), kept in step with the setting by MainActivity. */
+var vodTabsOn by androidx.compose.runtime.mutableStateOf(true)
+
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
-    Tab.entries.filter { it != Tab.HOME && (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) } // Xcube's blades: no Home
+    Tab.entries.filter { it != Tab.HOME && (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) && (vodTabsOn || (it != Tab.MOVIES && it != Tab.SERIES)) } // Xcube's blades: no Home
 
 /**
  * A panel the D-pad can't leave by moving (a category panel): Up on its first row, Down on its last and Left/Right past
@@ -124,7 +131,7 @@ fun FocusBox(
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, selectedFocus: FocusRequester? = null, showClock: Boolean = true,
-           showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false),
+           showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false), playlist: String? = null,
            /** Unselected items' opacity while focus is elsewhere (Dim top menu); 1 = never dimmed. */ idleAlpha: Float = 1f,
            /** False: the clock and ping aren't in the row (the Live TV guide shows them at the top right itself). */ trailing: Boolean = true,
            /** Settings › Top menu: order, names and styles; null = [tabs] with their default names and icons + names. */ items: List<MenuItemSpec>? = null,
@@ -176,11 +183,36 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
             }
         }
         if (trailing) {
+            playlist?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = LocalTheme.current.colors.muted, maxLines = 1,
+                // Takes what's left after the clock and ping, so a long name shortens instead of pushing the ping off the screen.
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(start = 14.dp)) }
             // The time stays readable when the menu dims: never below 85%.
             Box(Modifier.graphicsLayer { alpha = maxOf(dim, .85f) }.testTag("menuClock")) { if (showClock || showDate) NavClock(showClock, showDate) }
             pingMs?.let { Text(pingLabel(it), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(start = 14.dp, end = 8.dp)) }
         }
     }
+    }
+}
+
+/** TV Friend: the tabs as a column of icons down the left edge; the current one is lit, the focused one in a pale circle. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun SideNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, selectedFocus: FocusRequester? = null, tabs: List<Tab> = visibleTabs(false)) {
+    androidx.compose.foundation.layout.Column(
+        modifier.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val c = LocalTheme.current.colors
+        tabs.forEachIndexed { i, t ->
+            // Up/Down stop at the ends: they'd leave the column for whatever sits above or below (Movies' search bar).
+            FocusBox(onClick = { onSelect(t) }, modifier = (if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
+                .focusProperties { if (i == 0) up = FocusRequester.Cancel; if (i == tabs.lastIndex) down = FocusRequester.Cancel }) { f ->
+                Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (f) c.focus else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(t.icon), contentDescription = stringResource(t.labelRes), modifier = Modifier.size(20.dp),
+                        tint = when { f -> c.onFocus; t == selected -> Color.White; else -> c.muted })
+                }
+            }
+        }
     }
 }
 
@@ -208,7 +240,7 @@ private object BelowAnchor : androidx.compose.ui.window.PopupPositionProvider {
 private fun NavClock(showClock: Boolean, showDate: Boolean) {
     val now = minuteClock()
     Text(listOfNotNull(clockTime(now).takeIf { showClock }, dayDate(now).takeIf { showDate }).joinToString(" "), fontSize = 12.sp, fontWeight = FontWeight.Medium,
-        color = Color.White, modifier = Modifier.padding(start = 14.dp, end = 8.dp))
+        color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 14.dp, end = 8.dp))
 }
 
 /** The time now, changing on each new minute (one wake-up a minute, not a timer per frame). */
@@ -234,17 +266,27 @@ fun TopClock(showClock: Boolean, dateUnder: Boolean, pingMs: Int?, modifier: Mod
 
 // shortcut: global, not state; screens pick it up on their next recomposition (clock ticks each minute)
 @Volatile var use24Hour = true
+/** #116: 11:20pm instead of 11.20pm, and 12/13 instead of 13/12 (same shortcut as [use24Hour]). */
+@Volatile var clockColon = false
+@Volatile var dateFormat = org.imdtv.iptvtv.data.settings.DateFormat.DM
 
-private val clock = DateTimeFormatter.ofPattern("h.mma", Locale.UK)
+private val clockDot = DateTimeFormatter.ofPattern("h.mma", Locale.UK)
+private val clockColonF = DateTimeFormatter.ofPattern("h:mma", Locale.UK)
+/** The 12-hour time pattern ("h.mm" or "h:mm"), for formatters that add a date. */
+fun clock12Pattern() = if (clockColon) "h:mma" else "h.mma"
+/** The chosen date pattern ("d/M", "d MMM yyyy", ...). */
+fun shortDatePattern() = dateFormat.pattern
 private val clock24 = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
 fun clockTime(t: Long): String =
-    (if (use24Hour) clock24 else clock).format(Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault())).lowercase()
+    (if (use24Hour) clock24 else if (clockColon) clockColonF else clockDot).format(Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault())).lowercase()
 
-private val day = DateTimeFormatter.ofPattern("EEE d/M", Locale.UK)
+/** The weekday, then the date; a format with the whole weekday in it already has one. */
+fun dayDatePattern(f: org.imdtv.iptvtv.data.settings.DateFormat) = if (f.pattern.startsWith("EEEE")) f.pattern else "EEE " + f.pattern
+private val day get() = DateTimeFormatter.ofPattern(dayDatePattern(dateFormat), Locale.UK)
 
 /** Day and month names in the app's language (English keeps the UK forms). MainActivity sets it on every (re)start. */
 var namesLocale: Locale = Locale.UK
-/** "Fri 13/11". */
+/** "Fri 13/11", "Fri 13 Nov 2026", ... as Date format says. */
 fun dayDate(t: Long): String = day.withLocale(namesLocale).format(Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()))
 
 /** "12 ms", or "offline" when the last check failed (-1). */
@@ -381,3 +423,39 @@ fun InfoBar(text: AnnotatedString, modifier: Modifier = Modifier) = Text(text, f
 
 @Composable
 fun InfoBar(text: String, modifier: Modifier = Modifier) = InfoBar(AnnotatedString(text), modifier)
+
+/**
+ * Text cut to [maxLines] that, when it's longer, scrolls slowly down to its end and back, pausing at each end, so a long
+ * programme description can be read in the guide's header without being cut off.
+ */
+@androidx.compose.runtime.Composable
+fun ScrollingText(text: String, maxLines: Int, fontSize: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit,
+                  color: androidx.compose.ui.graphics.Color, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val maxHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (lineHeight * maxLines).toDp() }
+    val pause = LocalDescScrollMs.current
+    androidx.compose.runtime.LaunchedEffect(text, scroll.maxValue, pause) {
+        scroll.scrollTo(0)
+        val px = scroll.maxValue
+        if (px <= 0) return@LaunchedEffect
+        val ms = (px * SCROLL_MS_PER_PX).toInt()
+        while (true) {
+            kotlinx.coroutines.delay(pause)
+            scroll.animateScrollTo(px, androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.LinearEasing))
+            kotlinx.coroutines.delay(pause)
+            scroll.animateScrollTo(0, androidx.compose.animation.core.tween(600))
+        }
+    }
+    androidx.compose.foundation.layout.Box(modifier.heightIn(max = maxHeight).clipToBounds().verticalScroll(scroll, enabled = false)) {
+        androidx.tv.material3.Text(text, fontSize = fontSize, lineHeight = lineHeight, color = color)
+    }
+}
+
+private const val SCROLL_MS_PER_PX = 25f
+
+/** Appearance › Hide the menu until it's used: faded out (still focusable, so Up/Left reaches it) until it has focus. */
+@Composable
+fun Modifier.autoHide(on: Boolean, shown: Boolean): Modifier {
+    val a by androidx.compose.animation.core.animateFloatAsState(if (!on || shown) 1f else 0f, label = "autoHide")
+    return Modifier.graphicsLayer { alpha = a }.then(this)
+}

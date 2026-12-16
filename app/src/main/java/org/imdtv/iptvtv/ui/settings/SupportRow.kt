@@ -58,6 +58,7 @@ const val SITE_URL = "https://$SITE_LABEL/"
 /** Settings › About: version, source, licence, and Send logs. */
 @Composable
 fun AboutRows(first: Modifier) {
+    SettingsHeading(R.string.app_name, top = false)
     VersionRow(first)
     QrRow(stringResource(R.string.set_b_source), stringResource(R.string.set_b_source_expl), SITE_LABEL, R.drawable.site_qr, SITE_LABEL)
     SettingRow(stringResource(R.string.set_b_licence), stringResource(R.string.set_b_licence_expl), "GPL-3.0") {}
@@ -89,9 +90,9 @@ private fun VersionRow(first: Modifier) {
 
 /** A row whose OK shows a QR code for [label] (a TV has no browser) with the address written out. Never prompts. */
 @Composable
-private fun QrRow(title: String, explanation: String, value: String?, qr: Int, label: String) {
+private fun QrRow(title: String, explanation: String, value: String?, qr: Int, label: String, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(title, explanation, value) { open = true }
+    SettingRow(title, explanation, value, modifier) { open = true }
     if (open) MenuFrame(title, onDismiss = { open = false }) { first ->
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             // The QR is drawn at 1 px per module: scale without smoothing or phones can't read it.
@@ -160,6 +161,24 @@ private fun SendLogsRow() {
     if (open) SendLogsPage { open = false }
 }
 
+private val EXIT_REASONS = listOf("unknown", "exited", "killed", "low memory", "crash", "native crash", "not responding",
+    "start-up failure", "permission change", "too much resource use", "user requested", "user stopped", "dependency died",
+    "other", "frozen", "package state change", "package updated")
+
+/** Install and update times, and (Android 11+) why the last runs ended: tells a reinstall, a data clear or a crash apart. */
+internal fun installHistory(ctx: android.content.Context): String = runCatching {
+    val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
+    val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+    val s = StringBuilder("Installed: ${f.format(p.firstInstallTime)}, updated: ${f.format(p.lastUpdateTime)}\n")
+    if (Build.VERSION.SDK_INT >= 30) ctx.getSystemService(android.app.ActivityManager::class.java)
+        .getHistoricalProcessExitReasons(ctx.packageName, 0, 5).forEach { e ->
+            s.append("Ended ${f.format(e.timestamp)}: ${EXIT_REASONS.getOrElse(e.reason) { "reason ${e.reason}" }}")
+            e.description?.let { s.append(" (").append(it).append(')') }
+            s.append('\n')
+        }
+    s.toString()
+}.getOrDefault("")
+
 /** The Send logs page; [extraSecrets] are scrubbed too (e.g. a login typed into an add that failed, so never saved). */
 @Composable
 fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) {
@@ -176,7 +195,10 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
                 val providers = c.db.providerDao().all()
                 val (prev, cur) = LogCollector.read(ctx)
                 val header = "IMD TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
-                    "Theme: ${c.settings.settings.first().theme}\nPlaylists: ${providers.size} ${providers.map { it.type }}\n\n"
+                    // Guide layout reports (multi-line names, email 11 Dec) depend on these.
+                    ctx.resources.configuration.let { "Screen: ${it.screenWidthDp}x${it.screenHeightDp} dp, ${it.densityDpi} dpi, font ${it.fontScale}\n" } +
+                    "Theme: ${c.settings.settings.first().theme}\nPlaylists: ${providers.size} ${providers.map { it.type }}\n" +
+                    installHistory(ctx) + "\n"
                 // Stalker passwords hold "serial\ndeviceId": each line is a secret.
                 val secrets = (providers.flatMap { listOfNotNull(it.username, it.password) } + extraSecrets).flatMap { it.lines() }
                 LogServer(addr, (header + scrubLog(prev + cur, secrets)).toByteArray()).also {

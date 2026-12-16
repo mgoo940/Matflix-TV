@@ -30,7 +30,7 @@
     <string name="set_h_shown">Visible (oculta mientras esté vacía)</string>
     <string name="set_h_hidden">Oculta</string>
     <string name="set_h_move">Mover</string>
-    <string name="set_h_reset">Restablecer filas de Inicio</string>
+    <string name="set_h_reset_home">Restablecer filas de Inicio</string>
     <string name="set_h_reset_expl">Todas las filas visibles, en el orden por defecto</string>
     <string name="set_h_confirm">Pulsa OK otra vez para confirmar</string>
     <string name="set_h_hero_image">Imagen de fondo</string>

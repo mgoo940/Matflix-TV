@@ -51,6 +51,7 @@ class TimelineTest {
         assertEquals(OkAction.FULL_SCREEN, okAction(false, previewingId = 1, channelId = 1))
     }
     @Test fun okWithAutoplayAlwaysFullScreen() = assertEquals(OkAction.FULL_SCREEN, okAction(true, null, 1))
+    @Test fun okFullScreenSkipsPreview() = assertEquals(OkAction.FULL_SCREEN, okAction(false, null, 1, okFullScreen = true))
 
     @Test fun zapWrapsAndHandlesSingle() {
         assertEquals(2L, zap(listOf(1, 2, 3), 1, +1)); assertEquals(3L, zap(listOf(1, 2, 3), 1, -1))
@@ -82,6 +83,8 @@ class TimelineTest {
         assertEquals(200L, Timeline.stepPast(progs, 200, now, -1, 150))  // Left at the archive limit: stays
         assertEquals(200L, Timeline.stepPast(progs, 100, now, 1, 0))     // Right: the next aired one
         assertEquals(null, Timeline.stepPast(progs, 200, now, 1, 0))     // Right onto now: back to now
+        assertEquals(300L, Timeline.stepPast(progs, 200, now, 1, 0, current = true)) // Catch-Up TV: onto now's, from its start
+        assertEquals(null, Timeline.stepPast(progs, 300, now, 1, 0, current = true)) // and no further
         assertEquals(200L, Timeline.stepPast(progs, now, now, -1, 0))    // from now: the one before now's
         assertEquals(100L, Timeline.cursorAt(100, now, past = true))
         assertEquals(now, Timeline.cursorAt(100, now, past = false))     // a stale later cursor that is now in the past

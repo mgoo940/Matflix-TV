@@ -32,6 +32,8 @@ import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.model.StreamFormat
 import org.imdtv.iptvtv.data.source.XtreamAuthException
 import org.imdtv.iptvtv.ui.vod.VodItem
+import org.imdtv.iptvtv.ui.vod.item
+import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.work.EpgRefreshWorker
 
 sealed interface Screen {
@@ -131,7 +133,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .collect { EpgRefreshWorker.schedule(getApplication(), it) }
         }
         viewModelScope.launch {
-            c.settings.settings.map { it.playlistUpdateHours }.distinctUntilChanged()
+            // One periodic run at the shorter interval; each playlist or server is synced only once its own interval is up.
+            c.settings.settings.map { minOf(it.playlistUpdateHours, it.serverUpdateHours) }.distinctUntilChanged()
                 .collect { org.imdtv.iptvtv.work.CatalogueSyncWorker.schedule(getApplication(), it) }
         }
         viewModelScope.launch {
@@ -142,9 +145,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (empty.isNotEmpty()) EpgRefreshWorker.runNow(getApplication(), org.imdtv.iptvtv.work.GuideUpdateReason.FIRST_GUIDE, automatic = true)
         }
         viewModelScope.launch {
+            c.watchNext
+            val link = homeCard.also { homeCard = null }
             val active = c.providerRepository.activeProviderId.first()
             hasProvider = active != null
-            val s = c.settings.settings.first()
+            // A home screen card (#67): its channel plays, whatever Last channel on start says.
+            val s = c.settings.settings.first().let { if (link == org.imdtv.iptvtv.home.WatchNext.LIVE) it.copy(lastChannelOnStart = true) else it }
             // Must belong to the active playlist: the id may be left over from one since switched or deleted.
             val last = s.lastLiveChannelId?.let { c.db.channelDao().get(it) }?.takeIf { it.providerId == active }
             val start = startStack(hasProvider, s, last != null, homeAvailable = hasHome(s.theme))
@@ -155,18 +161,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 stack.value = start
             }
+            val (kind, id) = org.imdtv.iptvtv.home.WatchNext.vodTarget(link) ?: return@launch
+            val item = (if (kind == Kind.MOVIE) c.db.movieDao().byIds(listOf(id)).firstOrNull()?.item() else c.db.seriesDao().byIds(listOf(id)).firstOrNull()?.item())
+            if (item != null && hasProvider) { tab.value = if (kind == Kind.MOVIE) Tab.MOVIES else Tab.SERIES; stack.value = listOf(Screen.Vod, Screen.Detail(item)) }
         }
     }
 
-    private fun push(s: Screen) { stack.value = stack.value + s }
+    companion object {
+        /** The home screen card the app was opened from, set by MainActivity before this is created. */
+        @Volatile var homeCard: String? = null
+    }
+
+    private fun push(s: Screen) {
+        // #142 Lock settings: the PIN first, remembered like a locked channel's (Ask for the PIN).
+        if (s is Screen.Settings && settings.value.let { it.lockSettings && it.parentalOn && it.parentalPin != null }) viewModelScope.launch {
+            if (c.parental.allow(true, "settings", 0, ask = true)) stack.value = stack.value + s
+        } else stack.value = stack.value + s
+    }
 
     /** [browsing]: opened by the top menu's highlight resting on it (focus stays in the menu); playback carries on until the tab is entered ([enteredTab]). */
     fun selectTab(t: Tab, browsing: Boolean = false) {
+        if (pickingMulti && t != Tab.LIVE) { pickingMulti = false; dropTiles() } // gave up adding: the hidden tiles stop
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
         // OK on the tab already showing (Live while on Live): nothing at all, no reload, no stopping the preview.
         if (tabShowing(t, tab.value, stack.value)) return
-        // The live preview shouldn't keep playing behind Movies/Series; Home shows it in its window, so it carries on there.
-        if (t != Tab.LIVE && t != Tab.HOME && !browsing) player.stop()
+        // The live preview shouldn't keep playing behind Movies/Series; Home shows it in its window, so it carries on there,
+        // and Celestial Q shows it in its left column on every page (Sky Q).
+        if (t != Tab.LIVE && t != Tab.HOME && !browsing && settings.value.theme != org.imdtv.iptvtv.data.settings.ThemeId.CELESTIAL_Q) player.stop()
         tab.value = t
         stack.value = listOf(tabRoot(t))
         // Start screen › Last used: Home or the TV guide, whichever was opened last.
@@ -202,6 +223,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun retitlePlayer(title: String) { (stack.value.last() as? Screen.Player)?.let { stack.value = stack.value.dropLast(1) + it.copy(title = title) } }
 
     fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) = push(Screen.SportsMatch(g))
+    /** #144: channel search over the match page, so Back returns to it. */
+    fun openSearch() = push(Screen.Search)
 
     /** A finished (or stopped) recording, from where it was left. */
     fun playRecording(r: org.imdtv.iptvtv.recording.RecordingEntity) {
@@ -221,14 +244,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** #65 Multi-Watch's channels, kept until the app closes so more can be added from the player menu or SportsHub. */
     val multi = MutableStateFlow<List<org.imdtv.iptvtv.data.db.ChannelEntity>>(emptyList())
 
+    /** #138 Multi-Watch tiles' players by channel: they outlive the screen while a channel is picked to add, so the others don't reconnect. */
+    private val tiles = HashMap<Long, org.imdtv.iptvtv.player.PlayerManager>()
+    fun tilePlayer(id: Long, make: () -> org.imdtv.iptvtv.player.PlayerManager) = tiles.getOrPut(id, make)
+    /** Releases the tile players of channels not in [keep]. */
+    fun dropTiles(keep: Set<Long> = emptySet()) { tiles.keys.filter { it !in keep }.forEach { tiles.remove(it)?.release() } }
+    override fun onCleared() = dropTiles()
+
     /** Adds [ch] (a fifth replaces the last) and opens Multi-Watch; the main player lets go of its stream until it closes. */
     fun addToMulti(ch: org.imdtv.iptvtv.data.db.ChannelEntity) {
         multi.value = withMulti(multi.value, ch)
+        dropTiles(multi.value.mapTo(HashSet()) { it.id })
         if (stack.value.last() != Screen.MultiWatch) { player.toBackground(); push(Screen.MultiWatch) }
     }
 
     fun removeFromMulti(ch: org.imdtv.iptvtv.data.db.ChannelEntity) {
         multi.value = multi.value.filter { it.id != ch.id }
+        dropTiles(multi.value.mapTo(HashSet()) { it.id })
         if (multi.value.isEmpty() && stack.value.last() == Screen.MultiWatch) back()
     }
 
@@ -275,6 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveMulti() {
         if (stack.value.last() != Screen.MultiWatch) return
         player.forgetResume()
+        dropTiles()
         stack.value = leftMulti(stack.value)
     }
 
@@ -288,9 +321,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val at = p.currentPosition.takeIf { p.duration <= 0 || it < p.duration - 30_000 } ?: 0 // watched to the end: start over next time
             viewModelScope.launch { c.recordings.setPosition(top.recordingId, at) }
         }
-        if (top is Screen.Player && !top.live) player.stop()
+        // #140: catch-up opened from the guide carries on in the preview until something else is picked.
+        val keepCatchUp = top is Screen.Player && !top.live && top.recordingId == null && stack.value.getOrNull(stack.value.size - 2) == Screen.Live
+        if (top is Screen.Player && !top.live && !keepCatchUp) player.stop()
         stack.value = stack.value.dropLast(1)
-        if (top == Screen.MultiWatch) player.toForeground() // the stream it paused
+        if (top == Screen.MultiWatch) { dropTiles(); player.toForeground() } // the stream it paused
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
         // Catch-up opened from live full screen: back to the live stream.

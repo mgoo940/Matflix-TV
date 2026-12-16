@@ -60,6 +60,8 @@ data class ProviderEntity(
     @ColumnInfo(defaultValue = "") val dvrKey: String = "",
     /** Not used: where recordings go is Settings › Recording › Save to (kept so the column needs no migration). */
     @ColumnInfo(defaultValue = "0") val recordToServer: Boolean = false,
+    /** #149: added to catch-up start/stop times when the provider's archive runs off from its guide (minutes). */
+    @ColumnInfo(defaultValue = "0") val catchUpOffsetMinutes: Int = 0,
 ) {
     fun loads(kind: org.imdtv.iptvtv.data.model.Kind) = kind.name !in contentOff.split(',')
 }

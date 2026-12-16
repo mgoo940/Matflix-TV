@@ -50,14 +50,16 @@ import org.imdtv.iptvtv.ui.theme.themeBackground
 
 /** "Sat 15/11 6.00pm · 1h 05m" (length once known). */
 fun recordingWhen(r: RecordingEntity): String {
-    val start = r.actualStart ?: r.scheduledStart
-    val length = r.actualEnd?.let { it - start } ?: (r.scheduledEnd - start).takeIf { r.status == RecStatus.SCHEDULED }
+    // Saved from catch-up: when it was on, not when it was saved.
+    val start = if (r.fromCatchUp) r.scheduledStart else r.actualStart ?: r.scheduledStart
+    val length = if (r.fromCatchUp) r.scheduledEnd - start else r.actualEnd?.let { it - start } ?: (r.scheduledEnd - start).takeIf { r.status == RecStatus.SCHEDULED }
     return "${dayDate(start)} ${clockTime(start)}" + (length?.let { " · ${duration(it)}" } ?: "")
 }
 
 fun recordingStatus(context: Context, r: RecordingEntity): String = when (r.status) {
     RecStatus.SCHEDULED -> context.getString(R.string.vod_rec_status_scheduled) + if (r.seriesRuleId != null) " · " + context.getString(R.string.live_fut_series_mark) else ""
-    RecStatus.RECORDING -> context.getString(R.string.vod_rec_status_recording, clockTime(r.scheduledEnd))
+    RecStatus.RECORDING -> if (r.fromCatchUp) context.getString(R.string.vod_rec_status_saving, android.text.format.Formatter.formatShortFileSize(context, r.bytes))
+        else context.getString(R.string.vod_rec_status_recording, clockTime(r.scheduledEnd))
     RecStatus.DONE -> ""
     RecStatus.STOPPED -> r.statusReason?.let { recordingReason(context, it) } ?: context.getString(R.string.vod_rec_status_stopped)
     RecStatus.FAILED -> r.statusReason?.let { recordingReason(context, it) } ?: context.getString(R.string.vod_rec_status_failed)
@@ -75,6 +77,7 @@ private val FIXED_REASONS = mapOf(
     "Failed — the recording couldn't start" to R.string.vod_rec_reason_cant_start,
     "Failed — no USB drive found" to R.string.vod_rec_reason_no_usb,
     "Stopped — stream lost" to R.string.vod_rec_reason_stream_lost,
+    CANT_RESUME to R.string.vod_rec_reason_cant_resume,
     "Failed — provider refused a second stream" to R.string.vod_rec_reason_second_stream,
     "Stopped — storage full" to R.string.vod_rec_reason_storage_full,
     "Cancelled" to R.string.live_fut_reason_cancelled,
@@ -127,10 +130,37 @@ fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) ->
         when (r.status) {
             RecStatus.SCHEDULED -> add(stringResource(R.string.vod_rec_cancel_recording) to { scope.launch { c.recordings.cancel(r.id) }; onDismiss() })
             RecStatus.RECORDING -> add(stringResource(R.string.vod_rec_stop_recording) to { c.recordings.stop(r.id); onDismiss() })
-            else -> add(stringResource(R.string.vod_rec_delete) to { confirm = true })
+            else -> {
+                if (r.fromCatchUp && r.status == RecStatus.STOPPED && r.location != null)
+                    add(stringResource(R.string.vod_rec_resume) to { scope.launch { c.recordings.resumeDownload(r.id) }; onDismiss() })
+                if (r.id > 0) add(stringResource(R.string.vod_rec_delete) to { confirm = true })
+            }
         }
     }
     ContextMenu(r.title, items, onDismiss)
+}
+
+/** The box's own recordings, plus (#155) those other boxes saved to the same share: no database row here, so they play but can't be deleted from here. */
+@Composable
+fun rememberRecordingRows(): List<RecordingEntity>? {
+    val c = (LocalContext.current.applicationContext as IptvApp).container
+    val own by remember { c.recordings.observe() }.collectAsState(null)
+    val settings by remember { c.settings.settings }.collectAsState(null)
+    val others by androidx.compose.runtime.produceState(emptyList<RecordingEntity>(), settings?.recordTo, settings?.let(c::smbSettings)) {
+        val s = settings?.takeIf { it.recordTo == RecStorage.SMB }?.let(c::smbSettings)?.takeIf { it.complete }
+        val store = s?.let(::SmbStore)
+        value = if (store == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            store.listTs().mapIndexedNotNull { i, n -> parseRecordingName(n)?.let { (ch, t, at) ->
+                RecordingEntity(id = -(i + 1L), providerId = 0, channelId = null, channelName = ch, channelLogo = null, title = t, description = null,
+                    scheduledStart = at, scheduledEnd = at, programmeStart = null, status = RecStatus.DONE, storage = RecStorage.SMB, location = store.locationOf(n))
+            } }
+        }
+    }
+    return own?.let { list ->
+        val mine = list.mapNotNull { it.location }.toSet()
+        val (top, done) = list.partition { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING }
+        top + (done + others.filter { it.location !in mine }).sortedByDescending { it.actualStart ?: it.scheduledStart }
+    }
 }
 
 /**
@@ -142,7 +172,7 @@ fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) ->
 @Composable
 fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -> Unit, firstModifier: Modifier = Modifier, textColor: Color = Color.White) {
     val c = (LocalContext.current.applicationContext as IptvApp).container
-    val rows by remember { c.recordings.observe() }.collectAsState(null)
+    val rows = rememberRecordingRows()
     // Dispatcharr servers' recordings are read each time the list opens (nothing polls them).
     androidx.compose.runtime.LaunchedEffect(Unit) { c.recordings.refreshServer() }
     val colors = LocalTheme.current.colors
@@ -176,7 +206,7 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
                         onClick = { if (r.playable()) onPlay(r) else menu = r to false },
                         modifier = (if (i == 0) firstModifier else Modifier)
                             .focusRequester(rowFocus.getOrPut(r.id) { androidx.compose.ui.focus.FocusRequester() })
-                            .onLongOk { menu = r to false },
+                            .onLongOk { if (r.id > 0) menu = r to false },
                         onFocused = { lastRow = r.id },
                     ) { f -> RecordingRow(r, f, textColor) }
                 }

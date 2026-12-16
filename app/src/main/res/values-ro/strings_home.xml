@@ -30,7 +30,7 @@
     <string name="set_h_shown">Afișat (ascuns cât timp e gol)</string>
     <string name="set_h_hidden">Ascuns</string>
     <string name="set_h_move">Mută</string>
-    <string name="set_h_reset">Resetează rândurile Acasă</string>
+    <string name="set_h_reset_home">Resetează rândurile Acasă</string>
     <string name="set_h_reset_expl">Toate rândurile afișate, în ordinea implicită</string>
     <string name="set_h_confirm">Apasă din nou OK pentru a confirma</string>
     <string name="set_h_hero_image">Imagine de fundal</string>

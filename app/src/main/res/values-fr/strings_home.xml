@@ -30,7 +30,7 @@
     <string name="set_h_shown">Affichée (masquée tant qu’elle est vide)</string>
     <string name="set_h_hidden">Masquée</string>
     <string name="set_h_move">Déplacer</string>
-    <string name="set_h_reset">Réinitialiser les rangées</string>
+    <string name="set_h_reset_home">Réinitialiser les rangées</string>
     <string name="set_h_reset_expl">Toutes les rangées affichées, dans l’ordre par défaut</string>
     <string name="set_h_confirm">Appuyez de nouveau sur OK pour confirmer</string>
     <string name="set_h_hero_image">Image de fond</string>

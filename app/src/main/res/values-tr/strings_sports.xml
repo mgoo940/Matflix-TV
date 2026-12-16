@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">%1$s kanalında, saat %2$s</string>
     <string name="sports_not_on_tv">Şu an kanallarının hiçbirinde yok</string>
     <string name="sports_where_to_watch">Nereden izlenir</string>
+    <string name="sports_find_channel">🔍 Başka kanal bul</string>
     <string name="sports_recent_form">Son form</string>
     <string name="sports_subs">Yedekler</string>
     <string name="sports_lineup_soon">Kadrolar maçtan yaklaşık bir saat önce görünür.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Kriket</string>
     <string name="sports_show_tab">SportsHub\'ı göster</string>
     <string name="sports_show_tab_expl">Üst menüdeki SportsHub sekmesi. Skorlar yalnızca sekme açıkken alınır.</string>
+    <string name="sports_spoiler_free">Spoiler yok</string>
+    <string name="sports_spoiler_free_expl">Skorları, sonuçları, maç olaylarını ve son formu gizle</string>
+    <string name="sports_reminders">Maç hatırlatıcıları</string>
+    <string name="sports_reminders_expl">Takip edilen bir takım oynamadan 5 dakika önce bir uyarı, rehber gösteriyorsa İzle ile. Uygulama açıkken skorlar alınır</string>
+    <string name="sports_reminder_body">%1$s saat %2$s\'de başlıyor</string>
+    <string name="sports_reminder_match">Maç ayrıntıları</string>
     <string name="sports_preview_fade">Ön izleme geçişi</string>
     <string name="sports_preview_fade_expl">Ön izleme, TV rehberi gibi arka plana karışır. Kapalı: çerçeveli kutu.</string>
     <string name="sports_sports_title">Sporlar</string>
@@ -87,6 +94,8 @@
     <string name="sports_sport_darts">Dart</string>
     <string name="sports_sport_handball">Hentbol</string>
     <string name="sports_sport_gaelic">Gal sporları</string>
+    <string name="sports_sport_wrestling">Güreş</string>
+    <string name="sports_sport_lacrosse">Lakros</string>
     <string name="sports_sport_baseball">Beyzbol</string>
     <string name="sports_sport_rugby_league">Rugby ligi</string>
     <string name="sports_sport_aussie_rules">Avustralya futbolu</string>

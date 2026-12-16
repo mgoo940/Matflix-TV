@@ -33,8 +33,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.imdtv.iptvtv.ui.use24Hour
 
-private val time = DateTimeFormatter.ofPattern("h.mma", Locale.UK)
-private val dayTime get() = DateTimeFormatter.ofPattern("d MMM, h.mma", org.imdtv.iptvtv.ui.namesLocale)
+private val time get() = DateTimeFormatter.ofPattern(org.imdtv.iptvtv.ui.clock12Pattern(), Locale.UK)
+private val dayTime get() = DateTimeFormatter.ofPattern("d MMM, " + org.imdtv.iptvtv.ui.clock12Pattern(), org.imdtv.iptvtv.ui.namesLocale)
 private val time24 = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
 private val dayTime24 get() = DateTimeFormatter.ofPattern("d MMM, HH:mm", org.imdtv.iptvtv.ui.namesLocale)
 
@@ -51,15 +51,17 @@ private fun ProviderEntity.typeLabel() = when (type) { ProviderType.XTREAM -> "X
 fun PlaylistGroupRows(vm: SettingsViewModel, first: Modifier, openers: MutableMap<Long, FocusRequester>, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
     val providers by vm.providers.collectAsState()
     val activeId by vm.providerId.collectAsState()
+    SettingsHeading(R.string.set_h_add_update, top = false)
     SettingRow(stringResource(R.string.set_a_add_playlist), stringResource(R.string.set_a_add_playlist_expl), null, first, onClick = onAdd)
     PlaylistUpdateRow(vm)
+    SettingsHeading(R.string.set_h_your_playlists)
     providers.filter { it.type !in SERVER_TYPES }.forEach { p -> // media servers live under Media servers
         SettingRow(p.name, stringResource(if (p.id == activeId) R.string.set_a_playlist_row_in_use else R.string.set_a_playlist_row, p.typeLabel(), updatedLabel(p.lastSync)), "›",
             Modifier.focusRequester(openers.getOrPut(p.id) { FocusRequester() })) { onOpen(p.id) }
     }
 }
 
-/** Settings › Playlists and Media servers: one interval for every playlist (CatalogueSyncWorker). */
+/** Settings › Playlists & servers: one interval for every playlist (media servers have their own; CatalogueSyncWorker). */
 @Composable
 fun PlaylistUpdateRow(vm: SettingsViewModel) {
     val s by vm.settings.collectAsState()
@@ -109,24 +111,25 @@ fun PlaylistPage(
         }
         // Off leaves it out of the categories list's other playlists. The one in use hands over to another switched-on
         // playlist first; when it's the only one, it stays on.
-        SwitchRow(stringResource(R.string.set_a_use_playlist), stringResource(when { !p.enabled -> R.string.set_a_use_playlist_off; activeId == id -> R.string.set_a_use_playlist_on; else -> R.string.set_a_use_playlist_listed }),
+        // Media servers say "media server" where playlists say "playlist" (user, 15 Dec).
+        SwitchRow(stringResource(if (plex) R.string.set_a_use_server else R.string.set_a_use_playlist), stringResource(when { !p.enabled -> if (plex) R.string.set_a_use_server_off else R.string.set_a_use_playlist_off; activeId == id -> if (plex) R.string.set_a_use_server_on else R.string.set_a_use_playlist_on; else -> R.string.set_a_use_playlist_listed }),
             p.enabled) { on ->
             if (on || activeId != id) vm.setEnabled(id, on)
             else providers.filter { it.id != id && it.enabled }.minByOrNull { it.type.mediaServer }?.let { vm.setEnabled(id, false); onUse(it.id) }
         }
         if (p.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM) AccountRow(vm, p)
-        SettingRow(stringResource(R.string.set_a_update_playlist), update[id] ?: updatedLabel(p.lastSync), null) { vm.updatePlaylist(id) }
+        SettingRow(stringResource(if (plex) R.string.set_a_update_server else R.string.set_a_update_playlist), update[id] ?: updatedLabel(p.lastSync), null) { vm.updatePlaylist(id) }
         listOf(org.imdtv.iptvtv.data.model.Kind.LIVE to R.string.set_a_kind_live, org.imdtv.iptvtv.data.model.Kind.MOVIE to R.string.set_a_kind_movies, org.imdtv.iptvtv.data.model.Kind.SERIES to R.string.set_a_kind_series).filter { !plex || it.first != org.imdtv.iptvtv.data.model.Kind.LIVE }.forEach { (kind, labelRes) ->
             val on = p.loads(kind)
             val label = stringResource(labelRes)
             // Greyed out and shown off while the playlist is switched off; the saved switches come back with it.
-            SwitchRow(label, if (on) stringResource(R.string.set_a_load_from_playlist, label) else stringResource(R.string.set_a_not_loaded_from_playlist), on && p.enabled,
+            SwitchRow(label, if (on) stringResource(if (plex) R.string.set_a_load_from_server else R.string.set_a_load_from_playlist, label) else stringResource(if (plex) R.string.set_a_not_loaded_from_server else R.string.set_a_not_loaded_from_playlist), on && p.enabled,
                 enabled = p.enabled) { vm.setLoads(p, kind, it) }
         }
         SettingRow(
-            stringResource(R.string.set_a_delete_playlist),
-            when { deleting -> stringResource(R.string.set_a_deleting); confirmDelete -> stringResource(R.string.set_a_delete_playlist_confirm, p.name)
-                else -> stringResource(R.string.set_a_delete_playlist_expl) },
+            stringResource(if (plex) R.string.set_a_delete_server else R.string.set_a_delete_playlist),
+            when { deleting -> stringResource(R.string.set_a_deleting); confirmDelete -> stringResource(if (plex) R.string.set_a_delete_server_confirm else R.string.set_a_delete_playlist_confirm, p.name)
+                else -> stringResource(if (plex) R.string.set_a_delete_server_expl else R.string.set_a_delete_playlist_expl) },
             null, busy = deleting,
         ) { if (deleting) Unit else if (confirmDelete) onDelete(id) else confirmDelete = true }
 

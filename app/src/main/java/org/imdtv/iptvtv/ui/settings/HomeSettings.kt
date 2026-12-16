@@ -94,7 +94,7 @@ fun HomeSettingsRows(vm: SettingsViewModel, first: Modifier) {
             }
         }
     } }
-    SettingRow(stringResource(R.string.set_h_reset), stringResource(if (confirm == "reset") R.string.set_h_confirm else R.string.set_h_reset_expl), null) {
+    SettingRow(stringResource(R.string.set_h_reset_home), stringResource(if (confirm == "reset") R.string.set_h_confirm else R.string.set_h_reset_expl), null) {
         if (confirm == "reset") { save(emptyList()); confirm = null; moving = null } else confirm = "reset"
     }
     SwitchRow(stringResource(R.string.set_h_hero_image), stringResource(R.string.set_h_hero_image_expl), s.homeHeroImage) { on -> vm.update { it.copy(homeHeroImage = on) } }

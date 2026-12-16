@@ -30,7 +30,7 @@
     <string name="set_h_shown">Mostrata (nascosta finché è vuota)</string>
     <string name="set_h_hidden">Nascosta</string>
     <string name="set_h_move">Sposta</string>
-    <string name="set_h_reset">Ripristina righe della Home</string>
+    <string name="set_h_reset_home">Ripristina righe della Home</string>
     <string name="set_h_reset_expl">Tutte le righe mostrate, nell’ordine predefinito</string>
     <string name="set_h_confirm">Premi di nuovo OK per confermare</string>
     <string name="set_h_hero_image">Immagine di sfondo</string>

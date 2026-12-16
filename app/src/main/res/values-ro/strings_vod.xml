@@ -94,6 +94,11 @@
     </plurals>
     <string name="vod_rec_status_scheduled">Programat</string>
     <string name="vod_rec_status_recording">Înregistrare · se termină %1$s</string>
+    <string name="vod_rec_status_saving">Se salvează din catch-up · %1$s</string>
+    <string name="vod_rec_resume_q">Descărcarea %1$s a fost întreruptă. Reluați?</string>
+    <string name="vod_rec_resume">Reluați descărcarea</string>
+    <string name="vod_rec_not_now">Nu acum</string>
+    <string name="vod_rec_reason_cant_resume">Oprit — furnizorul nu poate relua această descărcare</string>
     <string name="vod_rec_status_stopped">Oprit</string>
     <string name="vod_rec_status_failed">Eșuat</string>
     <string name="vod_rec_reason_app_closed">Oprit — aplicația a fost închisă</string>

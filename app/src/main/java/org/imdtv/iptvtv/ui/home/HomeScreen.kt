@@ -87,6 +87,7 @@ import org.imdtv.iptvtv.ui.onLongOk
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.ui.screenBackground
 import org.imdtv.iptvtv.ui.vod.VodItem
+import org.imdtv.iptvtv.ui.vod.detailKey
 import org.imdtv.iptvtv.ui.vod.VodViewModel
 
 /** The playlist's name clean-up, for channel names on Home. */
@@ -267,7 +268,7 @@ fun HomeScreen(
 private fun heroArt(card: HomeCard, vod: VodViewModel): org.imdtv.iptvtv.ui.HeroArt = when (card) {
     is VodCard -> {
         LaunchedEffect(card.item.id) { vod.loadDetail(card.item) }
-        val d = vod.details.collectAsState().value[card.item.id]
+        val d = vod.details.collectAsState().value[card.item.detailKey]
         val image = d?.backdrop ?: card.item.poster
         org.imdtv.iptvtv.ui.HeroArt("${card.key}/$image", image, null, null, null)
     }
@@ -284,7 +285,7 @@ private fun HomeHero(card: HomeCard, vod: VodViewModel, live: LiveViewModel, tit
     val details = vod.details.collectAsState().value
     val (title, desc, meta) = heroText(card, details, now)
     val badges = when (card) {
-        is VodCard -> listOfNotNull(details[card.item.id]?.height?.let { h -> if (h >= 2000) "UHD" else if (h >= 700) "HD" else "SD" })
+        is VodCard -> listOfNotNull(details[card.item.detailKey]?.height?.let { h -> if (h >= 2000) "UHD" else if (h >= 700) "HD" else "SD" })
         is ChannelCard, is ProgrammeCard -> listOf("LIVE").takeIf { card is ChannelCard || (card as ProgrammeCard).p.start <= now }.orEmpty()
         is RecordingCard -> emptyList()
     }
@@ -297,9 +298,9 @@ private fun HomeHero(card: HomeCard, vod: VodViewModel, live: LiveViewModel, tit
 }
 
 @Composable
-private fun heroText(card: HomeCard, details: Map<Long, org.imdtv.iptvtv.ui.vod.VodDetail>, now: Long): Triple<String, String?, String> = when (card) {
+private fun heroText(card: HomeCard, details: Map<Pair<org.imdtv.iptvtv.data.model.Kind, Long>, org.imdtv.iptvtv.ui.vod.VodDetail>, now: Long): Triple<String, String?, String> = when (card) {
     is VodCard -> {
-        val d = details[card.item.id]
+        val d = details[card.item.detailKey]
         Triple(card.item.name, d?.plot, listOfNotNull(cardInfo(card), card.item.year?.toString()?.takeIf { !card.continueRow }, d?.genre).joinToString("  ·  "))
     }
     is ChannelCard -> Triple(card.now?.title ?: card.ch.shownName(), card.now?.desc,

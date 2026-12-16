@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Raporti i pamjes: %1$s</string>
     <string name="live_menu_cancel_recording">Anulo regjistrimin</string>
     <string name="live_menu_catchup">Rishikim</string>
+    <string name="live_menu_from_start">Shiko nga fillimi</string>
     <string name="live_menu_catchup_on">Rishikim më %1$s</string>
     <string name="live_menu_category_name">Emri i kategorisë</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d nga %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Mbaje</string>
     <string name="live_menu_move">Zhvendos</string>
     <string name="live_menu_sort_by">Rendit sipas…</string>
+    <string name="live_menu_copy_to">Kopjo kanalet te</string>
+    <string name="live_menu_copy_to_title">Kopjo %1$s te</string>
     <string name="live_menu_sort_playlist">Lista</string>
     <string name="live_menu_sort_az_switch">A–Zh</string>
     <string name="live_menu_sort_manual">Manual</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Nuk ka emisione të kaluara në program</string>
     <string name="live_menu_pick_day">Zgjidhni një ditë · %1$s</string>
     <string name="live_menu_record">Regjistro</string>
+    <string name="live_menu_name_guide">Emri i kanalit si udhëzues</string>
     <string name="live_menu_record_later">Regjistro një emision të mëvonshëm</string>
     <string name="live_menu_record_now">Regjistro tani</string>
     <string name="live_menu_remind">Më kujto</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Ndalo regjistrimin</string>
     <string name="live_menu_subtitles_off">Titrat: Joaktive</string>
     <string name="live_menu_subtitles_on">Titrat: Aktive</string>
+    <string name="live_menu_stats_off">Statistika për geek: Joaktive</string>
+    <string name="live_menu_stats_on">Statistika për geek: Aktive</string>
     <string name="live_menu_use_guide_from">Përdor programin nga…</string>
     <string name="live_menu_use_guide_offset">Përdor zhvendosjen e programit</string>
     <string name="live_no_channel">Nuk ka kanal %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Të preferuarat</string>
     <string name="live_rail_move_hint">Lart/Poshtë zhvendos · OK lësho · Prapa anulo</string>
     <string name="live_rail_recent">Shikuar së fundmi</string>
+    <string name="live_genre_entertainment">Gjithë argëtimi</string>
+    <string name="live_genre_movies">Gjithë filmat</string>
+    <string name="live_genre_sports">Gjithë sportet</string>
+    <string name="live_genre_news">Gjithë lajmet</string>
+    <string name="live_genre_documentaries">Gjithë dokumentarët</string>
+    <string name="live_genre_kids">Gjithë për fëmijë</string>
+    <string name="live_genre_music">Gjithë muzika</string>
+    <string name="live_genre_religion">Gjithë feja</string>
+    <string name="live_genre_shopping">Gjithë blerjet</string>
     <string name="live_row_move_hint">Lart/Poshtë për të zhvendosur · OK për të lëshuar · Prapa për të anuluar</string>
     <string name="live_save">Ruaj</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Opsionet e bashkimit</string>
     <string name="live_menu_merge_options_title">Opsionet e bashkimit · %1$s</string>
     <string name="live_rail_jump_hint">Mbani lart: në krye / lista e mëparshme\nMbani poshtë: lista tjetër / në fund</string>
+    <string name="live_rail_jump_hint_sides">Mbani majtas: në krye / lista e mëparshme\nMbani djathtas: lista tjetër / në fund</string>
     <string name="live_menu_change_number">Ndrysho numrin e kanalit</string>
     <string name="live_menu_parental_on">Aktivizo Kyçjen prindërore</string>
     <string name="live_menu_parental_off">Çaktivizo Kyçjen prindërore</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Luaj</string>
     <string name="live_shift_back">Kthe prapa</string>
     <string name="live_shift_forward">Përpara shpejt</string>
+    <string name="live_no_channels">Kjo listë nuk ka kanale të drejtpërdrejta. Kontrolloje te Cilësimet › Listat.</string>
+    <string name="live_guide_waiting">"  Përditësimi i udhëzuesit pret një lidhje interneti"</string>
+    <string name="live_guide_retry">"  Përditësimi i udhëzuesit dështoi; provohet sërish në %1$s"</string>
+    <string name="live_rail_pick_playlist">Ndërro listën</string>
+    <string name="tt_fastext_categories">◀ Kategoritë</string>
+    <string name="tt_fastext_watch">OK Shiko</string>
+    <string name="tt_fastext_options">Mbaj OK Opsione</string>
+    <string name="tt_fastext_menu">Mbrapa Menu</string>
 </resources>

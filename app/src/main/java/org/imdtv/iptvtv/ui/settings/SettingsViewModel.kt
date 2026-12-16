@@ -71,6 +71,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val smb = SmbAddFlow(c, viewModelScope)
     val stremio = StremioAddFlow(c, viewModelScope)
     val deletingPlaylists = c.providerRepository.removing
+    /** The guide addresses that came with [p] (its own, or typed when it was added): EPG sources' "From your provider". */
+    fun ownGuideUrls(p: org.imdtv.iptvtv.data.db.ProviderEntity): Set<String> = p.epgOverrideUrls.toSet() + runCatching { c.providerRepository.ownEpgUrls(p) }.getOrDefault(emptyList())
     val sync get() = c.sync
     private val categoryRepo = CategoryRepository(c.db)
 
@@ -91,6 +93,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun notice(text: String) { c.recordings.prompt.value = org.imdtv.iptvtv.recording.Prompt.Notice(text) }
 
     val guideUpdating: StateFlow<Boolean> = EpgRefreshWorker.updating(app).stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** #162: the running guide update's stage, for "Update now" and the guide's status line. */
+
+    val guideProgress: StateFlow<org.imdtv.iptvtv.work.GuideProgress?> = org.imdtv.iptvtv.work.EpgRefreshWorker.progress(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val guideWaiting: StateFlow<Long?> = EpgRefreshWorker.waiting(app).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     /** A second press while one runs used to REPLACE (cancel and restart) it. */
     fun refreshGuide() { if (!guideUpdating.value) EpgRefreshWorker.runNow(getApplication(), org.imdtv.iptvtv.work.GuideUpdateReason.USER_REFRESH) }
     /** Re-links only; nothing is downloaded. */
@@ -122,6 +129,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun renameSource(id: Long, name: String) { viewModelScope.launch { c.db.epgDao().renameSource(id, name.trim().ifEmpty { null }) } }
     fun setOffset(id: Long, minutes: Int) { viewModelScope.launch { c.db.epgDao().setOffset(id, minutes) } }
+    fun setCatchUpOffset(providerId: Long, minutes: Int) { viewModelScope.launch { c.db.providerDao().setCatchUpOffset(providerId, minutes) } }
     fun setOffsetAll(providerId: Long, minutes: Int) { viewModelScope.launch { c.db.epgDao().setOffsetAll(providerId, minutes) } }
     fun addSource(providerId: Long, url: String) {
         viewModelScope.launch { c.providerRepository.addEpgSource(providerId, url.trim(), null); EpgRefreshWorker.runNow(getApplication(), org.imdtv.iptvtv.work.GuideUpdateReason.SETTINGS_CHANGE) }
@@ -131,6 +139,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearGuideData() { viewModelScope.launch { clearGuide(c.db) } }
+
+    /** #126: Recently watched channels and Continue watching (resume points, watched ticks), every playlist. */
+    fun clearWatchHistory() { viewModelScope.launch { c.db.recentDao().deleteAll(); c.db.progressDao().deleteAll() } }
 
     /** The playlist page Edit was opened from; Settings reopens it when it comes back. */
     var playlistToReopen: Long? = null

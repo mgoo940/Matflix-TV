@@ -23,17 +23,31 @@ Free and open source, with no ads, accounts or tracking.
 
 <h3 align="center">On your TV: install Downloader from the Play Store and enter code <code>7573990</code></h3>
 
-<p align="center"><img src="site/img/guide-logos.webp" width="100%" alt="The TV guide in Celestial Glass: Blaze playing in the corner, channel logos beside each name"></p>
+<p align="center"><img src="site/img/hero-guide.webp" width="100%" alt="The IMD TV guide in the Celestial Glass theme: Gogglebox Festive Special on Channel 4 above a grid of channels with their logos, and Channel 4 playing top right."></p>
 
 IMD TV plays your own IPTV playlist (Xtream login, M3U link, Stalker portal or Dispatcharr server), with your Plex, Jellyfin and Stremio
 libraries alongside. It exists because few free IPTV apps offer a complete feature set without a licence, a
 subscription or a paywall, and most open-source ones sit outside Android TV.
+
+**You'll never pay for IMD TV.** There's no subscription, no in-app purchase and no locked feature. The code is open
+source, so that promise isn't just my word.
 
 **Speed is the primary focus.** Watching TV, browsing the guide, switching channels and searching should be quick on
 any box. Every screen is designed for the remote first, and it's tested on budget streaming sticks, not just high-end
 boxes. Your logins stay encrypted on your box, and nothing about what you watch leaves it.
 
 > [!IMPORTANT]
+> **New in 1.2:** three new themes (**Celestial Q**, a Sky Q-style layout, **TV Friend** and **Teletext**) and custom
+> theme colours, **live pause to a USB drive or network share**, **watch from the start** on catch-up, Stats for geeks,
+> online subtitles, parental locks for unrated content and Settings, and a tidier Settings with sub-headings on every page.
+> 46 GitHub issues in all. [1.2 changes](https://github.com/majorleeevil/imd-tv/releases/tag/v1.2.0).
+>
+> **New in 1.1:** **record past programmes from catch-up** (and resume an interrupted download), **match frame rate**,
+> your last channel and part-watched films and series on the **Android TV home screen**, the category list kept on the
+> left of the guide, **channel name as guide** for event channels, copy a category's channels, the playlist name in the
+> guide and player, SportsHub **game reminders** and **spoiler-free** mode, and OK straight to full screen.
+> [1.1 changes](https://github.com/majorleeevil/imd-tv/releases/tag/v1.1.0).
+>
 > **New in 1.0.0:** a new logo, **live pause and rewind**, Multi-Watch **picture in picture**, a step-by-step way to add a
 > playlist, **Next episode** and **Skip intro**, catch-up in search, and SportsHub tennis, baseball, rugby league, Aussie
 > rules, darts and more. [All the changes](https://github.com/majorleeevil/imd-tv/releases/tag/v1.0.0).
@@ -52,14 +66,14 @@ boxes. Your logins stay encrypted on your box, and nothing about what you watch 
 
 ### Keep watching while you browse
 
-Leave full screen and the channel carries on in the guide's **preview** while you look for what's next. **Pause and rewind live TV**, open on the **last channel** you watched, and play **Dolby and DTS** on any box.
+Leave full screen and the channel carries on in the guide's **preview** while you look for what's next. **Pause and rewind live TV**, open on the **last channel** you watched, play **Dolby and DTS** on any box, and **match the frame rate** so 25 and 59.94 fps play smoothly.
 
 </td>
 <td width="50%" valign="top">
 
 ### A guide that fills itself in
 
-**Seven days** of programmes, with **free open-source guides** for the channels your provider leaves blank. Choose the **guide priority**, borrow guides from similar channels, add your own sources.
+**Seven days** of programmes, with **free open-source guides** for the channels your provider leaves blank. Choose the **guide priority**, borrow guides from similar channels, add your own sources. Keep the **category list on the left**, and event channels show their **name as the programme**.
 
 </td>
 </tr>
@@ -68,14 +82,14 @@ Leave full screen and the channel carries on in the guide's **preview** while yo
 
 ### Your channels, your way
 
-**Favourites**, categories of your own, **hide** what you never watch, **sort** A–Z or your own order, your own **channel numbers**, and **merge** HD, 4K and RAW duplicates into one.
+**Favourites**, categories of your own, **hide** what you never watch, **sort** A–Z or your own order, your own **channel numbers**, and **merge** HD, 4K and RAW duplicates into one. **Copy** a category's channels into another.
 
 </td>
 <td width="50%" valign="top">
 
 ### Movies, series and media servers
 
-Posters, seasons and episodes, **resume** where you left off, **Next episode** and **Skip intro**. Your **Plex**, **Jellyfin**, **Emby** and **Stremio** libraries and your **SMB / NAS** shares sit alongside, with **Continue watching** that syncs both ways.
+Posters, seasons and episodes, **resume** where you left off, **Next episode** and **Skip intro**. Your **Plex**, **Jellyfin**, **Emby** and **Stremio** libraries and your **SMB / NAS** shares sit alongside, with **Continue watching** that syncs both ways and shows on the **Android TV home screen**.
 
 </td>
 </tr>
@@ -84,7 +98,7 @@ Posters, seasons and episodes, **resume** where you left off, **Next episode** a
 
 ### SportsHub
 
-**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, MLB, rugby union and league, Australian rules, cricket, tennis, F1, MotoGP, NASCAR, golf, boxing, UFC, darts, Gaelic games, US college sports and more.
+**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, MLB, rugby union and league, Australian rules, cricket, tennis, F1, MotoGP, NASCAR, golf, boxing, UFC, darts, Gaelic games, WWE, **every US college team** and more. **Game reminders** for your teams, and a **spoiler-free** mode.
 
 </td>
 <td width="50%" valign="top">
@@ -107,7 +121,7 @@ One search for **channels, films, series and TV guide programmes**. Watch what's
 
 ### Record live TV
 
-Record **now** or **schedule** from the guide, to the box, a **USB drive** or a **network share**. Starts early, ends late, and keeps the box awake. Or set a **reminder** and get a popup two minutes before.
+Record **now**, **schedule** from the guide, or save a programme that's **already aired** from catch-up, to the box, a **USB drive** or a **network share**. Starts early, ends late, and keeps the box awake. Or set a **reminder** and get a popup two minutes before.
 
 </td>
 </tr>
@@ -121,9 +135,9 @@ A **PIN** and backup word. Lock by **rating**, by **category** or by **channel**
 </td>
 <td width="50%" valign="top">
 
-### Six themes
+### Nine themes
 
-**Celestial Glass**, **Celestial +**, **Celestial Retro**, **Liquid Glass**, **Xcube 360** and **Gamestation**: each changes the whole app, not just its colours.
+**Celestial Glass**, **Celestial Q**, **Celestial +**, **Celestial Retro**, **TV Friend**, **Teletext**, **Liquid Glass**, **Xcube 360** and **Gamestation**: each changes the whole app, not just its colours.
 
 </td>
 </tr>
@@ -162,19 +176,26 @@ A **PIN** and backup word. Lock by **rating**, by **category** or by **channel**
 </tr>
 </table>
 
-Six themes, all with the same fast guide:
+Nine themes, all with the same fast guide:
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="site/img/themes/celestial-glass.webp" alt="Celestial Glass"><br><sub>Celestial Glass</sub></td>
+<td width="50%" align="center"><img src="site/img/themes/celestial-q.webp" alt="Celestial Q"><br><sub>Celestial Q</sub></td>
+</tr>
+<tr>
 <td width="50%" align="center"><img src="site/img/themes/celestial-plus.webp" alt="Celestial +"><br><sub>Celestial +</sub></td>
-</tr>
-<tr>
 <td width="50%" align="center"><img src="site/img/themes/celestial-retro.webp" alt="Celestial Retro"><br><sub>Celestial Retro</sub></td>
-<td width="50%" align="center"><img src="site/img/themes/liquid-glass.webp" alt="Liquid Glass"><br><sub>Liquid Glass</sub></td>
 </tr>
 <tr>
+<td width="50%" align="center"><img src="site/img/themes/tv-friend.webp" alt="TV Friend"><br><sub>TV Friend</sub></td>
+<td width="50%" align="center"><img src="site/img/themes/teletext.webp" alt="Teletext"><br><sub>Teletext</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="site/img/themes/liquid-glass.webp" alt="Liquid Glass"><br><sub>Liquid Glass</sub></td>
 <td width="50%" align="center"><img src="site/img/themes/xcube-360.webp" alt="Xcube 360"><br><sub>Xcube 360</sub></td>
+</tr>
+<tr>
 <td width="50%" align="center"><img src="site/img/themes/gamestation.webp" alt="Gamestation"><br><sub>Gamestation</sub></td>
 </tr>
 </table>
@@ -184,6 +205,17 @@ Six themes, all with the same fast guide:
 <details open>
 <summary><b>And all of this, free</b></summary>
 
+- Record past programmes from catch-up, and pick up an interrupted download where it stopped
+- Match frame rate: in full screen the TV switches to the video's rate, so 25 fps plays at 50 Hz and 59.94 fps at 59.94 Hz
+- Your last channel and part-watched films and series on the Android TV home screen (Google TV's Play Next row, Projectivy and other launchers that show app channels)
+- Keep the category list on the left of the guide, all the time
+- Event and PPV channels with no guide show their name as the programme; set any channel this way from its menu
+- Copy a category's channels into another category
+- The playlist name in the guide and player, for more than one playlist
+- Long programme descriptions scroll in the guide header, after a delay you choose
+- OK opens full screen in one press, skipping the preview, if you prefer
+- SportsHub game reminders: a popup 5 minutes before a team you follow plays. And a spoiler-free mode that hides scores, results and match events
+- Hide the Movies and Series tabs if you only watch live TV
 - Live pause and rewind: pause a live channel, rewind and fast-forward at 2x, 3x and 4x, and jump back to LIVE (15, 30 or 60 minutes; off by default)
 - A step-by-step first run: languages and countries first, well-known channels for your country as your first favourites, and a summary of what loaded. Or restore a backup, or sync from another box
 - Next episode with an auto-play countdown, and Skip intro on Plex, Jellyfin and Emby
@@ -238,12 +270,11 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/playlists-1.webp" alt="Settings, Playlists: the list of playlists, with iptv-org.github.io in use"><br><sub>Settings, Playlists: the list of playlists, with iptv-org.github.io in use</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/playlists-2.webp" alt="Settings, Playlists: the Add playlist form"><br><sub>Settings, Playlists: the Add playlist form</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/playlists-0.webp" alt="Settings, Playlists & Servers: Playlists and Media Servers"><br><sub>Settings, Playlists & Servers: Playlists and Media Servers</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/playlists-1.webp" alt="Settings, Playlists: add or update playlists, and your playlists"><br><sub>Settings, Playlists: add or update playlists, and your playlists</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/playlists-3.webp" alt="Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series"><br><sub>Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series</sub></td>
-<td width="50%"></td>
+<td width="50%" align="center"><img src="site/img/settings/playlists-2.webp" alt="Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series"><br><sub>Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series</sub></td>
 </tr>
 </table>
 
@@ -254,7 +285,7 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/media-servers.webp" alt="Settings, Media servers: Plex, Jellyfin, Emby, Stremio, SMB / NAS and update playlists every"><br><sub>Settings, Media servers: Plex, Jellyfin, Emby, Stremio, SMB / NAS and update playlists every</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/media-servers.webp" alt="Settings, Media Servers: Plex, Jellyfin, Emby, Stremio, SMB / NAS, and how often to update them"><br><sub>Settings, Media Servers: Plex, Jellyfin, Emby, Stremio, SMB / NAS, and how often to update them</sub></td>
 <td width="50%" align="center"><img src="site/img/settings/plex-link.webp" alt="Add Plex server: a code to enter at plex.tv/link, and a QR code"><br><sub>Add Plex server: a code to enter at plex.tv/link, and a QR code</sub></td>
 </tr>
 <tr>
@@ -274,8 +305,12 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/guide-1.webp" alt="Settings, TV guide: update now, guide sources, three guide priorities and borrow guide from similar channels"><br><sub>Settings, TV guide: update now, guide sources, three guide priorities and borrow guide from similar channels</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/guide-2.webp" alt="Settings, TV guide: clear guide data, update every, update on start, update on playlist change, days to keep and past days to keep"><br><sub>Settings, TV guide: clear guide data, update every, update on start, update on playlist change, days to keep and past days to keep</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/guide-1.webp" alt="Settings, TV Guide (EPG): Sources, with EPG sources and the three guide priorities"><br><sub>Settings, TV Guide (EPG): Sources, with EPG sources and the three guide priorities</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/guide-2.webp" alt="Settings, TV Guide (EPG): Missing Guides, borrow guide and event channels: name as guide"><br><sub>Settings, TV Guide (EPG): Missing Guides, borrow guide and event channels: name as guide</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="site/img/settings/guide-3.webp" alt="Settings, TV Guide (EPG): Updates, update now, update every, on app start and when the playlist changes"><br><sub>Settings, TV Guide (EPG): Updates, update now, update every, on app start and when the playlist changes</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/guide-4.webp" alt="Settings, TV Guide (EPG): Storage, upcoming and past days to keep, and clear guide data"><br><sub>Settings, TV Guide (EPG): Storage, upcoming and past days to keep, and clear guide data</sub></td>
 </tr>
 </table>
 
@@ -286,16 +321,16 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/channels-1.webp" alt="Settings, Channels: manage channels, merge channels, merge options, channel logos and channel name clean-up"><br><sub>Settings, Channels: manage channels, merge channels, merge options, channel logos and channel name clean-up</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/channels-2.webp" alt="Settings, Channels: remove special characters, hide header channels, channel numbers and channel display"><br><sub>Settings, Channels: remove special characters, hide header channels, channel numbers and channel display</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/channels-1.webp" alt="Settings, Channels: Manage and Merging"><br><sub>Settings, Channels: Manage and Merging</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/channels-2.webp" alt="Settings, Channels: Merging and Logos & Names"><br><sub>Settings, Channels: Merging and Logos & Names</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/channels-3.webp" alt="Settings, Merge options: merge across, merge by and playlists"><br><sub>Settings, Merge options: merge across, merge by and playlists</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/categories-1.webp" alt="Settings, Categories: languages, your categories, manage provider categories, category name clean-up and a Recently watched switch"><br><sub>Settings, Categories: languages, your categories, manage provider categories, category name clean-up and a Recently watched switch</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/channels-3.webp" alt="Settings, Channels: Logos & Names, logos, name clean-up, channel numbers and channel display"><br><sub>Settings, Channels: Logos & Names, logos, name clean-up, channel numbers and channel display</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/categories-1.webp" alt="Settings, Categories: Manage, languages, your categories, provider categories and name clean-up"><br><sub>Settings, Categories: Manage, languages, your categories, provider categories and name clean-up</sub></td>
 </tr>
 <tr>
+<td width="50%" align="center"><img src="site/img/settings/categories-2.webp" alt="Settings, Categories: Category List, recently watched, A–Z, other playlists and genres"><br><sub>Settings, Categories: Category List, recently watched, A–Z, other playlists and genres</sub></td>
 <td width="50%" align="center"><img src="site/img/settings/manage-categories.webp" alt="Manage provider categories: each Live category with its channel count, a show or hide switch and hold OK to move"><br><sub>Manage provider categories: each Live category with its channel count, a show or hide switch and hold OK to move</sub></td>
-<td width="50%"></td>
 </tr>
 </table>
 
@@ -306,12 +341,16 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/playback-1.webp" alt="Settings, Playback: buffer before playing, live pause and rewind, and the arrow keys"><br><sub>Settings, Playback: buffer, live pause and rewind, and the arrow keys</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/playback-2.webp" alt="Settings, Playback: auto-play next episode, external player, recording and catch-up"><br><sub>Settings, Playback: auto-play next episode, external player, recording and catch-up</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/live-tv-1.webp" alt="Settings, Live TV: Playing and TV Guide"><br><sub>Settings, Live TV: Playing and TV Guide</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/picture-1.webp" alt="Settings, Picture & Sound: Picture, Sound and Playback"><br><sub>Settings, Picture & Sound: Picture, Sound and Playback</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/recording.webp" alt="Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake"><br><sub>Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/vod-sort.webp" alt="Settings, Movies and Series: Sort by Playlist, Alphabetical or Recently added"><br><sub>Settings, Movies and Series: Sort by Playlist, Alphabetical or Recently added</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/recording.webp" alt="Settings, Recording & Live Pause: Recording"><br><sub>Settings, Recording & Live Pause: Recording</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/recording-2.webp" alt="Settings, Recording & Live Pause: Live Pause and Storage"><br><sub>Settings, Recording & Live Pause: Live Pause and Storage</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="site/img/settings/recording-3.webp" alt="Settings, Recording & Live Pause: Timing"><br><sub>Settings, Recording & Live Pause: Timing</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/vod-sort.webp" alt="Settings, Movies & Series: show the tabs, sort by and all as one list"><br><sub>Settings, Movies & Series: show the tabs, sort by and all as one list</sub></td>
 </tr>
 </table>
 
@@ -322,12 +361,20 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/appearance-1.webp" alt="Settings, Appearance: App, Live TV and Movies and Series"><br><sub>Settings, Appearance: App, Live TV and Movies and Series</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/appearance-2.webp" alt="Settings, Appearance, App: theme, theme colour, theme mode, date and time, and reset"><br><sub>Settings, Appearance, App: theme, theme colour, theme mode, date and time, and reset</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/appearance-1.webp" alt="Settings, Appearance: App, Live TV and Movies & Series"><br><sub>Settings, Appearance: App, Live TV and Movies & Series</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/appearance-2.webp" alt="Settings, Appearance, App: Theme, Menu & Top Bar and Reset"><br><sub>Settings, Appearance, App: Theme, Menu & Top Bar and Reset</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/appearance-3.webp" alt="Settings, Appearance, Live TV: the Text sizing choices Large, Medium and Small"><br><sub>Settings, Appearance, Live TV: the Text sizing choices Large, Medium and Small</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/behaviour-1.webp" alt="Settings, App behaviour: last channel on start, Back in TV guide, hold Back in TV guide, full screen after, language, parental controls and confirm exit"><br><sub>Settings, App behaviour: last channel on start, Back in TV guide, hold Back in TV guide, full screen after, language, parental controls and confirm exit</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/appearance-live-tv-1.webp" alt="Settings, Appearance, Live TV: Guide Layout"><br><sub>Settings, Appearance, Live TV: Guide Layout</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/appearance-live-tv-2.webp" alt="Settings, Appearance, Live TV: Channel Names and Playlist Name"><br><sub>Settings, Appearance, Live TV: Channel Names and Playlist Name</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="site/img/settings/appearance-live-tv-3.webp" alt="Settings, Appearance, Live TV: Text"><br><sub>Settings, Appearance, Live TV: Text</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/remote-1.webp" alt="Settings, Remote Control: Full Screen and TV Guide"><br><sub>Settings, Remote Control: Full Screen and TV Guide</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="site/img/settings/remote-2.webp" alt="Settings, Remote Control: TV Guide and App"><br><sub>Settings, Remote Control: TV Guide and App</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/app-1.webp" alt="Settings, App: Android TV and General"><br><sub>Settings, App: Android TV and General</sub></td>
 </tr>
 </table>
 
@@ -338,7 +385,7 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/sportshub-1.webp" alt="Settings, SportsHub: show SportsHub, preview fade, today's results, preview on focus and the sports list"><br><sub>Settings, SportsHub: show SportsHub, preview fade, today's results, preview on focus and the sports list</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/sportshub-1.webp" alt="Settings, SportsHub: Games and Preview"><br><sub>Settings, SportsHub: Games and Preview</sub></td>
 <td width="50%" align="center"><img src="site/img/sportshub-teams.webp" alt="SportsHub, Favourite teams: pick teams league by league"><br><sub>SportsHub, Favourite teams: pick teams league by league</sub></td>
 </tr>
 </table>
@@ -350,8 +397,7 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/parental.webp" alt="Settings, Parental controls: on, lock content rated 12A and up, ask for the PIN until the app closes, change PIN"><br><sub>Settings, Parental controls: on, lock content rated 12A and up, ask for the PIN until the app closes, change PIN</sub></td>
-<td width="50%"></td>
+<td width="50%" align="center"><img src="site/img/settings/parental.webp" alt="Settings, Parental Controls: What's Locked and PIN"><br><sub>Settings, Parental Controls: What's Locked and PIN</sub></td>
 </tr>
 </table>
 
@@ -362,12 +408,12 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/backup-1.webp" alt="Settings, Backup and restore"><br><sub>Settings, Backup and restore</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/backup-2.webp" alt="Settings, Sync: this box is the master and has no followers"><br><sub>Settings, Sync: this box is the master and has no followers</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/backup-1.webp" alt="Settings, Backup & Sync: Backup & Restore and Sync"><br><sub>Settings, Backup & Sync: Backup & Restore and Sync</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/sync-1.webp" alt="Settings, Sync: this box is the master"><br><sub>Settings, Sync: this box is the master</sub></td>
 </tr>
 <tr>
+<td width="50%" align="center"><img src="site/img/settings/sync-2.webp" alt="Settings, Sync: the master and its followers"><br><sub>Settings, Sync: the master and its followers</sub></td>
 <td width="50%" align="center"><img src="site/img/settings/backup-3.webp" alt="Settings, Sync: this box is a follower, looking for a master on the network"><br><sub>Settings, Sync: this box is a follower, looking for a master on the network</sub></td>
-<td width="50%"></td>
 </tr>
 </table>
 
@@ -460,7 +506,7 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 
 ## Free forever, private by default
 
-IMD TV is free and always will be. No accounts, no ads, no analytics, and logins are encrypted on the device. If it's
+You'll never pay for IMD TV: no subscription, no in-app purchase and no locked feature. No accounts, no ads, no analytics, and logins are encrypted on the device. If it's
 useful to you, you can [buy me a coffee](https://ko-fi.com/majorleeevil), entirely optional.
 
 Questions or problems: support@imd-tv.com or [GitHub issues](https://github.com/majorleeevil/imd-tv/issues).
@@ -485,3 +531,12 @@ Release builds are signed with the key described in `~/.config/iptv-tv/keystore.
 ## Licence
 
 [GPL-3.0](LICENSE). You may use, study, change and share IMD TV; shared changes must stay under the same licence.
+
+### Credit
+
+If IMD TV helps your project, whether you use its code, design, features or ideas, please credit it. A line in
+your README or About screen is plenty, for example:
+
+> Based on / inspired by [IMD TV](https://github.com/majorleeevil/imd-tv) by majorleeevil.
+
+If you copy the code itself, the GPL also requires you to keep the existing copyright and licence notices.

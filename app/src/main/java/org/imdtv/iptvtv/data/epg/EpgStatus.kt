@@ -53,6 +53,13 @@ fun offsetChoices(current: Int): List<Int> = ((-720..720 step 30) + current).dis
 /** −12:00 to +12:00 in 15-minute steps (spec §5). */
 val OFFSET_STEPS = (-720..720 step 15).toList()
 
+/** An offset from the sign and the typed hours and minutes (blank = 0); null if the minutes pass 59 or it passes ±12 hours. */
+fun offsetOf(minus: Boolean, hours: String, minutes: String): Int? {
+    val h = hours.ifBlank { "0" }.toIntOrNull() ?: return null
+    val m = minutes.ifBlank { "0" }.toIntOrNull()?.takeIf { it < 60 } ?: return null
+    return ((h * 60 + m) * if (minus) -1 else 1).takeIf { kotlin.math.abs(it) <= 720 }
+}
+
 /** Clear guide data: programmes, XMLTV channels and automatic links go; manual links stay. */
 suspend fun clearGuide(db: AppDatabase) = db.withTransaction {
     db.programmeDao().deleteAll()

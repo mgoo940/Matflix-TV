@@ -62,9 +62,10 @@ class RecordingService : Service() {
             container.db.recordingDao().get(id)?.let { r -> repo.running.update { it + (id to r) } }
             withContext(Dispatchers.Main) { holdLocks(s.keepAwake); notify(repo.running.value.values.map { it.title }) }
             val status = runRecording(id, container.db, store, StreamCapture(container.http),
-                otherStreams = { repo.running.value.size > 1 || container.isWatching() }, resolve = container.stalkerLinks::resolve)
+                otherStreams = { repo.running.value.size > 1 || container.isWatching() }, resolve = container.stalkerLinks::resolve, catchUp = container::catchUpLinks)
             container.db.recordingDao().get(id)?.let { r ->
-                if (status == RecStatus.FAILED || r.statusReason != null && status == RecStatus.STOPPED) repo.prompt.value = Prompt.Notice(getString(R.string.vod_rec_notice_title_reason, r.title, r.statusReason?.let { s -> recordingReason(this@RecordingService, s) }.orEmpty()))
+                if (r.fromCatchUp && status == RecStatus.STOPPED && r.statusReason == STREAM_LOST) repo.prompt.value = Prompt.ResumeDownload(id, r.title)
+                else if (status == RecStatus.FAILED || r.statusReason != null && status == RecStatus.STOPPED) repo.prompt.value = Prompt.Notice(getString(R.string.vod_rec_notice_title_reason, r.title, r.statusReason?.let { s -> recordingReason(this@RecordingService, s) }.orEmpty()))
             }
         }.also { job ->
             job.invokeOnCompletion {

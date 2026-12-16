@@ -330,13 +330,19 @@ private fun ProviderType.serverName() = when (this) { ProviderType.PLEX -> "Plex
 /** Settings › Media servers: Plex ›, Jellyfin › (the servers added, or what adding one gives), then the update interval. */
 @Composable
 fun MediaServerRows(vm: SettingsViewModel, first: Modifier, openers: Map<ProviderType, FocusRequester>, onOpen: (ProviderType) -> Unit) {
+    SettingsHeading(R.string.set_h_servers, top = false)
     val providers by vm.providers.collectAsState()
     SERVER_TYPES.forEachIndexed { i, t ->
         val names = providers.filter { it.type == t }.joinToString { it.name }
         SettingRow(t.serverName(), names.ifEmpty { stringResource(t.addExplRes()) }, "›",
             (if (i == 0) first else Modifier).focusRequester(openers.getValue(t))) { onOpen(t) }
     }
-    PlaylistUpdateRow(vm)
+    val s by vm.settings.collectAsState()
+    SettingsHeading(R.string.set_h_updates)
+    ChoiceRow(stringResource(R.string.set_a_update_servers_every), stringResource(R.string.set_a_update_servers_every_expl), org.imdtv.iptvtv.data.settings.EPG_INTERVALS,
+        s.serverUpdateHours, { androidx.compose.ui.res.pluralStringResource(R.plurals.set_a_hours, it, it) }, default = org.imdtv.iptvtv.data.settings.AppSettings().serverUpdateHours) { h ->
+        vm.update { it.copy(serverUpdateHours = h) }
+    }
 }
 
 /** Settings › Media servers › Plex or Jellyfin: Add … server, then the servers added (hidden while adding one). Back closes it. */

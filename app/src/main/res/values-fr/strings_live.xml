@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Format d\'image : %1$s</string>
     <string name="live_menu_cancel_recording">Annuler l\'enregistrement</string>
     <string name="live_menu_catchup">Rattrapage</string>
+    <string name="live_menu_from_start">Regarder depuis le début</string>
     <string name="live_menu_catchup_on">Rattrapage sur %1$s</string>
     <string name="live_menu_category_name">Nom de la catégorie</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d sur %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Conserver</string>
     <string name="live_menu_move">Déplacer</string>
     <string name="live_menu_sort_by">Trier par…</string>
+    <string name="live_menu_copy_to">Copier les chaînes vers</string>
+    <string name="live_menu_copy_to_title">Copier %1$s vers</string>
     <string name="live_menu_sort_playlist">Playlist</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Manuel</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Aucun programme passé dans le guide</string>
     <string name="live_menu_pick_day">Choisir un jour · %1$s</string>
     <string name="live_menu_record">Enregistrer</string>
+    <string name="live_menu_name_guide">Nom de la chaîne comme guide</string>
     <string name="live_menu_record_later">Enregistrer un programme ultérieur</string>
     <string name="live_menu_record_now">Enregistrer maintenant</string>
     <string name="live_menu_remind">Me le rappeler</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Arrêter l\'enregistrement</string>
     <string name="live_menu_subtitles_off">Sous-titres : désactivés</string>
     <string name="live_menu_subtitles_on">Sous-titres : activés</string>
+    <string name="live_menu_stats_off">Statistiques pour les geeks : désactivées</string>
+    <string name="live_menu_stats_on">Statistiques pour les geeks : activées</string>
     <string name="live_menu_use_guide_from">Utiliser le guide de…</string>
     <string name="live_menu_use_guide_offset">Utiliser le décalage du guide</string>
     <string name="live_no_channel">Aucune chaîne %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favoris</string>
     <string name="live_rail_move_hint">Haut/Bas déplacer · OK déposer · Retour annuler</string>
     <string name="live_rail_recent">Regardées récemment</string>
+    <string name="live_genre_entertainment">Tout le divertissement</string>
+    <string name="live_genre_movies">Tous les films</string>
+    <string name="live_genre_sports">Tout le sport</string>
+    <string name="live_genre_news">Toute l\'actualité</string>
+    <string name="live_genre_documentaries">Tous les documentaires</string>
+    <string name="live_genre_kids">Tout pour enfants</string>
+    <string name="live_genre_music">Toute la musique</string>
+    <string name="live_genre_religion">Toute la religion</string>
+    <string name="live_genre_shopping">Tout le shopping</string>
     <string name="live_row_move_hint">Haut/Bas pour déplacer · OK pour déposer · Retour pour annuler</string>
     <string name="live_save">Enregistrer</string>
     <string name="live_tab_live">Direct</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Options de fusion</string>
     <string name="live_menu_merge_options_title">Options de fusion · %1$s</string>
     <string name="live_rail_jump_hint">Maintenir haut : début / playlist précédente\nMaintenir bas : playlist suivante / fin</string>
+    <string name="live_rail_jump_hint_sides">Maintenir gauche : début / playlist précédente\nMaintenir droite : playlist suivante / fin</string>
     <string name="live_menu_change_number">Modifier le numéro de chaîne</string>
     <string name="live_menu_parental_on">Activer le contrôle parental</string>
     <string name="live_menu_parental_off">Désactiver le contrôle parental</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Lecture</string>
     <string name="live_shift_back">Retour rapide</string>
     <string name="live_shift_forward">Avance rapide</string>
+    <string name="live_no_channels">Cette playlist n\'a aucune chaîne en direct. Vérifiez-la dans Réglages › Playlists.</string>
+    <string name="live_guide_waiting">"  La mise à jour du guide attend une connexion internet"</string>
+    <string name="live_guide_retry">"  Échec de la mise à jour du guide ; nouvel essai à %1$s"</string>
+    <string name="live_rail_pick_playlist">Changer de playlist</string>
+    <string name="tt_fastext_categories">◀ Catégories</string>
+    <string name="tt_fastext_watch">OK Regarder</string>
+    <string name="tt_fastext_options">Maintenir OK Options</string>
+    <string name="tt_fastext_menu">Retour Menu</string>
 </resources>

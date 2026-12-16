@@ -30,7 +30,7 @@
     <string name="set_h_shown">I shfaqur (i fshehur sa kohë është bosh)</string>
     <string name="set_h_hidden">I fshehur</string>
     <string name="set_h_move">Zhvendos</string>
-    <string name="set_h_reset">Rivendos rreshtat e Kreut</string>
+    <string name="set_h_reset_home">Rivendos rreshtat e Kreut</string>
     <string name="set_h_reset_expl">Të gjithë rreshtat të shfaqur, në rendin e paracaktuar</string>
     <string name="set_h_confirm">Shtyp sërish OK për ta konfirmuar</string>
     <string name="set_h_hero_image">Imazhi i sfondit</string>

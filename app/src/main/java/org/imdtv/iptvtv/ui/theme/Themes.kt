@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.settings.ThemeColour
+import org.imdtv.iptvtv.data.settings.CustomColours
 import androidx.compose.ui.graphics.lerp
 
 /** One theme's colours (spec §6A.2). bg = background gradient stops; vod* = Movies/Series screens. */
@@ -24,8 +25,9 @@ private const val DARK_PULL_DEEPEST = .5f
 /** One gradient stop of a [ThemeColour], darkened for Theme mode › Dark. */
 fun themeStop(argb: Long, dark: Boolean, pull: Float = DARK_PULL): Color = Color(argb).let { if (dark) lerp(it, Color.Black, pull) else it }
 
-fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false): ThemeColors {
+fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false, custom: CustomColours? = null): ThemeColors {
     val base = baseColors(id)
+    if (colour == ThemeColour.CUSTOM) return withCustom(id, colorsOf(id, ThemeColour.DEFAULT, dark), custom ?: CustomColours(null, null, null, null), dark)
     if (colour == ThemeColour.DEFAULT && !dark) return base
     return when (id) {
         // Celestial Glass: cells, panel and VOD colours follow the chosen gradient the way the default blue's do.
@@ -34,8 +36,42 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
             base.copy(bg = listOf(d, m, l), cell = lerp(l, Color.White, .08f).copy(alpha = .55f), cellDim = l.copy(alpha = .35f),
                 panel = lerp(d, Color.Black, .25f).copy(alpha = .94f), onFocus = d, vodBg = lerp(d, Color.Black, .1f), vodCard = lerp(d, m, .35f))
         }
+        ThemeId.TV_FRIEND -> {
+            val (d, m, l) = colour.glass.mapIndexed { i, c -> themeStop(c, dark, if (i == 0) DARK_PULL_DEEPEST else DARK_PULL) }
+            friend(base, d, m, l)
+        }
         else -> base
     }
+}
+
+/** #92: Custom colours over the theme's own. Background makes a gradient around the colour, the way each theme's default runs. */
+private fun withCustom(id: ThemeId, base: ThemeColors, c: CustomColours, dark: Boolean): ThemeColors {
+    var t = base
+    c.background?.let { argb ->
+        val b = themeStop(argb, dark)
+        t = when (id) {
+            ThemeId.CELESTIAL_GLASS -> {
+                val d = lerp(b, Color.Black, .55f); val l = lerp(b, Color.White, .15f)
+                t.copy(bg = listOf(d, b, l), cell = lerp(l, Color.White, .08f).copy(alpha = .55f), cellDim = l.copy(alpha = .35f),
+                    panel = lerp(d, Color.Black, .25f).copy(alpha = .94f), vodBg = lerp(d, Color.Black, .1f), vodCard = lerp(d, b, .35f))
+            }
+            ThemeId.TV_FRIEND -> friend(t, lerp(b, Color.Black, .55f), b, lerp(b, Color.White, .15f))
+            else -> { val d = lerp(b, Color.Black, .45f); t.copy(bg = listOf(d, b), panel = d.copy(alpha = .94f), vodBg = d) }
+        }
+    }
+    c.accent?.let { t = t.copy(focus = Color(it), accent = Color(it)) }
+    c.accentText?.let { t = t.copy(onFocus = Color(it)) }
+    c.text?.let { t = t.copy(text = Color(it), muted = Color(it).copy(alpha = .62f)) }
+    return t
+}
+
+/** TV Friend from a Celestial-style gradient (dark, mid, light): a flat page between dark and mid, rows lighter towards light. */
+private fun friend(t: ThemeColors, d: Color, m: Color, l: Color): ThemeColors {
+    val page = lerp(d, m, .4f)
+    // A touch of white too: in Theme mode › Dark all three stops are near black and the rows vanished into the page.
+    val cell = lerp(lerp(page, l, .35f), Color.White, .07f)
+    return t.copy(bg = listOf(page, lerp(d, m, .55f)), panel = page, cell = cell, cellDim = lerp(lerp(page, l, .25f), Color.White, .05f),
+        onFocus = d, vodBg = page, vodCard = cell)
 }
 
 private fun baseColors(id: ThemeId): ThemeColors = when (id) {
@@ -60,16 +96,34 @@ private fun baseColors(id: ThemeId): ThemeColors = when (id) {
         focus = Color(0xFFFFCC33), onFocus = Color(0xFF15257A), accent = Color(0xFFE5A00D),
         text = Color.White, muted = Color(0xFF8FA6D9), vodBg = Color(0xFF15257A), vodCard = Color(0xFF1F3FBF),
     )
+    // TV Friend: Celestial Glass's blue as a flat page, lighter rows, Celestial's pale focus with navy text.
+    ThemeId.TV_FRIEND -> friend(ThemeColors(
+        bg = emptyList(), panel = Color.Unspecified, cell = Color.Unspecified, cellDim = Color.Unspecified,
+        focus = Color(0xFFEEF3FF), onFocus = Color.Unspecified, accent = Color(0xFF8FA2FF),
+        text = Color.White, muted = Color(0xFFB4B9D9), vodBg = Color.Unspecified, vodCard = Color.Unspecified,
+    ), Color(0xFF0A1753), Color(0xFF1A39A6), Color(0xFF3459CA))
+    // Celestial Q (Sky Q look): bright royal blue, a darker left column (panel), white focus with blue text.
+    ThemeId.CELESTIAL_Q -> ThemeColors(
+        bg = listOf(Color(0xFF1A63D6), Color(0xFF0C3FA8)),
+        // cellDim is drawn at 35% alpha: black made the guide too dark (user, 15 Dec); a lighter blue keeps Sky Q's bright cells.
+        panel = Color(0xFF0B3A9C), cell = Color(0x00000000), cellDim = Color(0xFF3B7FE6),
+        focus = Color(0xFFEEF3FF), onFocus = Color(0xFF0C3FA8), accent = Color(0xFF7FC4FF),
+        text = Color.White, muted = Color(0xCCFFFFFF), vodBg = Color(0xFF1450C2), vodCard = Color(0xFF1F5ACB),
+    )
 }
 
 data class Theme(val id: ThemeId, val colors: ThemeColors)
 
-fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false) = Theme(id, colorsOf(id, colour, dark))
+fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false, custom: CustomColours? = null) = Theme(id, colorsOf(id, colour, dark, custom))
 
 val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.CELESTIAL_GLASS) }
 
-/** Celestial Glass uses Inter (the website's font); the other themes keep the TV's default font. */
-fun usesInter(id: ThemeId) = id == ThemeId.CELESTIAL_GLASS
+/** Celestial Glass, TV Friend and Celestial Q use Inter (the website's font); the others keep the TV's default font. */
+fun themeFont(id: ThemeId): androidx.compose.ui.text.font.FontFamily? = when (id) {
+    ThemeId.CELESTIAL_GLASS, ThemeId.TV_FRIEND, ThemeId.CELESTIAL_Q -> Inter
+    else -> null
+}
+fun usesInter(id: ThemeId) = themeFont(id) == Inter
 
 /** Inter, one variable font file at the weights the app uses. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)

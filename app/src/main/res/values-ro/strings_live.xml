@@ -29,6 +29,7 @@
     <string name="live_menu_aspect">Raport de aspect: %1$s</string>
     <string name="live_menu_cancel_recording">Anulează înregistrarea</string>
     <string name="live_menu_catchup">Catch-up</string>
+    <string name="live_menu_from_start">Vezi de la început</string>
     <string name="live_menu_catchup_on">Catch-up pe %1$s</string>
     <string name="live_menu_category_name">Numele categoriei</string>
     <string name="live_menu_category_title">%1$s  ·  %2$d din %3$d</string>
@@ -42,6 +43,8 @@
     <string name="live_menu_keep_it">Păstrează</string>
     <string name="live_menu_move">Mută</string>
     <string name="live_menu_sort_by">Sortează după…</string>
+    <string name="live_menu_copy_to">Copiază canalele în</string>
+    <string name="live_menu_copy_to_title">Copiază %1$s în</string>
     <string name="live_menu_sort_playlist">Playlist</string>
     <string name="live_menu_sort_az_switch">A–Z</string>
     <string name="live_menu_sort_manual">Manual</string>
@@ -56,6 +59,7 @@
     <string name="live_menu_no_past">Nicio emisiune anterioară în ghid</string>
     <string name="live_menu_pick_day">Alege o zi · %1$s</string>
     <string name="live_menu_record">Înregistrează</string>
+    <string name="live_menu_name_guide">Numele canalului ca ghid</string>
     <string name="live_menu_record_later">Înregistrează o emisiune ulterioară</string>
     <string name="live_menu_record_now">Înregistrează acum</string>
     <string name="live_menu_remind">Amintește-mi</string>
@@ -71,6 +75,8 @@
     <string name="live_menu_stop_recording">Oprește înregistrarea</string>
     <string name="live_menu_subtitles_off">Subtitrări: dezactivate</string>
     <string name="live_menu_subtitles_on">Subtitrări: activate</string>
+    <string name="live_menu_stats_off">Statistici pentru pasionați: dezactivate</string>
+    <string name="live_menu_stats_on">Statistici pentru pasionați: activate</string>
     <string name="live_menu_use_guide_from">Folosește ghidul de la…</string>
     <string name="live_menu_use_guide_offset">Folosește decalajul ghidului</string>
     <string name="live_no_channel">Niciun canal %1$d</string>
@@ -94,6 +100,15 @@
     <string name="live_rail_favourites">★ Favorite</string>
     <string name="live_rail_move_hint">Sus/Jos mută · OK plasează · Înapoi anulează</string>
     <string name="live_rail_recent">Vizionate recent</string>
+    <string name="live_genre_entertainment">Tot divertismentul</string>
+    <string name="live_genre_movies">Toate filmele</string>
+    <string name="live_genre_sports">Tot sportul</string>
+    <string name="live_genre_news">Toate știrile</string>
+    <string name="live_genre_documentaries">Toate documentarele</string>
+    <string name="live_genre_kids">Tot pentru copii</string>
+    <string name="live_genre_music">Toată muzica</string>
+    <string name="live_genre_religion">Toată religia</string>
+    <string name="live_genre_shopping">Tot shopping</string>
     <string name="live_row_move_hint">Sus/Jos pentru a muta · OK pentru a plasa · Înapoi pentru a anula</string>
     <string name="live_save">Salvează</string>
     <string name="live_tab_live">Live</string>
@@ -118,6 +133,7 @@
     <string name="live_menu_merge_options">Opțiuni de combinare</string>
     <string name="live_menu_merge_options_title">Opțiuni de combinare · %1$s</string>
     <string name="live_rail_jump_hint">Ține sus: început / lista anterioară\nȚine jos: lista următoare / sfârșit</string>
+    <string name="live_rail_jump_hint_sides">Ține stânga: început / lista anterioară\nȚine dreapta: lista următoare / sfârșit</string>
     <string name="live_menu_change_number">Schimbă numărul canalului</string>
     <string name="live_menu_parental_on">Activează controlul parental</string>
     <string name="live_menu_parental_off">Dezactivează controlul parental</string>
@@ -159,4 +175,12 @@
     <string name="live_shift_play">Redare</string>
     <string name="live_shift_back">Derulează înapoi</string>
     <string name="live_shift_forward">Derulează înainte</string>
+    <string name="live_no_channels">Acest playlist nu are canale live. Verifică-l în Setări › Playlisturi.</string>
+    <string name="live_guide_waiting">"  Actualizarea ghidului așteaptă o conexiune la internet"</string>
+    <string name="live_guide_retry">"  Actualizarea ghidului a eșuat; se reîncearcă la %1$s"</string>
+    <string name="live_rail_pick_playlist">Schimbă playlistul</string>
+    <string name="tt_fastext_categories">◀ Categorii</string>
+    <string name="tt_fastext_watch">OK Vezi</string>
+    <string name="tt_fastext_options">Ține OK Opțiuni</string>
+    <string name="tt_fastext_menu">Înapoi Meniu</string>
 </resources>

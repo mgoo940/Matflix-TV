@@ -30,7 +30,7 @@
     <string name="set_h_shown">Angezeigt (ausgeblendet, solange leer)</string>
     <string name="set_h_hidden">Ausgeblendet</string>
     <string name="set_h_move">Verschieben</string>
-    <string name="set_h_reset">Start-Zeilen zurücksetzen</string>
+    <string name="set_h_reset_home">Start-Zeilen zurücksetzen</string>
     <string name="set_h_reset_expl">Alle Zeilen angezeigt, in der Standardreihenfolge</string>
     <string name="set_h_confirm">Zum Bestätigen erneut OK drücken</string>
     <string name="set_h_hero_image">Hintergrundbild</string>

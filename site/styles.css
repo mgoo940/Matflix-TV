@@ -160,6 +160,9 @@ h3 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8
 .shot.rotate:has(img:nth-of-type(3)) img:nth-of-type(3) { animation: swap-c 21s ease-in-out infinite; }
 @keyframes swap-b { 0%, 28% { opacity: 0; } 36%, 95% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes swap-c { 0%, 61% { opacity: 0; } 69%, 95% { opacity: 1; } 100% { opacity: 0; } }
+/* Four or more shots: main.js steps through them (.js), one every 7 s. */
+.shot.rotate.js img + img { animation: none !important; opacity: 0; transition: opacity 1s ease-in-out; }
+.shot.rotate.js img.on { opacity: 1; }
 .settings-shots { margin-top: 20px; }
 
 /* Download steps */

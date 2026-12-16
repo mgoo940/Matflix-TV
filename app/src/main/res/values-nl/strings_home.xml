@@ -30,7 +30,7 @@
     <string name="set_h_shown">Getoond (verborgen zolang leeg)</string>
     <string name="set_h_hidden">Verborgen</string>
     <string name="set_h_move">Verplaatsen</string>
-    <string name="set_h_reset">Startrijen herstellen</string>
+    <string name="set_h_reset_home">Startrijen herstellen</string>
     <string name="set_h_reset_expl">Alle rijen getoond, in de standaardvolgorde</string>
     <string name="set_h_confirm">Druk nogmaals op OK om te bevestigen</string>
     <string name="set_h_hero_image">Achtergrondafbeelding</string>

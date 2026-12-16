@@ -20,6 +20,7 @@
     <string name="sports_on_channel_at">Στο %1$s στις %2$s</string>
     <string name="sports_not_on_tv">Δεν προβάλλεται σε κανένα από τα κανάλια σας αυτή τη στιγμή</string>
     <string name="sports_where_to_watch">Πού να το δείτε</string>
+    <string name="sports_find_channel">🔍 Βρες άλλο κανάλι</string>
     <string name="sports_recent_form">Πρόσφατη φόρμα</string>
     <string name="sports_subs">Αναπληρωματικοί</string>
     <string name="sports_lineup_soon">Οι συνθέσεις εμφανίζονται περίπου μία ώρα πριν από την σέντρα.</string>
@@ -41,6 +42,12 @@
     <string name="sports_sport_cricket">Κρίκετ</string>
     <string name="sports_show_tab">Εμφάνιση SportsHub</string>
     <string name="sports_show_tab_expl">Η καρτέλα SportsHub στο επάνω μενού. Τα σκορ φορτώνονται μόνο όσο είναι ανοιχτή.</string>
+    <string name="sports_spoiler_free">Χωρίς spoiler</string>
+    <string name="sports_spoiler_free_expl">Απόκρυψη σκορ, αποτελεσμάτων, γεγονότων αγώνα και πρόσφατης φόρμας</string>
+    <string name="sports_reminders">Υπενθυμίσεις αγώνων</string>
+    <string name="sports_reminders_expl">Ειδοποίηση 5 λεπτά πριν παίξει μια ομάδα που ακολουθείτε, με Παρακολούθηση όταν το δείχνει ο οδηγός. Τα σκορ φορτώνονται όσο η εφαρμογή είναι ανοιχτή</string>
+    <string name="sports_reminder_body">Το %1$s ξεκινά στις %2$s</string>
+    <string name="sports_reminder_match">Λεπτομέρειες αγώνα</string>
     <string name="sports_preview_fade">Σταδιακή απόκρυψη προεπισκόπησης</string>
     <string name="sports_preview_fade_expl">Η προεπισκόπηση σβήνει στο φόντο, όπως ο οδηγός TV. Ανενεργό: πλαίσιο.</string>
     <string name="sports_sports_title">Αθλήματα</string>
@@ -88,6 +95,8 @@
     <string name="sports_sport_darts">Βελάκια</string>
     <string name="sports_sport_handball">Χάντμπολ</string>
     <string name="sports_sport_gaelic">Γαελικά αθλήματα</string>
+    <string name="sports_sport_wrestling">Πάλη</string>
+    <string name="sports_sport_lacrosse">Λακρός</string>
     <string name="sports_sport_baseball">Μπέιζμπολ</string>
     <string name="sports_sport_rugby_league">Ράγκμπι λιγκ</string>
     <string name="sports_sport_aussie_rules">Αυστραλιανό ποδόσφαιρο</string>

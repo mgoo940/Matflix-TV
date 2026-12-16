@@ -33,6 +33,9 @@ fun Throwable.uiText(context: android.content.Context): String? {
 /** An [java.io.IOException] with a string resource for the screen (see [UiMessage]). */
 class UiIOException(message: String, @androidx.annotation.StringRes override val resId: Int? = null, override val args: List<Any> = emptyList()) : java.io.IOException(message), UiMessage
 
+/** The server answered a playlist request with a web page (HTML). */
+fun webPage() = UiIOException("The server sent a web page instead of the playlist", org.imdtv.iptvtv.R.string.set_b_web_page)
+
 /** A playlist DRM entry the app can't use; [message] is shown to the user. */
 class DrmException(message: String, @androidx.annotation.StringRes override val resId: Int? = null, override val args: List<Any> = emptyList()) : Exception(message), UiMessage
 

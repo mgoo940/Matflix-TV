@@ -1,11 +1,11 @@
 package org.imdtv.iptvtv.ui.live
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.ui.theme.ThemeColors
@@ -78,9 +78,15 @@ internal fun backgroundBitmap(colors: ThemeColors, density: androidx.compose.ui.
 /** The full-screen player still shows the stream over the guide (#78): the preview must not take it yet. */
 val LocalHoldPreview = androidx.compose.runtime.compositionLocalOf { false }
 
+/** FADE blends the picture into the background; NONE is a plain box (this build's guide); RIM a rounded edge (TV Friend). */
+enum class PreviewEdge { FADE, NONE, RIM }
+
 @Composable
 fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifier,
-            /** The LIVE badge's distance from the top (Glass's full-corner preview moves it below the nav). */ badgeTop: androidx.compose.ui.unit.Dp = 30.dp) {
+            /** The LIVE badge's distance from the top (Glass's full-corner preview moves it below the nav). */ badgeTop: androidx.compose.ui.unit.Dp = 30.dp,
+            edge: PreviewEdge = PreviewEdge.NONE,
+            /** RIM on a flat page (TV Friend): its colour for the corners, so they don't show as a lighter square. */ flatBg: Color? = null,
+            /** The LIVE tag's distance from the top (null = [badgeTop]) and right edges. */ liveTop: androidx.compose.ui.unit.Dp? = null, liveEnd: androidx.compose.ui.unit.Dp = 45.dp) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val showBadge = vm.settings.collectAsState().value.showLiveIndicator
     val colors = LocalTheme.current.colors
@@ -102,9 +108,39 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
         // Under the fade/rim below, so the header text beside it stays readable.
         val playing = visible && vm.previewingId.collectAsState().value != null
         if (!playing) PreviewArt(vm, Modifier.fillMaxSize())
-        // Off: not composed at all, so nothing is left in its place.
-        if (showBadge) Row(
-            Modifier.align(Alignment.TopEnd).padding(top = badgeTop, end = 45.dp).clip(RoundedCornerShape(10.dp))
+        // Fade the picture into the background (mockup: left and bottom edges) by drawing the matching patch of
+        // background over it with a transparency gradient. Static, so it's rasterised once.
+        // RIM: the video surface can't be clipped, so the backdrop is painted over the four corners outside the
+        // rounded frame (one cached bitmap), then the glass edge. the page's gradient (or flatBg) is painted there.
+        if (edge == PreviewEdge.RIM) Box(Modifier.fillMaxSize().drawWithCache {
+            val bg = if (flatBg == null) backgroundBitmap(colors, this, size, origin, screen) else null
+            val r = 16.dp.toPx()
+            val frame = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, r, r)) }
+            val corners = ImageBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(corners), size) {
+                clipPath(frame, androidx.compose.ui.graphics.ClipOp.Difference) {
+                    if (flatBg != null) drawRect(flatBg) else if (bg != null) drawImage(bg)
+                }
+            }
+            onDrawBehind { drawImage(corners) }
+        }.border(1.dp, Brush.linearGradient(listOf(Color(0xB3FFFFFF), Color(0x26FFFFFF))), RoundedCornerShape(16.dp)))
+        if (edge == PreviewEdge.FADE) Box(Modifier.fillMaxSize().drawWithCache {
+            val bg = backgroundBitmap(colors, this, size, origin, screen)
+            val left = ImageBitmap(size.width.toInt(), size.height.toInt())
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(left), size) {
+                drawImage(bg)
+                drawRect(Brush.horizontalGradient(0f to Color.Black, .45f to Color.Transparent), blendMode = BlendMode.DstIn)
+            }
+            val bottom = ImageBitmap(size.width.toInt(), size.height.toInt())
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bottom), size) {
+                drawImage(bg)
+                drawRect(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
+            }
+            onDrawBehind { drawImage(left); drawImage(bottom) }
+        })
+        // Off: not composed at all, so nothing is left in its place. Not over catch-up (#140: it keeps playing here after Back).
+        if (showBadge && vm.previewingId.collectAsState().value != null) Row(
+            Modifier.align(Alignment.TopEnd).padding(top = liveTop ?: badgeTop, end = liveEnd).clip(RoundedCornerShape(10.dp))
                 .background(Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -119,7 +155,8 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
 @Composable
 private fun HeaderTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, fontWeight: FontWeight? = null) = androidx.compose.runtime.key(text) {
     Text(text, fontSize = fontSize, fontWeight = fontWeight, color = Color.White, maxLines = 1,
-        modifier = modifier.basicMarquee(MARQUEE_TIMES))
+        overflow = if (android.os.Build.VERSION.SDK_INT >= 29) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.marquee(MARQUEE_TIMES))
 }
 
 @Composable
@@ -130,7 +167,10 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
          maxHeight: Dp = Dp.Infinity,
          /** Appearance › Live TV › Programme progress bar. */ showProgress: Boolean = true,
          /** A programme's [GuideMark]s (recording, series, reminder), shown small at the end of the meta line. */ markOf: (GuideProgramme) -> Int = { 0 },
-         /** Appearance › Live TV › Channel logo background: off = the box stays (same size and place), only its grey goes. */ logoBackground: Boolean = true) {
+         /** Appearance › Live TV › Channel logo background: off = the box stays (same size and place), only its grey goes. */ logoBackground: Boolean = true,
+         // The upstream themes' header options (Celestial Q, TV Friend). This build's header keeps its one stacked layout at every
+         // size, so they don't change it; kept so those themes' calls stay as written.
+         @Suppress("UNUSED_PARAMETER") sky: Boolean = false, @Suppress("UNUSED_PARAMETER") showName: Boolean = false, @Suppress("UNUSED_PARAMETER") descLines: Int? = null) {
     if (ch == null) return
     val cur = progs.firstOrNull { it.start <= at && at < it.stop }
     val later = cur != null && cur.start > now
@@ -157,13 +197,14 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
             FittedLines(it, 2, b.gapDesc.dp, if (maxHeight != Dp.Infinity) Modifier.weight(1f, fill = false) else Modifier) // unbounded: a weight would get no room
         }
         Row(Modifier.testTag("heroMeta"), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (cur != null) {
+            if (cur?.fromName == true) Unit // its title is the channel name: no made-up day-long times under it
+            else if (cur != null) {
                 Text(duration(cur.stop - cur.start).let { dur ->
                     val at = clockTime(cur.start)
                     if (later) stringResource(R.string.live_hero_starts_at, dur, at) else if (aired) stringResource(R.string.live_hero_aired_at, dur, at) else stringResource(R.string.live_hero_started_at, dur, at)
                 } +
                     (if (aired && org.imdtv.iptvtv.ui.dayDate(cur.start) != org.imdtv.iptvtv.ui.dayDate(now)) " · ${org.imdtv.iptvtv.ui.dayDate(cur.start)}" else "") + if (badges.isNotEmpty()) " ·" else "",
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 // One line: a long name must not wrap "No guide information" down over the timeline.
                 Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,

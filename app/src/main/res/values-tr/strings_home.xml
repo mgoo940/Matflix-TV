@@ -30,7 +30,7 @@
     <string name="set_h_shown">Gösteriliyor (boşken gizli)</string>
     <string name="set_h_hidden">Gizli</string>
     <string name="set_h_move">Taşı</string>
-    <string name="set_h_reset">Ana Sayfa satırlarını sıfırla</string>
+    <string name="set_h_reset_home">Ana Sayfa satırlarını sıfırla</string>
     <string name="set_h_reset_expl">Tüm satırlar gösterilir, varsayılan sırada</string>
     <string name="set_h_confirm">Onaylamak için tekrar OK\'a basın</string>
     <string name="set_h_hero_image">Arka plan resmi</string>

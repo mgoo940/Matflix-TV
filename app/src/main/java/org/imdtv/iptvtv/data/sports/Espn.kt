@@ -24,7 +24,8 @@ import java.text.Normalizer
 enum class Sport(val key: String, private val espn: String? = null) { FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), BASEBALL("baseball"), RUGBY("rugby"), RUGBY_LEAGUE("rugby-league"), AUSSIE_RULES("australian-football"), CRICKET("cricket"), F1("racing"),
     GOLF("golf"), TENNIS("tennis"), MMA("mma"), NASCAR("nascar", "racing"),
     // Not on ESPN: TheSportsDB (#68).
-    MOTORSPORT("motorsport"), BOXING("boxing"), DARTS("darts"), HANDBALL("handball"), GAELIC("gaelic");
+    MOTORSPORT("motorsport"), BOXING("boxing"), DARTS("darts"), HANDBALL("handball"), GAELIC("gaelic"), WRESTLING("wrestling"),
+    LACROSSE("lacrosse");
     val path get() = espn ?: key
 }
 
@@ -109,10 +110,20 @@ val LEAGUES = listOf(
     League(Sport.RUGBY_LEAGUE, "3", "NRL"), League(Sport.AUSSIE_RULES, "afl", "AFL"),
     League(Sport.F1, "f1", "Formula 1", table = true),
     // #68: US college sports (followed only: dozens of games a day), golf tours (a leaderboard, like F1) and UFC (a card of fights).
-    League(Sport.AMERICAN_FOOTBALL, "college-football", "College Football", table = false, optIn = true),
+    // #87: the whole of Division I (FBS + FCS, 104 games on 31 Oct 2026); ESPN's default day is FBS only (47).
+    League(Sport.AMERICAN_FOOTBALL, "college-football", "College Football", table = false, optIn = true, query = "&groups=90&limit=400"),
     League(Sport.BASKETBALL, "mens-college-basketball", "Men's College Basketball", table = false, optIn = true, query = ALL_COLLEGES),
     League(Sport.BASKETBALL, "fiba", "FIBA World Cup", Region.INTERNATIONAL, cup = true, optIn = true),
     League(Sport.BASKETBALL, "womens-college-basketball", "Women's College Basketball", table = false, optIn = true, query = ALL_COLLEGES),
+    // #89: more NCAA sports; ESPN's default day already has every game of these.
+    League(Sport.HOCKEY, "mens-college-hockey", "Men's College Hockey", table = false, optIn = true),
+    League(Sport.HOCKEY, "womens-college-hockey", "Women's College Hockey", table = false, optIn = true),
+    League(Sport.BASEBALL, "college-baseball", "College Baseball", table = false, optIn = true),
+    League(Sport.FOOTBALL, "usa.ncaa.m.1", "NCAA Men's Soccer", Region.USA, table = false, optIn = true),
+    League(Sport.FOOTBALL, "usa.ncaa.w.1", "NCAA Women's Soccer", Region.USA, table = false, optIn = true),
+    // flchamp89 (#89): ESPN lists no lacrosse teams out of season, so Favourite teams may be empty until it starts (February).
+    League(Sport.LACROSSE, "mens-college-lacrosse", "Men's College Lacrosse", table = false, optIn = true),
+    League(Sport.LACROSSE, "womens-college-lacrosse", "Women's College Lacrosse", table = false, optIn = true),
     League(Sport.GOLF, "pga", "PGA Tour", table = false), League(Sport.GOLF, "eur", "DP World Tour", table = false),
     League(Sport.GOLF, "lpga", "LPGA Tour", table = false),
     League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
@@ -120,7 +131,7 @@ val LEAGUES = listOf(
     League(Sport.NASCAR, "nascar-premier", "NASCAR Cup Series", table = false), League(Sport.NASCAR, "nascar-secondary", "NASCAR O'Reilly Auto Parts Series", table = false),
     League(Sport.NASCAR, "nascar-truck", "NASCAR Truck Series", table = false),
     sdb(Sport.MOTORSPORT, "4407", "MotoGP", "motogp", "moto gp"), sdb(Sport.MOTORSPORT, "4371", "Formula E", "formula e"), sdb(Sport.MOTORSPORT, "4489", "Supercars", "supercars"),
-    sdb(Sport.BOXING, "4445", "Boxing", "boxing"), sdb(Sport.DARTS, "4554", "PDC Darts", "darts"),
+    sdb(Sport.BOXING, "4445", "Boxing", "boxing"), sdb(Sport.WRESTLING, "4444", "WWE", "wwe", "raw", "smackdown"), sdb(Sport.DARTS, "4554", "PDC Darts", "darts"),
     sdb(Sport.HANDBALL, "4533", "Handball-Bundesliga", "handball"), sdb(Sport.HANDBALL, "4536", "French LNH Division 1", "handball"),
     sdb(Sport.HANDBALL, "4980", "EHF Champions League", "handball"), sdb(Sport.HANDBALL, "5275", "EHF European League", "handball"),
     sdb(Sport.GAELIC, "5564", "All-Ireland Senior Football Championship", "gaa"), sdb(Sport.GAELIC, "5565", "All-Ireland Senior Hurling Championship", "gaa"),
@@ -176,6 +187,12 @@ fun favouriteName(fav: String) = fav.split(':', limit = 3).getOrNull(2).orEmpty(
 fun favouriteTeamKey(fav: String) = fav.split(':', limit = 3).take(2).joinToString(":")
 
 data class Player(val jersey: String, val name: String, val position: String, val starter: Boolean, val place: Int, val subbedIn: Boolean, val subbedOut: Boolean)
+/** SportsHub › Spoiler-free (#90): no scores, results or finishing order; a finished game only says it's over. */
+fun Game.spoilerFree(): Game = copy(home = home.copy(score = null, form = null), away = away.copy(score = null, form = null),
+    detail = if (state == GameState.POST) "FT" else detail.takeIf { state == GameState.IN && race == null && !detail.any { it.isLetter() && it.isLowerCase() } } ?: "",
+    race = race?.copy(order = emptyList()))
+fun Match.spoilerFree(): Match = copy(game = game?.spoilerFree(), stats = emptyList(), events = emptyList(), teams = teams.map { it.copy(side = it.side.copy(score = null, form = null), form = emptyList()) })
+
 data class FormGame(val result: String, val score: String, val opponent: String, val atVs: String, val league: String, val date: Long)
 data class TeamSheet(val side: Side, val formation: String?, val starters: List<Player>, val subs: List<Player>, val form: List<FormGame>)
 data class StatLine(val label: String, val home: String, val away: String)
@@ -217,7 +234,7 @@ fun tableColumns(s: Sport): List<String> = when (s) {
     Sport.RUGBY_LEAGUE -> listOf("gamesPlayed", "gamesWon", "gamesDrawn", "gamesLost", "pointsFor", "pointsAgainst", "pointsDifference", "points")
     Sport.AUSSIE_RULES -> listOf("gamesPlayed", "wins", "losses", "ties", "pointsFor", "pointsAgainst", "percentage", "points")
     Sport.F1 -> listOf("championshipPts")
-    Sport.CRICKET, Sport.GOLF, Sport.TENNIS, Sport.MMA, Sport.NASCAR, Sport.MOTORSPORT, Sport.BOXING, Sport.DARTS, Sport.HANDBALL, Sport.GAELIC -> emptyList()
+    Sport.CRICKET, Sport.GOLF, Sport.TENNIS, Sport.MMA, Sport.NASCAR, Sport.MOTORSPORT, Sport.BOXING, Sport.DARTS, Sport.HANDBALL, Sport.GAELIC, Sport.WRESTLING, Sport.LACROSSE -> emptyList()
 }
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
@@ -619,7 +636,7 @@ fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session.takeIf {
     RaceSession.RACE -> 120; RaceSession.SPRINT -> 45; null -> when (g.league.sport) {
         Sport.FOOTBALL -> 115; Sport.RUGBY -> 100; Sport.AMERICAN_FOOTBALL -> 195; Sport.BASKETBALL, Sport.HOCKEY -> 150
         Sport.CRICKET -> 480; Sport.F1 -> 120; Sport.GOLF -> 600; Sport.BASEBALL -> 190; Sport.RUGBY_LEAGUE -> 105; Sport.AUSSIE_RULES, Sport.TENNIS -> 150; Sport.MMA -> 30; Sport.NASCAR -> 240
-        Sport.MOTORSPORT -> 120; Sport.BOXING -> 240; Sport.DARTS -> 240; Sport.HANDBALL, Sport.GAELIC -> 100
+        Sport.MOTORSPORT -> 120; Sport.BOXING -> 240; Sport.DARTS -> 240; Sport.HANDBALL, Sport.GAELIC -> 100; Sport.WRESTLING -> 180; Sport.LACROSSE -> 150
     }
     else -> 60 // practice and qualifying
 }
@@ -720,7 +737,18 @@ fun gameMatch(text: String, home: Side, away: Side): Int? {
     val t = " ${normTeam(text)} "
     val h = teamNames(home).filter { t.contains(" $it ") }
     val a = teamNames(away).filter { t.contains(" $it ") }
-    if (h.isEmpty() || a.isEmpty()) return null
+    if (h.isEmpty() && a.isEmpty()) return null
+    if (h.isEmpty() || a.isEmpty()) {
+        // One side named, the other only by its shared last word ("City's defence … at home to Bradford", user 15 Dec):
+        // loose, and only the word on its own, not ending another club's name ("Newcastle United", "Bradford City").
+        val other = if (h.isEmpty()) home else away
+        val word = other.name.substringAfterLast(' ', "").takeIf { it.lowercase() in GENERIC_TEAM_WORDS } ?: return null
+        val alone = Regex("\\b${Regex.escape(word)}(?:'s|’s)?\\b").findAll(text).any { m ->
+            val before = text.substring(0, m.range.first).trimEnd()
+            before.isEmpty() || before.last() in ".!?:;,|-" || before.takeLastWhile { it.isLetter() }.firstOrNull()?.isLowerCase() == true
+        }
+        return if (alone) 1 else null
+    }
     // Up to two words between "v" and [y]: [y] may be the club's last word only ("Brighton vs Universitatea Craiova").
     fun pair(x: String, y: String) = Regex(" ${Regex.escape(x)} (\\S* )?((\\S+ ){0,2})${Regex.escape(y)} ").findAll(t)
         .any { m -> m.groupValues[1].trim().let { it in VERSUS && (it.isNotEmpty() || m.groupValues[2].isEmpty()) } }
@@ -732,6 +760,8 @@ fun gameMatch(text: String, home: Side, away: Side): Int? {
 // --- Network + cache. ---
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
+private const val ESPN_API = "https://site.api.espn.com"
+private const val ESPN_WEB = "https://site.web.api.espn.com"
 private const val SDB = "https://www.thesportsdb.com/api/v1/json/123"
 private val USER_AGENT = "IMD TV/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android; +https://github.com/naijaping/imd-tv)"
 
@@ -766,7 +796,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     private val espnLimit = RequestLimit(max = Int.MAX_VALUE)
     /** When the leagues left out by TheSportsDB's limit can be asked for; in the past = none were. */
     val limitedUntil: Long get() = sdbLimit.until
-    private val site = "https://site.api.espn.com/apis/site/v2/sports"
+    private val site = "$ESPN_WEB/apis/site/v2/sports"
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
     /** [cacheOnly]: the last saved answer (stale), no network; throws when there is none. */
@@ -781,7 +811,10 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             val limit = if (sdb) sdbLimit else espnLimit.takeIf { ".espn.com/" in url }
             if (limit?.take(System.currentTimeMillis()) == false) throw java.io.IOException("request limit")
             // #58: say who is asking, honestly, rather than pass as a browser.
-            val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
+            fun ask(u: String) = http.newCall(Request.Builder().url(u).header("User-Agent", USER_AGENT).build()).execute()
+            // 3 Dec 2026: ESPN's site.api host refuses VPN addresses (403); site.web.api serves the same answers. Either host refusing tries the other.
+            val other = when { url.startsWith(ESPN_WEB) -> ESPN_API + url.removePrefix(ESPN_WEB); url.startsWith(ESPN_API) -> ESPN_WEB + url.removePrefix(ESPN_API); else -> null }
+            val body = ask(url).let { r -> if (r.code == 403 && other != null) { r.close(); ask(other) } else r }.use { r ->
                 if (r.code == 429 || r.code == 403 && !sdb) limit?.refused(System.currentTimeMillis(), r.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 600) ?: 120)
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
@@ -815,7 +848,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                     if (l.sport == Sport.CRICKET && day > LocalDate.now()) (-1L..1L).mapNotNull { d ->
                         runCatching { get("https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel?dates=${DAY.format(day.plusDays(d))}", cacheOnly, 30 * 60_000L) }.getOrNull()
                     }.let { fs -> Fetched(fs.flatMap { parseCricketPanel(it.value, l) }.filter { localDay(it.start, zone) == day }.distinctBy { it.id }, fs.minOf { it.updatedAt }, fs.any { it.stale }) }
-                    else if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
+                    else if (l.sport == Sport.CRICKET) get("$ESPN_WEB/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
                         Fetched(parseCricket(f.value, l).filter { cricketOn(it, day, LocalDate.now(), java.time.ZoneId.systemDefault()) }, f.updatedAt, f.stale)
                     } else if (l.sport == Sport.F1) get("$site/${l.sport.path}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
@@ -876,11 +909,11 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.path}/${g.series ?: g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
-        get("https://site.api.espn.com/apis/v2/sports/${l.sport.path}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
+        get("$ESPN_WEB/apis/v2/sports/${l.sport.path}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
     suspend fun teams(l: League): List<Side> =
         // shortcut: golfers and fighters can't be favourites yet (no ESPN team list); add an athlete picker if asked for.
-        if (l.sport == Sport.CRICKET) CRICKET_NATIONS else if (!hasTeams(l)) emptyList() else parseTeams(get("$site/${l.sport.path}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
+        if (l.sport == Sport.CRICKET) CRICKET_NATIONS else if (!hasTeams(l)) emptyList() else parseTeams(get("$site/${l.sport.path}/${l.slug}/teams?limit=1000", maxAgeMs = 24 * 3_600_000L).value)
 
     /** F1 drivers' teams (Jolpica, the open Ergast successor), cached like the rest. */
     suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", maxAgeMs = 12 * 3_600_000L).value)

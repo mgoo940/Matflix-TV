@@ -28,7 +28,13 @@ class GuideState internal constructor(
     // Set when an action removes the focused row; once the list updates, focus the row now at that index.
     var refocusOnChange by mutableStateOf(false)
     var previewing by mutableStateOf(previewing)
-    var railOpen by mutableStateOf(false)
+    private var railOpenState by mutableStateOf(false)
+    /** When [railOpen] last became true (uptime ms): the grid tells a rail still taking focus from one that never kept it. */
+    var railOpenedAt = 0L; private set
+    var railOpen: Boolean
+        get() = railOpenState
+        // Opening drops [heldFocus]: a pick or Right out of the rail goes to the guide, not back to the menu it came from.
+        set(v) { if (v && !railOpenState) { railOpenedAt = android.os.SystemClock.uptimeMillis(); heldFocus = null }; railOpenState = v }
     /** The category panel holds focus (set by its own focus changes): a refocus then leaves it where the highlight is. */
     internal var railHasFocus = false
     /** Picked in the category panel: the guide opens on the category's first channel, not the one focused before. */
@@ -62,7 +68,7 @@ class GuideState internal constructor(
 
     fun onOk(ch: ChannelEntity, onFullScreen: (ChannelEntity) -> Unit) {
         if (!previews) { onFullScreen(ch); return }
-        when (okAction(vm.settings.value.autoplayOnScroll, vm.previewingId.value, ch.id)) {
+        when (vm.settings.value.let { okAction(it.autoplayOnScroll, vm.previewingId.value, ch.id, it.okFullScreen) }) {
             OkAction.PREVIEW -> { vm.preview(ch); previewing = true }
             OkAction.FULL_SCREEN -> onFullScreen(ch)
         }
@@ -95,7 +101,12 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         state.refocus()
     }
     DisposableEffect(Unit) {
-        onDispose { vm.guidePos = GuidePos(vm.focused.value?.id, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+        // #137: Back to full screen focuses the playing channel; if the list was scrolled away from it, start on its row instead.
+        onDispose {
+            val row = channels.indexOfFirst { it.id == vm.focused.value?.id }
+            vm.guidePos = if (list.layoutInfo.visibleItemsInfo.none { it.index == row }) null
+                else GuidePos(vm.focused.value?.id, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
+        }
     }
     // Autoplay on: preview after focus has rested ~700ms (spec §4.1), so scrolling doesn't thrash the stream.
     LaunchedEffect(focused?.id, autoplay) {
@@ -131,7 +142,8 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
             val held = state.heldFocus
             when {
                 // Only when focus isn't in the panel yet: a list arriving while the highlight moves must not pull it back.
-                state.railOpen -> if (!state.railHasFocus) state.railFocus.requestFocus()
+                // The grid ignores keys while the rail is open: if the rail can't take focus, close it rather than freeze.
+                state.railOpen -> if (!state.railHasFocus && !runCatching { state.railFocus.requestFocus(androidx.compose.ui.focus.FocusDirection.Enter) }.getOrDefault(false)) state.railOpen = false
                 held != null -> held.requestFocus()
                 channels.isNotEmpty() -> state.rowFocus.requestFocus()
             }
