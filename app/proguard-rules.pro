@@ -8,3 +8,6 @@
 # mbassador creates its handler invocations (ReflectiveHandlerInvocation etc.) by reflection on their (SubscriptionContext) constructors;
 # R8 stripped them in release builds, so every SMB connection failed ("did not specify the necessary constructor").
 -keep class net.engio.mbassy.** { *; }
+
+# Build speed test: R8 still shrinks and renames, but skips its optimisation pass (one huge method made it take 30-50 min).
+-dontoptimize
