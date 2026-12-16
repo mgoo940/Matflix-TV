@@ -39,6 +39,8 @@ sealed interface Prompt {
     /** A catch-up download stopped part-way (#103). */
     data class ResumeDownload(val id: Long, val title: String) : Prompt
     data class Notice(val text: String, val leavePlayer: Boolean = false, @StringRes val res: Int = 0, val args: List<Any> = emptyList()) : Prompt
+    /** Live pause on a Dispatcharr server failed ([reason]): the picture is held; back to live, or stay. */
+    data class LivePauseFailed(val reason: String, val onLive: () -> Unit) : Prompt
 }
 
 /** Shows the repository's current [Prompt]; drawn last over every screen. [onLeavePlayer] returns a live player to the guide. */
@@ -81,6 +83,11 @@ fun PromptHost(repo: RecordingRepository, onLeavePlayer: () -> Unit) {
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             MenuItem(stringResource(R.string.vod_rec_resume), Modifier.focusRequester(first)) { clear(q); scope.launch { repo.resumeDownload(q.id) } }
             MenuItem(stringResource(R.string.vod_rec_not_now), Modifier) { clear(q) }
+        }
+        is Prompt.LivePauseFailed -> MenuFrame(stringResource(R.string.shift_srv_failed_title), onDismiss = { clear(q) }) { first ->
+            Body(q.reason)
+            MenuItem(stringResource(R.string.shift_srv_back_to_live), Modifier.focusRequester(first)) { clear(q); q.onLive() }
+            MenuItem(stringResource(R.string.shift_srv_stay), Modifier) { clear(q) }
         }
         is Prompt.Notice -> {
             LaunchedEffect(q) { if (q.leavePlayer) onLeavePlayer(); delay(4_000); clear(q) }

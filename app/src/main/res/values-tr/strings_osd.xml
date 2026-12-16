@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Kayıt durdurulsun mu?</string>
     <string name="osd_seek_hint">◀ ▶ ile sar</string>
     <string name="osd_live">CANLI</string>
+    <string name="osd_behind_live">Canlının gerisinde: %1$s</string>
 </resources>

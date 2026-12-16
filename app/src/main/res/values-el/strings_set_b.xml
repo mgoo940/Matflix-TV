@@ -466,4 +466,13 @@
     <string name="set_h_updates">Ενημερώσεις</string>
     <string name="set_h_whats_locked">Τι είναι κλειδωμένο</string>
     <string name="set_h_your_playlists">Οι λίστες σας</string>
+    <string name="shift_srv_set_up_first">Ρυθμίστε πρώτα το Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Πού κρατά η ζωντανή παύση το κανάλι. Ένας δίσκος USB ή κοινόχρηστος φάκελος δικτύου γλιτώνει τον χώρο αυτής της συσκευής. Ο φάκελος δικτύου είναι ο ίδιος με την Εγγραφή. Dispatcharr: ο διακομιστής εγγράφει τα δικά του κανάλια κατά την παύση· τα άλλα κανάλια μένουν σε αυτή τη συσκευή.</string>
+    <string name="shift_srv_not_channel">Ζωντανή παύση: αυτό το κανάλι δεν είναι από το Dispatcharr, οπότε κρατιέται σε αυτή τη συσκευή</string>
+    <string name="shift_srv_ended">Η ζωντανή παύση έφτασε στη μέγιστη διάρκεια: πίσω στο live</string>
+    <string name="shift_srv_failed_title">Η ζωντανή παύση σταμάτησε</string>
+    <string name="shift_srv_back_to_live">Πίσω στο live</string>
+    <string name="shift_srv_stay">Μείνε εδώ</string>
+    <string name="shift_srv_stopped">Ο διακομιστής Dispatcharr σταμάτησε την εγγραφή (εκτός σύνδεσης ή γεμάτος δίσκος).</string>
+    <string name="shift_srv_offline">Ο διακομιστής Dispatcharr δεν είναι προσβάσιμος.</string>
 </resources>

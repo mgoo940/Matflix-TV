@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Opname stoppen?</string>
     <string name="osd_seek_hint">◀ ▶ om te spoelen</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Achter live: %1$s</string>
 </resources>

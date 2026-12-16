@@ -86,6 +86,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var lastKey by remember { mutableLongStateOf(0L) }
     var menuOpen by remember { mutableStateOf(false) }
     var stopRecAsk by remember { mutableStateOf<Long?>(null) }
+    // The OSD's seek bar has focus or a seek is being chosen: no auto-hide meanwhile; the 5 s start again after.
+    var osdBusy by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
     val c = (context.applicationContext as org.imdtv.iptvtv.IptvApp).container
@@ -94,11 +96,17 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val liveHeld by player.liveHeld.collectAsState()
     // Live pause on (Settings › Playback): Play/Pause holds the picture and carries on from the buffer.
     var shiftPaused by remember { mutableStateOf(false) }
+    // Live pause on a Dispatcharr server: kept on this box for other channels (said once), or the server failed (back to live?).
+    if (live) LaunchedEffect(player) { player.shiftNotes.collect { n -> when (n) {
+        org.imdtv.iptvtv.player.ShiftNote.NotServerChannel -> notice(R.string.shift_srv_not_channel)
+        org.imdtv.iptvtv.player.ShiftNote.ServerEnded -> notice(R.string.shift_srv_ended)
+        is org.imdtv.iptvtv.player.ShiftNote.ServerFailed -> c.recordings.prompt.value = org.imdtv.iptvtv.recording.Prompt.LivePauseFailed(n.text) { shiftPaused = false; player.shiftToLive() }
+    } } }
     val scanSpeed by player.scan.collectAsState()
     BackHandler(enabled = overlay || osd) { overlay = false; osd = false }
-    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk) {
+    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy) {
         if (overlay) { if (!menuOpen) { delay(5_000); overlay = false } }
-        else if (osd) { if (stopRecAsk == null) { delay(5_000); osd = false } }
+        else if (osd) { if (stopRecAsk == null && !osdBusy) { delay(5_000); osd = false } }
         else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
     val recordingOnChannel = liveVm?.recordingOnChannel?.collectAsState()?.value.orEmpty()
@@ -261,6 +269,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 badges = listOfNotNull(cur?.ageRating?.toString()) + org.imdtv.iptvtv.player.badges(formats),
                 programme = cur, channelName = ch?.displayName(strip).orEmpty(), recording = recId != null, recordButton = recordingOn && ch != null, paused = if (shifting) shiftPaused else liveHeld,
                 shift = shifting, scan = scanSpeed, behindMs = { player.shiftState()?.first ?: 0L },
+                kept = { player.shiftState() },
+                programmeAt = { t -> ch?.let { (progs?.get(it.id) ?: recentProgs?.get(it.id)).orEmpty().firstOrNull { p -> p.start <= t && t < p.stop } } },
             )
             org.imdtv.iptvtv.ui.live.PlayerOsd(info, actions = org.imdtv.iptvtv.ui.live.OsdActions(
                 onRecord = { if (recId != null) stopRecAsk = recId else if (ch != null) liveVm.recordNow(ch) },
@@ -274,6 +284,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 onRewind = { shiftPaused = false; player.shiftScan(-1) },
                 onForward = { shiftPaused = false; player.shiftScan(1) },
                 onLive = { shiftPaused = false; player.shiftToLive() },
+                // The seek bar: plays from the chosen place (one jump once the keys stop).
+                onSeekBehind = { ms -> shiftPaused = false; player.shiftSeekBehind(ms) },
+                onBusy = { osdBusy = it },
                 onMultiview = { if (org.imdtv.iptvtv.ui.live.MULTIVIEW_READY && ch != null) { osd = false; liveVm.multiWatch.tryEmit(ch) } else notice(R.string.osd_multiview_soon) },
                 onMore = { osd = false; overlay = true },
                 onClose = { osd = false },

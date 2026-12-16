@@ -466,4 +466,13 @@
     <string name="set_h_updates">Përditësimet</string>
     <string name="set_h_whats_locked">Çfarë është e kyçur</string>
     <string name="set_h_your_playlists">Listat e tua</string>
+    <string name="shift_srv_set_up_first">Konfiguro së pari Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Ku e ruan kanalin pauza live. Një disk USB ose dosje rrjeti kursen hapësirën e kësaj pajisjeje. Dosja e rrjetit është e njëjta me Regjistrimin. Dispatcharr: serveri regjistron kanalet e veta gjatë pauzës; kanalet e tjera mbeten në këtë pajisje.</string>
+    <string name="shift_srv_not_channel">Pauza live: ky kanal nuk është nga Dispatcharr, ndaj ruhet në këtë pajisje</string>
+    <string name="shift_srv_ended">Pauza live arriti gjatësinë maksimale: kthim te live</string>
+    <string name="shift_srv_failed_title">Pauza live u ndal</string>
+    <string name="shift_srv_back_to_live">Kthehu te live</string>
+    <string name="shift_srv_stay">Qëndro këtu</string>
+    <string name="shift_srv_stopped">Serveri Dispatcharr e ndaloi regjistrimin (server jashtë linje ose disk plot).</string>
+    <string name="shift_srv_offline">Serveri Dispatcharr nuk mund të arrihet.</string>
 </resources>

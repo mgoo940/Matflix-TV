@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Stop recording?</string>
     <string name="osd_seek_hint">◀ ▶ to seek</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Behind live: %1$s</string>
 </resources>

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Stoppa inspelningen?</string>
     <string name="osd_seek_hint">◀ ▶ för att spola</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Efter live: %1$s</string>
 </resources>

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Të ndalet regjistrimi?</string>
     <string name="osd_seek_hint">◀ ▶ për të lëvizur</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Pas live: %1$s</string>
 </resources>

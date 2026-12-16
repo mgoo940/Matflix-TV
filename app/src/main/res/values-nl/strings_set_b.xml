@@ -466,4 +466,13 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">Wat is vergrendeld</string>
     <string name="set_h_your_playlists">Je playlists</string>
+    <string name="shift_srv_set_up_first">Stel eerst Dispatcharr in</string>
+    <string name="set_b_shift_to_expl_srv">Waar live pauze de zender bewaart. Een USB-schijf of netwerkshare spaart de opslag van dit apparaat. De netwerkshare is dezelfde als bij Opnemen. Dispatcharr: de server neemt zijn eigen zenders op tijdens de pauze; andere zenders blijven op dit apparaat.</string>
+    <string name="shift_srv_not_channel">Live pauze: deze zender is niet van Dispatcharr en wordt op dit apparaat bewaard</string>
+    <string name="shift_srv_ended">Live pauze heeft de maximale lengte bereikt: terug naar live</string>
+    <string name="shift_srv_failed_title">Live pauze gestopt</string>
+    <string name="shift_srv_back_to_live">Terug naar live</string>
+    <string name="shift_srv_stay">Hier blijven</string>
+    <string name="shift_srv_stopped">De Dispatcharr-server heeft de opname gestopt (server offline of schijf vol).</string>
+    <string name="shift_srv_offline">De Dispatcharr-server is niet bereikbaar.</string>
 </resources>

@@ -477,4 +477,13 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">What\'s Locked</string>
     <string name="set_h_your_playlists">Your Playlists</string>
+    <string name="shift_srv_set_up_first">Set up Dispatcharr first</string>
+    <string name="set_b_shift_to_expl_srv">Where live pause keeps the channel. A USB drive or network share spares this device\'s storage. The network share is the same one Recording uses. Dispatcharr: the server records its own channels while paused; other channels stay on this device.</string>
+    <string name="shift_srv_not_channel">Live pause: this channel isn\'t from Dispatcharr, so it\'s kept on this device</string>
+    <string name="shift_srv_ended">Live pause reached its longest length: back to live</string>
+    <string name="shift_srv_failed_title">Live pause stopped</string>
+    <string name="shift_srv_back_to_live">Back to live</string>
+    <string name="shift_srv_stay">Stay here</string>
+    <string name="shift_srv_stopped">The Dispatcharr server stopped the recording (server offline or its disk full).</string>
+    <string name="shift_srv_offline">The Dispatcharr server can\'t be reached.</string>
 </resources>

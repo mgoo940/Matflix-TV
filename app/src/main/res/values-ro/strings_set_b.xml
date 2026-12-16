@@ -466,4 +466,13 @@
     <string name="set_h_updates">Actualizări</string>
     <string name="set_h_whats_locked">Ce este blocat</string>
     <string name="set_h_your_playlists">Playlisturile tale</string>
+    <string name="shift_srv_set_up_first">Configurează mai întâi Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Unde păstrează pauza în direct canalul. O unitate USB sau un folder de rețea cruță spațiul acestui dispozitiv. Folderul de rețea este același ca la Înregistrare. Dispatcharr: serverul înregistrează propriile canale în timpul pauzei; celelalte canale rămân pe acest dispozitiv.</string>
+    <string name="shift_srv_not_channel">Pauză în direct: acest canal nu este de la Dispatcharr, așa că este păstrat pe acest dispozitiv</string>
+    <string name="shift_srv_ended">Pauza în direct a atins durata maximă: înapoi la direct</string>
+    <string name="shift_srv_failed_title">Pauza în direct s-a oprit</string>
+    <string name="shift_srv_back_to_live">Înapoi la direct</string>
+    <string name="shift_srv_stay">Rămâi aici</string>
+    <string name="shift_srv_stopped">Serverul Dispatcharr a oprit înregistrarea (server offline sau disc plin).</string>
+    <string name="shift_srv_offline">Serverul Dispatcharr nu poate fi accesat.</string>
 </resources>

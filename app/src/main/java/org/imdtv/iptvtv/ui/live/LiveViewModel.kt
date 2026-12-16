@@ -468,7 +468,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login(), beforeProbe = player::stop) else ch
-            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
+            // A Dispatcharr channel: live pause can be kept on its server (Save live pause to: Dispatcharr).
+            val pauseOn = (if (src.providerId == p.id) p else c.db.providerDao().get(src.providerId))?.let(org.imdtv.iptvtv.recording.ServerRecordings::keyedOf)
+                ?.let { t -> src.remoteId.toLongOrNull()?.let { org.imdtv.iptvtv.player.ServerPauseTarget(t.base, t.key, it) } }
+            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl
+                player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch), serverPause = pauseOn) }
             saveLast(ch, key)
         }
     }

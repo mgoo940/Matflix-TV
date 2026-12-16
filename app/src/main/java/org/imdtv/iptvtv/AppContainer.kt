@@ -51,7 +51,9 @@ class AppContainer(context: Context) {
     val addonFavourites by lazy { org.imdtv.iptvtv.data.addons.AddonFavourites(prefs, json) }
     val dispatcharrDvr by lazy { org.imdtv.iptvtv.data.source.DispatcharrDvr(http, json) }
     val serverRecordings by lazy {
-        org.imdtv.iptvtv.recording.ServerRecordings(db, dispatcharrDvr) { settings.settings.first().recordTo == org.imdtv.iptvtv.recording.RecStorage.SERVER }
+        org.imdtv.iptvtv.recording.ServerRecordings(db, dispatcharrDvr,
+            device = android.provider.Settings.Secure.getString(appContext.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: android.os.Build.MODEL,
+        ) { settings.settings.first().recordTo == org.imdtv.iptvtv.recording.RecStorage.SERVER }
     }
     val onlineSubtitles by lazy { org.imdtv.iptvtv.data.source.OnlineSubtitles(http, appContext.cacheDir) }
     val prefs: DataStore<Preferences> by lazy { settingsStore(appContext) }
@@ -154,6 +156,7 @@ class AppContainer(context: Context) {
             java.io.File(appContext.cacheDir, "timeshift").listFiles()?.let { old -> Thread { old.forEach { it.deleteRecursively() } }.start() }
             p.guard = { retry -> recordings.blocksWatching { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve
+            p.serverPause = serverRecordings
             p.smbSettings = { smbSettings(kotlinx.coroutines.runBlocking { settings.settings.first() }) } // on the player's loader thread
         }
     }

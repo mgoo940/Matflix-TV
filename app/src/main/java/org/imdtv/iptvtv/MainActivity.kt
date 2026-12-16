@@ -635,7 +635,7 @@ private fun android.app.Activity.shiftPlace(to: org.imdtv.iptvtv.recording.RecSt
         ?: org.imdtv.iptvtv.player.ShiftPlace.Internal
     org.imdtv.iptvtv.recording.RecStorage.SMB -> if (!smb.complete) org.imdtv.iptvtv.player.ShiftPlace.Internal
         else org.imdtv.iptvtv.player.ShiftPlace.Smb(smb, android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: android.os.Build.MODEL)
-    // Live pause can't go to a Dispatcharr server (it records there, it doesn't buffer): this box.
-    org.imdtv.iptvtv.recording.RecStorage.SERVER -> org.imdtv.iptvtv.player.ShiftPlace.Internal
+    // A Dispatcharr server records its own channels while paused; the player keeps other channels on this box.
+    org.imdtv.iptvtv.recording.RecStorage.SERVER -> org.imdtv.iptvtv.player.ShiftPlace.Server
 }
 

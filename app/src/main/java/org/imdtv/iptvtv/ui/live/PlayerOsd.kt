@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +91,10 @@ class OsdInfo(
     /** Live pause works on this channel (Settings › Playback › Live pause): Rewind and Fast-forward show. */ val shift: Boolean = false,
     /** Rewind (-) or fast-forward (+) speed, 0 = none. */ val scan: Int = 0,
     /** How far behind live the picture is, in ms (read once a second while the OSD shows). */ val behindMs: () -> Long = { 0L },
+    /** Live pause: how far behind live the picture is and how far back it can go (ms), null = nothing kept. Read once a second. */
+    val kept: () -> Pair<Long, Long>? = { null },
+    /** The guide's programme at a moment (the seek bar shows the one the picture is in). */
+    val programmeAt: (Long) -> GuideProgramme? = { null },
 )
 
 /** The OSD's actions. [onMore]: the info panel OK used to open (recent channels, Settings, Restart). */
@@ -96,6 +102,8 @@ class OsdActions(
     val onRecord: () -> Unit, val onStop: () -> Unit, val onPlayPause: () -> Unit, val onGuide: () -> Unit, val onMultiview: () -> Unit,
     val onMore: () -> Unit, val onClose: () -> Unit,
     val onRewind: () -> Unit = {}, val onForward: () -> Unit = {}, val onLive: () -> Unit = {},
+    /** The seek bar's jump: play from this far behind live (ms; 0 = live). */ val onSeekBehind: (Long) -> Unit = {},
+    /** The seek bar has focus or a seek is being chosen: the OSD stays open meanwhile. */ val onBusy: (Boolean) -> Unit = {},
 )
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
@@ -113,8 +121,22 @@ fun PlayerOsd(info: OsdInfo, actions: OsdActions, modifier: Modifier = Modifier)
         info.programme?.let { p -> Triple(clockTime(p.start), ((tick - p.start).toFloat() / (p.stop - p.start)).coerceIn(0f, 1f), (p.stop - tick).coerceAtLeast(0)) }
             ?: Triple("", 0f, -1L)
     }
+    // One per button that can show: LIVE comes and goes, and its requester must already be there.
+    val focus = remember { OsdButton.entries.associateWith { FocusRequester() } }
+    // Live pause's kept stretch: (behind live, how far back), once a second. Something to go back to = the line is a seek bar.
+    val kept = remember(tick, info.shift, info.paused, info.scan) { if (info.shift) info.kept() else null }
+    val seekable = kept != null && kept.second > LIVE_SLACK_MS
+    val bar = remember { SeekState() }
+    val barFocus = remember { FocusRequester() }
+    var barFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(barFocused, bar.target != null) { actions.onBusy(barFocused || bar.target != null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { actions.onBusy(false) } }
+    // Short presses add up; the jump is made once they stop (one reload of the stream, not one per press).
+    LaunchedEffect(bar.commits) { if (bar.commits > 0) { delay(SEEK_SETTLE_MS); bar.target?.let { actions.onSeekBehind(it) }; bar.target = null } }
+    // Nothing left to seek (back at live with nothing kept): the bar can't keep focus.
+    LaunchedEffect(seekable) { if (!seekable && barFocused) runCatching { focus.getValue(OsdButton.PLAY).requestFocus() } }
     // Behind live (paused, rewound): LIVE shows, with how far behind ("-0:32") under it.
-    val behind = remember(tick, info.shift, info.paused, info.scan) { if (info.shift) info.behindMs() else 0L }
+    val behind = remember(tick, info.shift, info.paused, info.scan) { if (info.shift) kept?.first ?: info.behindMs() else 0L }
     val showLive = info.shift && (info.paused || info.scan != 0 || behind > LIVE_SLACK_MS)
     val buttons = OsdButton.entries.filter {
         when (it) {
@@ -125,8 +147,6 @@ fun PlayerOsd(info: OsdInfo, actions: OsdActions, modifier: Modifier = Modifier)
             else -> true
         }
     }
-    // One per button that can show: LIVE comes and goes, and its requester must already be there.
-    val focus = remember { OsdButton.entries.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf<OsdButton?>(OsdButton.PLAY) }
     // Where the left block ends: the shading starts below it (the text there reads by its own shadow).
     var shadeFrom by remember { mutableStateOf(Float.NaN) }
@@ -166,7 +186,10 @@ fun PlayerOsd(info: OsdInfo, actions: OsdActions, modifier: Modifier = Modifier)
             }
             Spacer(Modifier.height(OsdSpacing.infoToProgress))
             // Start time and "Xm left" on the same side margins as the block above (screenStartPadding).
-            Row(Modifier.fillMaxWidth().padding(horizontal = screenStartPadding), verticalAlignment = Alignment.CenterVertically) {
+            if (seekable) SeekRow(info, kept!!, tick, bar, barFocus, onFocus = { barFocused = it }, onDown = { runCatching { focus.getValue(OsdButton.PLAY).requestFocus() } },
+                onOk = { bar.target?.let { bar.target = null; actions.onSeekBehind(it) } ?: run { if (info.paused) actions.onPlayPause() } },
+                onLive = { bar.target = null; runCatching { focus.getValue(OsdButton.PLAY).requestFocus() }; actions.onLive() })
+            else Row(Modifier.fillMaxWidth().padding(horizontal = screenStartPadding), verticalAlignment = Alignment.CenterVertically) {
                 Text(startText, fontSize = 15.sp, color = Color.White, maxLines = 1, style = OSD_SHADOW, modifier = Modifier.width(76.dp))
                 Box(Modifier.weight(1f).height(16.dp).testTag("osdProgress").drawBehind {
                     val h = 4.dp.toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2, h / 2)
@@ -193,7 +216,8 @@ fun PlayerOsd(info: OsdInfo, actions: OsdActions, modifier: Modifier = Modifier)
                                 }; return@onKeyEvent true }
                                 if (e.type != KeyEventType.KeyDown) return@onKeyEvent e.key in OK_KEYS
                                 when (e.key) {
-                                    Key.DirectionUp -> true
+                                    // Up to the seek bar when there's something to seek.
+                                    Key.DirectionUp -> { if (seekable) runCatching { barFocus.requestFocus() }; true }
                                     Key.DirectionDown -> { actions.onMore(); true }
                                     in OK_KEYS -> true
                                     else -> false
@@ -289,3 +313,115 @@ private const val LIVE_SLACK_MS = 3_000L
 private fun DrawScope.playIcon(c: Color) = drawPath(Path().apply {
     moveTo(size.width * .28f, size.height * .15f); lineTo(size.width * .85f, size.height * .5f); lineTo(size.width * .28f, size.height * .85f); close()
 }, c)
+
+/** The seek bar's choice: how far behind live to jump to ([target], null = none being chosen), and a press-or-let-go count. */
+@androidx.compose.runtime.Stable
+internal class SeekState {
+    var target by mutableStateOf<Long?>(null)
+    var commits by androidx.compose.runtime.mutableIntStateOf(0)
+    var holding = false
+    val bump = androidx.compose.animation.core.Animatable(0f)
+}
+
+/** One Left/Right step on the seek bar: 10 s, and longer while the key is held (30 s, 1 min, 5 min). */
+internal fun seekStep(repeat: Int): Long = when {
+    repeat < 8 -> 10_000L
+    repeat < 20 -> 30_000L
+    repeat < 40 -> 60_000L
+    else -> 300_000L
+}
+
+/** Where the seek bar can go: [from] ms behind live moved [dir] steps' worth (+ = back), within live (0) and the oldest kept. */
+internal fun seekTo(from: Long, dir: Int, repeat: Int, most: Long): Long = (from + dir * seekStep(repeat)).coerceIn(0, maxOf(most, 0))
+
+/** Once Left/Right stop for this long, the seek bar's choice is played. */
+internal const val SEEK_SETTLE_MS = 600L
+
+/**
+ * The progress row as live pause's seek bar: the programme the picture is in from start to end, what's kept lighter, live
+ * (red mark) and where the picture is (solid blue to it; a round handle while focused or seeking). Left/Right choose a place
+ * (held: faster), the jump is made once they stop; OK plays from it; Right at live goes live; Down back to the buttons.
+ */
+@Composable
+private fun SeekRow(info: OsdInfo, kept: Pair<Long, Long>, now: Long, bar: SeekState, barFocus: FocusRequester, onFocus: (Boolean) -> Unit,
+                    onDown: () -> Unit, onOk: () -> Unit, onLive: () -> Unit) {
+    val (behind, most) = kept
+    val shown = bar.target ?: behind
+    val at = now - shown // the moment on screen (or chosen)
+    val oldest = now - most
+    // The programme the picture is in: after a programme change while paused, the bar is still the one being watched.
+    val prog = info.programmeAt(at) ?: info.programme
+    val start = prog?.start ?: oldest
+    val stop = prog?.stop?.takeIf { it > start } ?: maxOf(now, start + 1)
+    fun frac(t: Long) = ((t - start).toFloat() / (stop - start)).coerceIn(0f, 1f)
+    var focused by remember { mutableStateOf(false) }
+    var width by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    fun bump(dir: Int) = scope.launch {
+        val x = with(density) { 6.dp.toPx() } * -dir // back (+) bumps left
+        bar.bump.snapTo(0f); bar.bump.animateTo(x, androidx.compose.animation.core.tween(60)); bar.bump.animateTo(0f, androidx.compose.animation.core.tween(120))
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = screenStartPadding), verticalAlignment = Alignment.CenterVertically) {
+        Text(prog?.let { clockTime(it.start) }.orEmpty(), fontSize = 15.sp, color = Color.White, maxLines = 1, style = OSD_SHADOW, modifier = Modifier.width(76.dp))
+        Box(Modifier.weight(1f).height(16.dp).graphicsLayer { translationX = bar.bump.value }
+            .onSizeChanged { width = it.width }
+            .focusRequester(barFocus).onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }
+            .onKeyEvent { e ->
+                val dir = when (e.key) { Key.DirectionLeft -> 1; Key.DirectionRight -> -1; else -> 0 }
+                if (dir != 0) {
+                    if (e.type == KeyEventType.KeyDown) {
+                        val repeat = e.nativeKeyEvent.repeatCount
+                        val from = bar.target ?: behind
+                        // Right at live: go live (clears "Behind live").
+                        if (dir < 0 && from <= LIVE_SLACK_MS && repeat == 0) { if (behind > LIVE_SLACK_MS || info.paused) onLive() else bump(dir); return@onKeyEvent true }
+                        val to = seekTo(from, dir, repeat, most)
+                        if (to == from || (from + dir * seekStep(repeat)) !in 0..most) { if (repeat == 0 || to == from) bump(dir) }
+                        bar.target = to
+                        bar.holding = true
+                    } else if (e.type == KeyEventType.KeyUp) bar.holding = false
+                    bar.commits++ // restarts the settle wait: the jump comes once the keys stop
+                    return@onKeyEvent true
+                }
+                when {
+                    e.key == Key.DirectionDown -> { if (e.type == KeyEventType.KeyDown) onDown(); true }
+                    e.key == Key.DirectionUp -> true
+                    e.key in OK_KEYS -> { if (e.type == KeyEventType.KeyUp) onOk(); true }
+                    else -> false
+                }
+            }.focusable().testTag("osdSeekBar").drawBehind {
+                val h = (if (focused) 6.dp else 4.dp).toPx(); val y = (size.height - h) / 2; val r = CornerRadius(h / 2, h / 2)
+                drawRoundRect(Color(0x33FFFFFF), Offset(0f, y), Size(size.width, h), r)
+                // What can be gone back to: the oldest kept up to live.
+                val k0 = frac(oldest) * size.width; val k1 = frac(now) * size.width
+                if (k1 > k0) drawRoundRect(Color(0x59FFFFFF), Offset(k0, y), Size(k1 - k0, h), r)
+                val p = frac(at) * size.width
+                if (p > 0f) drawRoundRect(guideProgressBlue, Offset(0f, y), Size(p, h), r)
+                // Live: a red mark, when live is inside this programme.
+                if (now in start..stop) drawRect(LIVE_RED, Offset(k1 - 1.dp.toPx(), size.height / 2 - 6.dp.toPx()), Size(2.dp.toPx(), 12.dp.toPx()))
+                if (focused || bar.target != null) {
+                    drawCircle(guideProgressBlue, 7.dp.toPx(), Offset(p, size.height / 2))
+                    drawCircle(Color.White, 7.dp.toPx(), Offset(p, size.height / 2), style = Stroke(1.5.dp.toPx()))
+                }
+            }) {
+            // Above the bar: how far behind live; while choosing, the chosen time over the handle.
+            val label = when {
+                bar.target != null -> if (shown <= LIVE_SLACK_MS) stringResource(R.string.osd_live) else "${clockTime(at)} · ${stringResource(R.string.osd_behind_live, hm(shown))}"
+                shown > LIVE_SLACK_MS -> stringResource(R.string.osd_behind_live, hm(shown))
+                else -> null
+            }
+            if (label != null) {
+                val labelW = 220.dp
+                val x = if (bar.target == null) 0 else with(density) { (frac(at) * width - labelW.toPx() / 2).toInt().coerceIn(0, maxOf(0, width - labelW.roundToPx())) }
+                Box(Modifier.width(labelW).offset { androidx.compose.ui.unit.IntOffset(x, -(22.dp.roundToPx())) },
+                    contentAlignment = if (bar.target == null) Alignment.CenterStart else Alignment.Center) {
+                    Text(label, fontSize = 13.sp, color = Color.White, maxLines = 1, softWrap = false, style = OSD_SHADOW, modifier = Modifier.testTag("osdBehindLive"))
+                }
+            }
+        }
+        Text(prog?.let { stringResource(R.string.osd_left, hm((it.stop - at).coerceAtLeast(0))) }.orEmpty(), fontSize = 15.sp, color = Color.White, maxLines = 1, style = OSD_SHADOW,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(96.dp))
+    }
+}
+
+private val LIVE_RED = Color(0xFFFF3B3B)

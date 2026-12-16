@@ -28,6 +28,8 @@ enum class DvrAccess { MANAGE, VIEW, NONE }
 data class ServerRecording(
     val id: Long, val channelId: Long, val start: Long, val end: Long, val status: String,
     val title: String?, val description: String?, val programmeStart: Long?, val seriesRule: Boolean,
+    /** A live pause recording (Save live pause to: Dispatcharr): the box that made it, by [DispatcharrDvr.PAUSE_KEY]. Never listed. */
+    val pauseOf: String? = null,
 )
 
 /**
@@ -64,6 +66,25 @@ class DispatcharrDvr(private val http: OkHttpClient, private val json: Json) {
             "custom_properties" to JsonObject(mapOf("program" to JsonObject(program)))))
         call(send(base, key, "/api/channels/recordings/", "POST", body)).obj()["id"]?.jsonPrimitive?.longOrNull
             ?: throw DispatcharrException("no id", R.string.set_b_dp_not_dispatcharr)
+    }
+
+    /**
+     * Live pause: records [channelId] from now until [end] (ms), with no programme (so no "start early / end late") and marked
+     * with this box's [device] tag, so it stays out of Recordings and this box can clear it up. A start already passed makes the
+     * server start it at once. Returns the server's id.
+     */
+    suspend fun createPause(base: String, key: String, channelId: Long, end: Long, device: String, now: Long = System.currentTimeMillis()): Long = withContext(Dispatchers.IO) {
+        val body = JsonObject(mapOf(
+            "channel" to JsonPrimitive(channelId.toString()),
+            "start_time" to JsonPrimitive(iso(now - 30_000)), "end_time" to JsonPrimitive(iso(end)),
+            "custom_properties" to JsonObject(mapOf(PAUSE_KEY to JsonPrimitive(device)))))
+        call(send(base, key, "/api/channels/recordings/", "POST", body)).obj()["id"]?.jsonPrimitive?.longOrNull
+            ?: throw DispatcharrException("no id", R.string.set_b_dp_not_dispatcharr)
+    }
+
+    /** Moves a running recording's end [minutes] later without a break in it. */
+    suspend fun extend(base: String, key: String, id: Long, minutes: Int) = withContext(Dispatchers.IO) {
+        call(send(base, key, "/api/channels/recordings/$id/extend/", "POST", JsonObject(mapOf("extra_minutes" to JsonPrimitive(minutes))))); Unit
     }
 
     /** Cancels a scheduled one, or deletes a finished one with its file (the server removes it). */
@@ -136,6 +157,12 @@ class DispatcharrDvr(private val http: OkHttpClient, private val json: Json) {
         /** Where the box plays server recording [id] from (with the key in X-API-Key). */
         fun fileUrl(base: String, id: Long) = url(base, "/api/channels/recordings/$id/file/")
 
+        /** A recording still being made, as the server serves it: an HLS playlist that grows (every segment kept), so it seeks. */
+        fun hlsUrl(base: String, id: Long) = url(base, "/api/channels/recordings/$id/hls/index.m3u8")
+
+        /** The mark a live pause recording carries in custom_properties (its value: the box's tag). */
+        const val PAUSE_KEY = "imdtv_live_pause"
+
         /** A server recording's file address (the player then needs the key, and it isn't a provider stream). */
         fun isFileUrl(u: String) = u.toHttpUrlOrNull()?.encodedPath?.let { FILE_PATH.containsMatchIn(it) } == true
         private val FILE_PATH = Regex("/api/channels/recordings/\\d+/file/?$")
@@ -173,6 +200,7 @@ class DispatcharrDvr(private val http: OkHttpClient, private val json: Json) {
                     description = str(prog, "description") ?: str(cp, "description"),
                     programmeStart = parseTime(str(prog, "start_time")),
                     seriesRule = cp?.get("rule") != null || cp?.get("series_rule") != null,
+                    pauseOf = str(cp, PAUSE_KEY),
                 )
             }
         }

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Διακοπή εγγραφής;</string>
     <string name="osd_seek_hint">◀ ▶ για μετακίνηση</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Πίσω από το live: %1$s</string>
 </resources>

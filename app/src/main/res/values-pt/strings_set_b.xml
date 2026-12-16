@@ -466,4 +466,13 @@
     <string name="set_h_updates">Atualizações</string>
     <string name="set_h_whats_locked">O que está bloqueado</string>
     <string name="set_h_your_playlists">Suas playlists</string>
+    <string name="shift_srv_set_up_first">Configure primeiro o Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Onde a pausa em direto guarda o canal. Uma unidade USB ou partilha de rede poupa o armazenamento deste dispositivo. A partilha de rede é a mesma da Gravação. Dispatcharr: o servidor grava os seus próprios canais durante a pausa; os outros canais ficam neste dispositivo.</string>
+    <string name="shift_srv_not_channel">Pausa em direto: este canal não é do Dispatcharr, por isso é guardado neste dispositivo</string>
+    <string name="shift_srv_ended">A pausa em direto atingiu a duração máxima: de volta ao direto</string>
+    <string name="shift_srv_failed_title">Pausa em direto parada</string>
+    <string name="shift_srv_back_to_live">Voltar ao direto</string>
+    <string name="shift_srv_stay">Ficar aqui</string>
+    <string name="shift_srv_stopped">O servidor Dispatcharr parou a gravação (servidor offline ou disco cheio).</string>
+    <string name="shift_srv_offline">Não é possível contactar o servidor Dispatcharr.</string>
 </resources>

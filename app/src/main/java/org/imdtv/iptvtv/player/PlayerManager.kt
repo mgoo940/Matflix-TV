@@ -265,6 +265,9 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
             override fun onPlayerError(error: PlaybackException) = streamError(error)
 
+            // Live pause on a Dispatcharr server: the recording's playlist is known, so the place the pause left can be found.
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { serverSeekPending() }
+
             override fun onRenderedFirstFrame() {
                 if (attachedAt > 0) Log.i(TAG, "first frame ${android.os.SystemClock.elapsedRealtime() - attachedAt} ms after attach")
                 attachedAt = 0
@@ -285,6 +288,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
             applyDecoder(force = true)
             return start()
         }
+        (shift as? ServerShift)?.let { s -> if (serverError(s, error)) return }
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
         if (!scheduleRetry()) _errors.tryEmit(error)
     }
@@ -365,7 +369,9 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     /** [lengthMs]: catch-up's programme length; the item is cut there (a server's .ts can claim ~25 h, and the bar showed it). */
     fun play(url: String, userAgent: String?, login: Login? = null, vod: Boolean = false, drm: Drm? = null, startMs: Long = 0,
              fallbackUrl: String? = null, parallel: Boolean = false, lengthMs: Long = 0,
-             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null) {
+             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null,
+             /** A Dispatcharr channel: where live pause can be kept when Save live pause to is Dispatcharr. */ serverPause: ServerPauseTarget? = null) {
+        serverTarget = serverPause
         sideSubs = subtitles
         channelDelayMs = channelAudioDelayMs
         fallback = fallbackUrl
@@ -430,7 +436,12 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
             if (url == null || vod) return
             handler.postDelayed(this, WATCH_MS)
             // Paused for as long as is kept: goes on from there, before the picture's place is dropped.
-            if (shift != null && !player.playWhenReady) shiftState()?.let { (behind, most) -> if (behind >= most - 5_000 && most > 60_000) { if (shift is Timeshift) shiftTo(0); player.playWhenReady = true } }
+            (shift as? ServerShift)?.let { s ->
+                s.keepGoing()
+                // Paused for the longest pause: goes on from the recording.
+                if (!player.playWhenReady && (shiftState()?.first ?: 0) >= timeshiftMinutes * 60_000L - 5_000) shiftPause(false)
+            }
+            if (shift !is ServerShift && shift != null && !player.playWhenReady) shiftState()?.let { (behind, most) -> if (behind >= most - 5_000 && most > 60_000) { if (shift is Timeshift) shiftTo(0); player.playWhenReady = true } }
             // IDLE = a retry is pending; not playing = paused on purpose.
             if (player.playbackState == Player.STATE_IDLE || !player.playWhenReady) return stall.reset()
             // A tile still loading isn't frozen: reloading it only made the others wait more (a dead one ends in a read timeout).
@@ -439,7 +450,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
                 Log.w(TAG, "stalled in ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[player.playbackState]}, reloading ${tail(url)}")
                 tileLog("frozen ${(if (tile != null) TILE_STALL_MS else STALL_MS) / 1000}s while READY: reloading (watchdog)")
                 stall.reset() // the reconnect gets the start limit, or a slow provider would be reloaded in a loop
-                start()
+                (shift as? ServerShift)?.takeIf { it.onRecording }?.let { s -> s.wantBehind = shiftState()?.first; loadRecording(s) } ?: start()
             }
         }
     }
@@ -482,7 +493,12 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         val shiftTs = liveTs || !vod && spec == null && android.net.Uri.parse(req.url).let { it.isHierarchical && it.getQueryParameter("extension").equals("ts", ignoreCase = true) }
         // Live pause (#79) keeps HLS channels too, through a playlist of its own.
         val liveHls = !vod && spec == null && androidx.media3.common.util.Util.inferContentType(android.net.Uri.parse(req.url)) == C.CONTENT_TYPE_HLS
-        val keepBytes = if ((shiftTs || liveHls) && timeshiftMinutes > 0 && !shiftBroken) shiftRoom() else 0L
+        // Save live pause to: Dispatcharr. Its own channels pause on the server; others keep live pause on this box (said once).
+        val toServer = shiftPlace == ShiftPlace.Server && (shiftTs || liveHls) && timeshiftMinutes > 0 && tile == null
+        val onServer = serverTarget?.takeIf { toServer }?.let { t -> serverPause?.let { ServerShift(t, it, scope, timeshiftMinutes) } }
+        if (toServer && onServer == null && !serverNoted) { serverNoted = true; _shiftNotes.tryEmit(ShiftNote.NotServerChannel) }
+        if (onServer != null) shift = onServer
+        val keepBytes = if ((shiftTs || liveHls) && timeshiftMinutes > 0 && !shiftBroken && onServer == null) shiftRoom() else 0L
         if ((shiftTs || liveHls) && timeshiftMinutes > 0 && keepBytes == 0L && !shiftBroken) Log.i(TAG, "live pause: not enough free storage")
         val upstream = when {
             keepBytes > 0 && liveHls -> {
@@ -546,6 +562,14 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
     /** Settings › Playback › Live pause › Save to (#131). Applies from the next stream. */
     var shiftPlace: ShiftPlace = ShiftPlace.Internal
+
+    /** Live pause on a Dispatcharr server: the server's side (set by the app container), and this stream's channel there. */
+    var serverPause: ServerPauseApi? = null
+    private var serverTarget: ServerPauseTarget? = null
+    private var serverNoted = false
+    private val _shiftNotes = kotlinx.coroutines.flow.MutableSharedFlow<ShiftNote>(extraBufferCapacity = 2)
+    /** Things live pause tells the viewer: kept on this box instead, or the server's pause failed (back to live?). */
+    val shiftNotes: kotlinx.coroutines.flow.SharedFlow<ShiftNote> = _shiftNotes
     private fun localShiftDir() = (shiftPlace as? ShiftPlace.Folder)?.let { java.io.File(it.dir, "timeshift") } ?: shiftDir
 
     /** The last channel's files are still being deleted after a zap: they count as free. */
@@ -574,6 +598,13 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
     /** How far behind live the picture is, and how far back it can go (both ms behind now); null = no live pause here. */
     fun shiftState(now: Long = System.currentTimeMillis()): Pair<Long, Long>? {
+        (shift as? ServerShift)?.let { s ->
+            if (!s.onRecording) return s.pausedAt?.let { (now - it).coerceAtLeast(0).let { b -> b to b } } ?: (0L to 0L)
+            val w = hlsWindow() ?: return s.wantBehind?.let { it to it }
+            // The recording's end is a segment (4 s) or so behind live; it can't be rewound past the longest pause.
+            val most = minOf(w.durationMs + SERVER_EDGE_MS, timeshiftMinutes * 60_000L)
+            return (w.durationMs + SERVER_EDGE_MS - player.currentPosition).coerceAtLeast(0) to most
+        }
         (shift as? HlsShift)?.let { s ->
             val w = hlsWindow() ?: return null
             // The player's normal place is three segments from the end, and the end is up to one old.
@@ -587,6 +618,16 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     fun shiftPause(on: Boolean) {
         if (shift == null) return
         stopScan()
+        (shift as? ServerShift)?.let { s ->
+            view?.keepScreenOn = true
+            when {
+                s.onRecording -> player.playWhenReady = !on
+                on -> { player.playWhenReady = false; if (s.pausedAt == null) s.pausedAt = System.currentTimeMillis(); askRecording(s) }
+                s.pausedAt != null -> toRecording(s, System.currentTimeMillis() - s.pausedAt!!)
+                else -> player.playWhenReady = true
+            }
+            return
+        }
         player.playWhenReady = !on
         view?.keepScreenOn = true // the screensaver would stop the app, and the buffer with it
     }
@@ -597,9 +638,109 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         moveBy(ms)
     }
     private fun moveBy(ms: Long) {
+        (shift as? ServerShift)?.let { s ->
+            if (s.onRecording) return hlsSeek(player.currentPosition + ms)
+            val behind = (shiftState()?.first ?: 0L) - ms
+            // Held on the live picture: back goes into the recording; forward to live is just live.
+            return if (s.pausedAt != null && behind > LIVE_MS) toRecording(s, behind) else shiftToLive()
+        }
         if (shift is HlsShift) return hlsSeek(player.currentPosition + ms)
         shiftPlayhead()?.let { shiftTo(it + ms) } }
-    fun shiftToLive() { stopScan(); if (shift is HlsShift) hlsSeek(Long.MAX_VALUE) else shiftTo(Long.MAX_VALUE); player.playWhenReady = true }
+    fun shiftToLive() {
+        stopScan()
+        // From a server's recording: the live stream again (its pause recording goes with the old ServerShift).
+        (shift as? ServerShift)?.let { s -> if (s.onRecording || s.pausedAt != null) { player.playWhenReady = true; return start() } }
+        if (shift is HlsShift) hlsSeek(Long.MAX_VALUE) else shiftTo(Long.MAX_VALUE); player.playWhenReady = true
+    }
+
+    /**
+     * Moves the picture to [behindMs] behind live (the seek bar's OK or let-go), within what is kept: one jump whatever the
+     * distance, so holding a key doesn't reload the stream at every step.
+     */
+    fun shiftSeekBehind(behindMs: Long) {
+        val (behind, most) = shiftState() ?: return
+        val to = behindMs.coerceIn(0, most)
+        if (to <= LIVE_MS) return shiftToLive()
+        stopScan()
+        moveBy(behind - to)
+        player.playWhenReady = true
+    }
+
+    /** Asks the server for the pause's recording; a failure is offered as "back to live". */
+    private fun askRecording(s: ServerShift) {
+        val r = s.recording()
+        scope.launch {
+            try { r.await() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                Log.w(TAG, "live pause: the server didn't record: ${e.javaClass.simpleName}")
+                if (shift === s) serverFailed(e)
+            }
+        }
+    }
+
+    /** Plays the pause's recording from [behind] ms behind live (once the server has it). */
+    private fun toRecording(s: ServerShift, behind: Long) {
+        val r = s.recording()
+        s.wantBehind = behind
+        scope.launch {
+            try { r.await() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (shift === s) serverFailed(e); return@launch }
+            if (shift !== s) return@launch
+            s.onRecording = true
+            s.reloads = 0
+            loadRecording(s)
+        }
+    }
+
+    /** The recording's growing playlist, with the API key; where to start is set once the playlist is read ([serverSeekPending]). */
+    private fun loadRecording(s: ServerShift) {
+        val r = s.rec ?: return
+        handler.removeCallbacks(retry)
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15_000).setReadTimeoutMs(READ_TIMEOUT_MS)
+            .setDefaultRequestProperties(mapOf("X-API-Key" to s.target.key))
+        val item = MediaItem.Builder().setUri(org.imdtv.iptvtv.data.source.DispatcharrDvr.hlsUrl(s.target.base, r.id))
+            .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8).build()
+        Log.i(TAG, "live pause: from the server's recording, ${(s.wantBehind ?: 0) / 1000} s behind ${tail(url)}")
+        player.setMediaSource(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)).createMediaSource(item))
+        player.prepare()
+        stall.reset()
+    }
+
+    private fun serverSeekPending() {
+        val s = shift as? ServerShift ?: return
+        val behind = s.wantBehind ?: return
+        if (!s.onRecording) return
+        val w = hlsWindow() ?: return
+        s.wantBehind = null
+        player.seekTo((w.durationMs + SERVER_EDGE_MS - behind).coerceIn(0, w.durationMs))
+        player.playWhenReady = true
+    }
+
+    /** True when the error was the server pause's own and is handled: its first segments not there yet, or the pause given up. */
+    private fun serverError(s: ServerShift, error: PlaybackException): Boolean {
+        // Held on the live picture: the live stream may let go while paused; the recording takes over on Play.
+        if (!s.onRecording) return s.pausedAt != null
+        val young = System.currentTimeMillis() - s.askedAt < 60_000
+        if (young && s.reloads++ < 15) {
+            if (s.wantBehind == null) s.wantBehind = shiftState()?.first
+            handler.postDelayed({ if (shift === s) loadRecording(s) }, 2_000)
+            return true
+        }
+        val ended = s.rec?.let { System.currentTimeMillis() >= it.end } == true
+        Log.w(TAG, "live pause: the server's recording failed (${error.errorCodeName})")
+        if (ended) { _shiftNotes.tryEmit(ShiftNote.ServerEnded); shiftToLive() } else serverFailed(error)
+        return true
+    }
+
+    private fun serverFailed(e: Exception) {
+        player.playWhenReady = false
+        _shiftNotes.tryEmit(ShiftNote.ServerFailed(serverProblem(e)))
+    }
+
+    private fun serverProblem(e: Throwable?): String = when (val c = e?.let { generateSequence(it) { x -> x.cause }.firstOrNull { x -> x is org.imdtv.iptvtv.data.source.DispatcharrException || x is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException } }) {
+        is org.imdtv.iptvtv.data.source.DispatcharrException -> context.getString(c.resId, *c.args.toTypedArray())
+        is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException -> context.getString(when (c.responseCode) {
+            401 -> R.string.vod_rec_srv_bad_key; 403 -> R.string.vod_rec_srv_not_allowed; else -> R.string.shift_srv_stopped })
+        else -> context.getString(R.string.shift_srv_offline)
+    }
 
     private val _scan = MutableStateFlow(0)
     /** Rewind (-) or fast-forward (+) speed, 0 = none (user, 2 Dec: instead of 30 s jumps). */
@@ -614,13 +755,19 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
     fun setScan(speed: Int) {
         if (shift == null) { if (speed < 0 && !vod) onRewindPastStart?.invoke(0); return }
+        (shift as? ServerShift)?.takeIf { !it.onRecording }?.let { s ->
+            // Not on the recording yet: rewind starts it (from where the pause held); nothing kept = catch-up as without live pause.
+            if (speed < 0) { if (s.pausedAt != null) toRecording(s, System.currentTimeMillis() - s.pausedAt!!) else if (!vod) onRewindPastStart?.invoke(0) }
+            else if (speed > 0) shiftToLive()
+            return
+        }
         handler.removeCallbacks(scanTick)
         _scan.value = speed
         // Forward plays faster; back can't be played, so it steps back each tick while paused.
         player.setPlaybackSpeed(if (speed > 0) speed.toFloat() else 1f)
         player.playWhenReady = speed >= 0
         // Each step aims from here: one from where the last landed would add up the cut points it lands on (5x for 2x).
-        scanAt = if (speed < 0) (if (shift is HlsShift) player.currentPosition else shiftPlayhead()) else null
+        scanAt = if (speed < 0) (if (windowed()) player.currentPosition else shiftPlayhead()) else null
         if (speed != 0) handler.postDelayed(scanTick, SCAN_TICK_MS)
     }
 
@@ -638,7 +785,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
             // At live, or at the oldest kept: plays on normally from there.
             if (speed < 0 && behind >= most - 5_000) { setScan(0); onRewindPastStart?.invoke(behind); return }
             if (speed > 0 && behind <= LIVE_MS + SCAN_TICK_MS * speed) return setScan(0)
-            if (speed < 0) scanAt?.let { at -> (at + speed * SCAN_TICK_MS).also { scanAt = it; if (shift is HlsShift) hlsSeek(it) else shiftTo(it) } }
+            if (speed < 0) scanAt?.let { at -> (at + speed * SCAN_TICK_MS).also { scanAt = it; if (windowed()) hlsSeek(it) else shiftTo(it) } }
             handler.postDelayed(this, SCAN_TICK_MS)
         }
     }
@@ -647,10 +794,13 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     private fun hlsWindow(): androidx.media3.common.Timeline.Window? =
         player.currentTimeline.takeIf { !it.isEmpty }?.getWindow(0, androidx.media3.common.Timeline.Window())?.takeIf { it.isLive && it.durationMs != C.TIME_UNSET }
 
+    /** The picture moves by seeking in the player's live window (HLS kept here, or a server's recording). */
+    private fun windowed() = shift is HlsShift || (shift as? ServerShift)?.onRecording == true
+
     private fun hlsSeek(to: Long) {
         val w = hlsWindow() ?: return
-        // Not the very oldest segment: it may be dropped before it is read.
-        val oldest = (shift as HlsShift).targetMs
+        // Not the very oldest segment: it may be dropped before it is read. A server's recording: not past the longest pause.
+        val oldest = (shift as? HlsShift)?.targetMs ?: (w.durationMs - timeshiftMinutes * 60_000L).coerceAtLeast(0)
         if (to >= w.defaultPositionMs) player.seekToDefaultPosition() else player.seekTo(to.coerceAtLeast(minOf(oldest, w.defaultPositionMs)))
         stall.reset()
         Log.i(TAG, "live pause: ${(shiftState()?.first ?: 0) / 1000} s behind ${tail(url)}")
@@ -705,6 +855,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     /** [headers]: a Dispatcharr server recording's API key (kept for a reload of the same address). */
     fun playRecording(location: String, startMs: Long, headers: Map<String, String> = emptyMap()) {
         fallback = null; clipMs = 0; channelDelayMs = null
+        serverTarget = null
         handler.removeCallbacks(retry)
         resolving?.cancel()
         retries = 0
@@ -846,6 +997,8 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
         const val READ_TIMEOUT_MS = 20_000
         const val LIVE_MS = 4_000L
+        /** A Dispatcharr recording's playlist ends about a segment (4 s) and a reload behind what is live. */
+        const val SERVER_EDGE_MS = 6_000L
         const val SCAN_TICK_MS = 500L
         const val WATCH_MS = 2_000L
         /** A stream that played and froze; longer than a normal live rebuffer. */
@@ -977,9 +1130,21 @@ internal fun nextScan(speed: Int, dir: Int): Int = if (speed * dir > 0) minOf(ko
 /** Where live pause keeps its files (#131): the app's cache, a USB drive's app folder, or the Recording network share. */
 sealed interface ShiftPlace {
     data object Internal : ShiftPlace
+    /** Live pause on a Dispatcharr server (its own channels only; the rest on this box, [Internal]). */
+    data object Server : ShiftPlace
     data class Folder(val dir: java.io.File) : ShiftPlace
     /** [box]: this box's own folder there, so two boxes on one share never delete each other's files. */
     data class Smb(val settings: org.imdtv.iptvtv.recording.SmbSettings, val box: String) : ShiftPlace
+}
+
+/** What live pause tells the viewer (see [PlayerManager.shiftNotes]). */
+sealed interface ShiftNote {
+    /** Save live pause to is Dispatcharr, but this channel isn't one of its: kept on this box (said once). */
+    data object NotServerChannel : ShiftNote
+    /** The server couldn't keep the pause ([text] says why): the picture is held, back to live is offered. */
+    data class ServerFailed(val text: String) : ShiftNote
+    /** The pause recording ended (its longest length): back at live. */
+    data object ServerEnded : ShiftNote
 }
 
 /** A stream with sound and no picture track (a radio channel, or a TS stream whose first programme table left video out). */

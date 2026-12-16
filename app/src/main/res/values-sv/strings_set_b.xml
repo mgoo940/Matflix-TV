@@ -466,4 +466,13 @@
     <string name="set_h_updates">Uppdateringar</string>
     <string name="set_h_whats_locked">Vad som är låst</string>
     <string name="set_h_your_playlists">Dina playlistor</string>
+    <string name="shift_srv_set_up_first">Konfigurera Dispatcharr först</string>
+    <string name="set_b_shift_to_expl_srv">Var livepaus sparar kanalen. En USB-enhet eller nätverksresurs sparar enhetens lagring. Nätverksresursen är samma som för Inspelning. Dispatcharr: servern spelar in sina egna kanaler under pausen; andra kanaler stannar på den här enheten.</string>
+    <string name="shift_srv_not_channel">Livepaus: den här kanalen är inte från Dispatcharr, så den sparas på den här enheten</string>
+    <string name="shift_srv_ended">Livepausen nådde sin maxlängd: tillbaka till live</string>
+    <string name="shift_srv_failed_title">Livepausen stoppades</string>
+    <string name="shift_srv_back_to_live">Tillbaka till live</string>
+    <string name="shift_srv_stay">Stanna här</string>
+    <string name="shift_srv_stopped">Dispatcharr-servern stoppade inspelningen (servern offline eller disken full).</string>
+    <string name="shift_srv_offline">Dispatcharr-servern kan inte nås.</string>
 </resources>

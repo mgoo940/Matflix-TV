@@ -277,4 +277,46 @@ class ServerRecordingTest {
         val old = org.imdtv.iptvtv.data.sync.SLogin("u", "p")
         assertNull(old.dvrKey)
     }
+
+    // --- Live pause on the server (Save live pause to: Dispatcharr) ---
+
+    private fun pauseRec(id: Long, device: String, status: String = "recording") =
+        """{"id":$id,"channel":7,"start_time":"${iso(now - 60_000)}","end_time":"${iso(now + 3_600_000)}","custom_properties":{"status":"$status","imdtv_live_pause":"$device"}}"""
+    private val target get() = org.imdtv.iptvtv.player.ServerPauseTarget(base, key, 7)
+
+    @Test fun pauseRecordsFromNowMarkedAndHiddenFromRecordings() = runTest {
+        channel()
+        val srv = ServerRecordings(db, dvr, device = "box1") { true }
+        val r = srv.beginPause(target, 30)
+        assertEquals(55L, r.id); assertTrue(r.owned)
+        val body = json.parseToJsonElement(requests.single { it.method == "POST" }.body.readUtf8()).jsonObject
+        assertEquals("7", body["channel"]!!.jsonPrimitive.content)
+        // No programme (so no Start early / End late), this box's mark, a start already passed (the server starts it at once).
+        val cp = body["custom_properties"]!!.jsonObject
+        assertNull(cp["program"]); assertEquals("box1", cp["imdtv_live_pause"]!!.jsonPrimitive.content)
+        assertTrue(DispatcharrDvr.parseTime(body["start_time"]!!.jsonPrimitive.content)!! < System.currentTimeMillis())
+        listBody = "[${pauseRec(55, "box1")},${rec(56, "completed", now - 7_200_000, now - 3_600_000)}]"
+        srv.refresh()
+        assertEquals("only the real recording is listed", listOf(56L), rows().map { it.serverId })
+        srv.endPause(target, r)
+        assertEquals("/api/channels/recordings/55/", requests.single { it.method == "DELETE" }.path)
+    }
+
+    @Test fun pauseUsesTheRecordingAlreadyRunningOnTheChannelAndKeepsIt() = runTest {
+        channel()
+        listBody = "[${rec(60, "recording", now - 600_000, now + 1_800_000)}]"
+        val srv = ServerRecordings(db, dvr, device = "box1") { true }
+        val r = srv.beginPause(target, 30)
+        assertEquals(60L, r.id); assertFalse(r.owned)
+        assertTrue("nothing new recorded", requests.none { it.method == "POST" })
+        srv.endPause(target, r)
+        assertTrue("the user's recording stays", requests.none { it.method == "DELETE" })
+    }
+
+    @Test fun appStartClearsOnlyThisBoxsLeftOverPauses() = runTest {
+        channel()
+        listBody = "[${pauseRec(70, "box1", "completed")},${pauseRec(71, "box2")},${rec(72, "completed", now - 7_200_000, now - 3_600_000)}]"
+        ServerRecordings(db, dvr, device = "box1") { true }.cleanPauses()
+        assertEquals(listOf("/api/channels/recordings/70/"), requests.filter { it.method == "DELETE" }.map { it.path })
+    }
 }

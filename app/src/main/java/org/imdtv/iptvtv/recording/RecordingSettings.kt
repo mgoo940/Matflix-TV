@@ -68,7 +68,7 @@ fun RecordingGroupRows(vm: SettingsViewModel, first: Modifier) {
     val usbLabel = stringResource(if (drives.isEmpty()) R.string.vod_rec_usb_none else R.string.vod_rec_usb)
     val storeLabel: @Composable (RecStorage) -> String = { when (it) { RecStorage.INTERNAL -> stringResource(R.string.vod_rec_store_internal_title); RecStorage.USB -> usbLabel
         RecStorage.SMB -> stringResource(R.string.vod_rec_store_smb_title); RecStorage.SERVER -> stringResource(R.string.vod_rec_store_server_title) } }
-    // Dispatcharr server is offered for recordings when there is a Dispatcharr playlist (or it's already chosen); never for live pause.
+    // Dispatcharr server is offered when there is a Dispatcharr playlist (or it's already chosen).
     val providers by vm.providers.collectAsState()
     val dispatcharr = providers.filter { it.type == org.imdtv.iptvtv.data.db.ProviderType.DISPATCHARR }
     val recordChoices = RecStorage.entries.filter { it != RecStorage.SERVER || dispatcharr.isNotEmpty() || s.recordTo == RecStorage.SERVER }
@@ -87,9 +87,21 @@ fun RecordingGroupRows(vm: SettingsViewModel, first: Modifier) {
         { if (it == 0) stringResource(R.string.set_b_off) else stringResource(R.string.set_b_timeshift_min, it) },
         default = AppSettings().timeshiftMinutes) { v -> vm.update { it.copy(timeshiftMinutes = v) } }
     val shiftOn = s.timeshiftMinutes != 0
-    if (shiftOn) ChoiceRow(stringResource(R.string.set_b_save_shift_to), stringResource(R.string.set_b_shift_to_expl), RecStorage.entries.filter { it != RecStorage.SERVER }, s.shiftTo, storeLabel, default = AppSettings().shiftTo) { to ->
-        if (to == RecStorage.USB && drives.isEmpty()) vm.notice(str(R.string.vod_rec_plug_usb)) else vm.update { it.copy(shiftTo = to) }
+    // Dispatcharr: offered with a Dispatcharr playlist; usable once one has its API key ("Set up Dispatcharr first" until then).
+    val keyed = dispatcharr.filter { it.dvrKey.isNotBlank() }
+    val shiftChoices = RecStorage.entries.filter { it != RecStorage.SERVER || dispatcharr.isNotEmpty() || s.shiftTo == RecStorage.SERVER }
+    val setUpFirst = stringResource(R.string.shift_srv_set_up_first)
+    val shiftLabel: @Composable (RecStorage) -> String = { if (it == RecStorage.SERVER && keyed.isEmpty()) "${storeLabel(it)} · $setUpFirst" else storeLabel(it) }
+    if (shiftOn) ChoiceRow(stringResource(R.string.set_b_save_shift_to), stringResource(R.string.set_b_shift_to_expl_srv), shiftChoices, s.shiftTo, shiftLabel, default = AppSettings().shiftTo) { to ->
+        when {
+            to == RecStorage.USB && drives.isEmpty() -> vm.notice(str(R.string.vod_rec_plug_usb))
+            to == RecStorage.SERVER && keyed.isEmpty() -> vm.notice(setUpFirst)
+            else -> vm.update { it.copy(shiftTo = to) }
+        }
     }
+    // Whether each server can keep it (API key, DVR access), unless Recording already shows the same rows.
+    if (shiftOn && s.shiftTo == RecStorage.SERVER && !(s.recordingOn && s.recordTo == RecStorage.SERVER))
+        keyed.forEach { p -> androidx.compose.runtime.key(p.id) { ServerStatusRow(vm, p) } }
     // One drive and one share for both, shown once when either uses it.
     val uses = { r: RecStorage -> s.recordingOn && s.recordTo == r || shiftOn && s.shiftTo == r }
     if (uses(RecStorage.INTERNAL) || uses(RecStorage.USB) || uses(RecStorage.SMB)) SettingsHeading(R.string.set_h_storage)

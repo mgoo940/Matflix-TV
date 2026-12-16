@@ -19,9 +19,11 @@ data class DvrTarget(val providerId: Long, val base: String, val key: String)
  */
 class ServerRecordings(
     private val db: AppDatabase, private val api: DispatcharrDvr,
+    /** This box's tag on its live pause recordings ([DispatcharrDvr.PAUSE_KEY]): another box's are never touched. */
+    private val device: String = "",
     /** Settings › Recording › Save to is "Dispatcharr server". */
     private val toServer: suspend () -> Boolean,
-) {
+) : org.imdtv.iptvtv.player.ServerPauseApi {
     private val dao = db.recordingDao()
     private val lock = Mutex()
 
@@ -86,8 +88,43 @@ class ServerRecordings(
         failure?.let { throw it }
     }
 
-    private suspend fun apply(providerId: Long, list: List<ServerRecording>, rows: List<RecordingEntity>, channel: suspend (Long) -> ChannelEntity?) {
+    // --- Live pause on the server (Settings › Recording › Save live pause to: Dispatcharr) ---
+
+    /**
+     * A recording to pause [t]'s channel into: one the server is already making of it (kept afterwards), else a new one from
+     * now for [minutes], marked as this box's live pause.
+     */
+    override suspend fun beginPause(t: org.imdtv.iptvtv.player.ServerPauseTarget, minutes: Int): org.imdtv.iptvtv.player.ServerPauseRec {
+        val now = System.currentTimeMillis()
+        api.list(t.base, t.key).firstOrNull { it.channelId == t.serverChannel && it.pauseOf == null && it.status.equals("recording", true) && it.end > now + 60_000 }
+            ?.let { return org.imdtv.iptvtv.player.ServerPauseRec(it.id, owned = false, end = it.end) }
+        val end = now + minutes * 60_000L
+        return org.imdtv.iptvtv.player.ServerPauseRec(api.createPause(t.base, t.key, t.serverChannel, end, device, now), owned = true, end = end)
+    }
+
+    override suspend fun extendPause(t: org.imdtv.iptvtv.player.ServerPauseTarget, r: org.imdtv.iptvtv.player.ServerPauseRec, minutes: Int) =
+        api.extend(t.base, t.key, r.id, minutes)
+
+    /** A live pause recording this box made goes (stopped and deleted with its files); a recording it only watched stays. */
+    override suspend fun endPause(t: org.imdtv.iptvtv.player.ServerPauseTarget, r: org.imdtv.iptvtv.player.ServerPauseRec) {
+        if (r.owned) api.delete(t.base, t.key, r.id)
+    }
+
+    /** At app start: this box's live pause recordings an earlier run left on any Dispatcharr server (killed app, no network). */
+    suspend fun cleanPauses() {
+        if (device.isBlank()) return
+        for (p in db.providerDao().all()) {
+            val t = keyedOf(p) ?: continue
+            try {
+                api.list(t.base, t.key).filter { it.pauseOf == device }.forEach { api.delete(t.base, t.key, it.id) }
+            } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e }
+        }
+    }
+
+    private suspend fun apply(providerId: Long, all: List<ServerRecording>, rows: List<RecordingEntity>, channel: suspend (Long) -> ChannelEntity?) {
         val bySrv = rows.associateBy { it.serverId }
+        // Live pause recordings (any box's) are the player's, never Recordings'.
+        val list = all.filter { it.pauseOf == null }
         for (s in list) {
             val old = bySrv[s.id]
             val row = rowOf(providerId, s, old, channel(s.channelId))

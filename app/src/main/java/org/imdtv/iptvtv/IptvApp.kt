@@ -36,6 +36,8 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
                     runCatching { container.reminders.rearm() }.onFailure { e -> android.util.Log.e("IptvApp", "Setting reminder alarms failed", e) }
                 }
             }
+            // Live pause recordings a killed app left on a Dispatcharr server (Save live pause to: Dispatcharr).
+            launch { runCatching { container.serverRecordings.cleanPauses() } }
             runCatching { container.recordings.refreshSeries() }.onFailure { android.util.Log.e("IptvApp", "Series recordings failed", it) }
         }
     }

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Parar a gravação?</string>
     <string name="osd_seek_hint">◀ ▶ para avançar</string>
     <string name="osd_live">DIRETO</string>
+    <string name="osd_behind_live">Atrás do direto: %1$s</string>
 </resources>

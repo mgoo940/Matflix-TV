@@ -466,4 +466,13 @@
     <string name="set_h_updates">Mises à jour</string>
     <string name="set_h_whats_locked">Ce qui est verrouillé</string>
     <string name="set_h_your_playlists">Vos playlists</string>
+    <string name="shift_srv_set_up_first">Configurez d\'abord Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Où la pause du direct conserve la chaîne. Une clé USB ou un partage réseau épargne le stockage de cet appareil. Le partage réseau est celui de l\'enregistrement. Dispatcharr : le serveur enregistre ses propres chaînes pendant la pause ; les autres chaînes restent sur cet appareil.</string>
+    <string name="shift_srv_not_channel">Pause du direct : cette chaîne ne vient pas de Dispatcharr, elle est conservée sur cet appareil</string>
+    <string name="shift_srv_ended">La pause du direct a atteint sa durée maximale : retour au direct</string>
+    <string name="shift_srv_failed_title">Pause du direct arrêtée</string>
+    <string name="shift_srv_back_to_live">Retour au direct</string>
+    <string name="shift_srv_stay">Rester ici</string>
+    <string name="shift_srv_stopped">Le serveur Dispatcharr a arrêté l\'enregistrement (serveur hors ligne ou disque plein).</string>
+    <string name="shift_srv_offline">Le serveur Dispatcharr est injoignable.</string>
 </resources>

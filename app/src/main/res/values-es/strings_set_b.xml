@@ -466,4 +466,13 @@
     <string name="set_h_updates">Actualizaciones</string>
     <string name="set_h_whats_locked">Qué está bloqueado</string>
     <string name="set_h_your_playlists">Tus listas</string>
+    <string name="shift_srv_set_up_first">Configura Dispatcharr primero</string>
+    <string name="set_b_shift_to_expl_srv">Dónde guarda la pausa en directo el canal. Una unidad USB o una carpeta de red ahorra el almacenamiento de este dispositivo. La carpeta de red es la misma que usa Grabación. Dispatcharr: el servidor graba sus propios canales mientras están en pausa; los demás canales se quedan en este dispositivo.</string>
+    <string name="shift_srv_not_channel">Pausa en directo: este canal no es de Dispatcharr, así que se guarda en este dispositivo</string>
+    <string name="shift_srv_ended">La pausa en directo llegó a su duración máxima: de vuelta al directo</string>
+    <string name="shift_srv_failed_title">Pausa en directo detenida</string>
+    <string name="shift_srv_back_to_live">Volver al directo</string>
+    <string name="shift_srv_stay">Quedarse aquí</string>
+    <string name="shift_srv_stopped">El servidor Dispatcharr detuvo la grabación (servidor sin conexión o disco lleno).</string>
+    <string name="shift_srv_offline">No se puede conectar con el servidor Dispatcharr.</string>
 </resources>

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Zatrzymać nagrywanie?</string>
     <string name="osd_seek_hint">◀ ▶ aby przewinąć</string>
     <string name="osd_live">NA ŻYWO</string>
+    <string name="osd_behind_live">Za transmisją na żywo: %1$s</string>
 </resources>

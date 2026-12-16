@@ -466,4 +466,13 @@
     <string name="set_h_updates">Güncellemeler</string>
     <string name="set_h_whats_locked">Kilitli olanlar</string>
     <string name="set_h_your_playlists">Playlistleriniz</string>
+    <string name="shift_srv_set_up_first">Önce Dispatcharr\'ı kurun</string>
+    <string name="set_b_shift_to_expl_srv">Canlı duraklatmanın kanalı nerede tuttuğu. USB sürücü veya ağ paylaşımı bu cihazın depolamasını korur. Ağ paylaşımı Kayıt ile aynıdır. Dispatcharr: sunucu duraklatma sırasında kendi kanallarını kaydeder; diğer kanallar bu cihazda kalır.</string>
+    <string name="shift_srv_not_channel">Canlı duraklatma: bu kanal Dispatcharr\'dan değil, bu yüzden bu cihazda tutulur</string>
+    <string name="shift_srv_ended">Canlı duraklatma en uzun süresine ulaştı: canlıya dönüldü</string>
+    <string name="shift_srv_failed_title">Canlı duraklatma durdu</string>
+    <string name="shift_srv_back_to_live">Canlıya dön</string>
+    <string name="shift_srv_stay">Burada kal</string>
+    <string name="shift_srv_stopped">Dispatcharr sunucusu kaydı durdurdu (sunucu çevrimdışı veya diski dolu).</string>
+    <string name="shift_srv_offline">Dispatcharr sunucusuna ulaşılamıyor.</string>
 </resources>

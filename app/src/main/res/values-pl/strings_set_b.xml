@@ -466,4 +466,13 @@
     <string name="set_h_updates">Aktualizacje</string>
     <string name="set_h_whats_locked">Co jest zablokowane</string>
     <string name="set_h_your_playlists">Twoje playlisty</string>
+    <string name="shift_srv_set_up_first">Najpierw skonfiguruj Dispatcharr</string>
+    <string name="set_b_shift_to_expl_srv">Gdzie pauza na żywo przechowuje kanał. Dysk USB lub udział sieciowy oszczędza pamięć tego urządzenia. Udział sieciowy jest ten sam co w Nagrywaniu. Dispatcharr: serwer nagrywa własne kanały podczas pauzy; pozostałe kanały zostają na tym urządzeniu.</string>
+    <string name="shift_srv_not_channel">Pauza na żywo: ten kanał nie pochodzi z Dispatcharr, więc jest przechowywany na tym urządzeniu</string>
+    <string name="shift_srv_ended">Pauza na żywo osiągnęła maksymalną długość: powrót na żywo</string>
+    <string name="shift_srv_failed_title">Pauza na żywo zatrzymana</string>
+    <string name="shift_srv_back_to_live">Wróć na żywo</string>
+    <string name="shift_srv_stay">Zostań tutaj</string>
+    <string name="shift_srv_stopped">Serwer Dispatcharr zatrzymał nagrywanie (serwer offline lub pełny dysk).</string>
+    <string name="shift_srv_offline">Nie można połączyć się z serwerem Dispatcharr.</string>
 </resources>

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Aufnahme beenden?</string>
     <string name="osd_seek_hint">◀ ▶ zum Spulen</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">Hinter live: %1$s</string>
 </resources>

@@ -16,4 +16,5 @@
     <string name="osd_stop_rec_q">Oprești înregistrarea?</string>
     <string name="osd_seek_hint">◀ ▶ pentru derulare</string>
     <string name="osd_live">LIVE</string>
+    <string name="osd_behind_live">În urma direct: %1$s</string>
 </resources>

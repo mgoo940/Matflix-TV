@@ -466,4 +466,13 @@
     <string name="set_h_updates">Updates</string>
     <string name="set_h_whats_locked">Was gesperrt ist</string>
     <string name="set_h_your_playlists">Deine Playlists</string>
+    <string name="shift_srv_set_up_first">Zuerst Dispatcharr einrichten</string>
+    <string name="set_b_shift_to_expl_srv">Wo Live-Pause den Sender speichert. Ein USB-Laufwerk oder eine Netzwerkfreigabe schont den Speicher dieses Geräts. Die Netzwerkfreigabe ist dieselbe wie bei Aufnahmen. Dispatcharr: Der Server nimmt seine eigenen Sender während der Pause auf; andere Sender bleiben auf diesem Gerät.</string>
+    <string name="shift_srv_not_channel">Live-Pause: Dieser Sender ist nicht von Dispatcharr und wird auf diesem Gerät gespeichert</string>
+    <string name="shift_srv_ended">Live-Pause hat ihre maximale Länge erreicht: zurück zu live</string>
+    <string name="shift_srv_failed_title">Live-Pause beendet</string>
+    <string name="shift_srv_back_to_live">Zurück zu live</string>
+    <string name="shift_srv_stay">Hier bleiben</string>
+    <string name="shift_srv_stopped">Der Dispatcharr-Server hat die Aufnahme beendet (Server offline oder Speicher voll).</string>
+    <string name="shift_srv_offline">Der Dispatcharr-Server ist nicht erreichbar.</string>
 </resources>
