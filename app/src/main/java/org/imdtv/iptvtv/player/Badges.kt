@@ -9,8 +9,8 @@ data class StreamFormats(val height: Int?, val frameRate: Float?, val audioChann
 }
 
 /** Overlay badges (spec §4.2): resolution, frame rate, audio layout — unknowns left out. */
-/** By height only, so widescreen crops count as their source (#91): 1920x800 is FULL HD, 3840x1600 is 4K; 2560x1440 stays FULL HD. */
-fun resolutionLabel(height: Int): String = when { height < 720 -> "SD"; height == 720 -> "HD"; height <= 1440 -> "FULL HD"; else -> "4K" }
+/** By height only, so widescreen crops count as their source (#91): 1920x800 is FHD, 3840x1600 is 4K; 2560x1440 stays FHD (this fork's short "FHD" label). */
+fun resolutionLabel(height: Int): String = when { height < 720 -> "SD"; height == 720 -> "HD"; height <= 1440 -> "FHD"; else -> "4K" }
 
 fun badges(f: StreamFormats): List<String> = listOfNotNull(
     f.height?.let(::resolutionLabel),

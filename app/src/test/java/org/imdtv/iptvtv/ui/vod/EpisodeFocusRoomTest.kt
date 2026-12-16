@@ -122,7 +122,7 @@ class EpisodeFocusRoomTest {
         val show = VodItem(9_001, Kind.SERIES, "s1", "Pride and Prejudice", null, 2026, null, null, null, 1)
         val eps = (1..8).map { org.imdtv.iptvtv.data.model.Episode("e$it", 1, it, "Episode $it", "About episode $it, a longer line of text.", null, 2_900, "http://127.0.0.1:9/e$it.mp4") }
         rule.runOnUiThread {
-            vod.details.value = vod.details.value + (show.id to VodDetail(null, "A plot.", "Drama · Romance", null, null, null, eps))
+            vod.details.value = vod.details.value + (show.detailKey to VodDetail(null, "A plot.", "Drama · Romance", null, null, null, eps))
             appVm.open(show)
         }
         waitFor(20_000) { has("Episode 1") }

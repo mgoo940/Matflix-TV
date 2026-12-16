@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BadgesTest {
-    @Test fun resolution() = mapOf(576 to "SD", 719 to "SD", 720 to "HD", 1080 to "FULL HD", 1088 to "FULL HD", 2160 to "4K", 800 to "FULL HD", 1440 to "FULL HD", 1600 to "4K")
+    @Test fun resolution() = mapOf(576 to "SD", 719 to "SD", 720 to "HD", 1080 to "FHD", 1088 to "FHD", 2160 to "4K", 800 to "FHD", 1440 to "FHD", 1600 to "4K")
         .forEach { (h, b) -> assertEquals(b, badges(StreamFormats(h, null, null)).single()) }
 
     @Test fun frameRateRounded() {

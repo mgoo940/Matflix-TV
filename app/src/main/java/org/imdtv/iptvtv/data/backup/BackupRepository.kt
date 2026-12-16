@@ -433,7 +433,7 @@ class BackupRepository(
      * this box's logo size too.
      */
     suspend fun restoreSettings(s: BSettings, keepLogoSize: Boolean = false) {
-        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbKey = it.tmdbKey,
+        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbKey = it.tmdbKey, onlineSubsKey = it.onlineSubsKey,
             brandLogoPath = it.brandLogoPath, brandLogoUrl = it.brandLogoUrl).let { n -> if (keepLogoSize) n.copy(brandLogoScale = it.brandLogoScale) else n } }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()

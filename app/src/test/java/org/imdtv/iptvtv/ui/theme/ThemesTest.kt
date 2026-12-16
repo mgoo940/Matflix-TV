@@ -17,7 +17,7 @@ class ThemesTest {
     @Test fun removedThemesReadAsCelestialGlass() = listOf("LIQUID_GLASS", "XCUBE_180", "GAMESTATION", "TELETEXT")
         .forEach { assertEquals(it, ThemeId.CELESTIAL_GLASS, themeIdOf(it)) }
 
-    @Test fun theThreeThemesLeft() = assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.CELESTIAL_PLUS, ThemeId.CELESTIAL_RETRO), ThemeId.entries.toList())
+    @Test fun theThemesThisBuildHas() = assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.CELESTIAL_Q, ThemeId.CELESTIAL_PLUS, ThemeId.CELESTIAL_RETRO, ThemeId.TV_FRIEND), ThemeId.entries.toList())
 
     /** The default colour keeps Celestial Glass exactly as it was signed off. */
     @Test fun defaultColourKeepsGlass() = assertEquals(colorsOf(ThemeId.CELESTIAL_GLASS), colorsOf(ThemeId.CELESTIAL_GLASS, ThemeColour.DEFAULT))

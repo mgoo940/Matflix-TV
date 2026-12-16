@@ -124,7 +124,7 @@ class AddonFavouritesTest {
         val film = VodItem(VodViewModel.addonItemId(Kind.MOVIE, "tt9"), Kind.MOVIE, "tt9", "Addon Movie", "http://127.0.0.1:9/p.jpg", 2024, 7.5, null,
             "${org.imdtv.iptvtv.data.source.STREMIO_PLAY}movie/tt9", VodViewModel.ADDONS_PROVIDER)
         rule.runOnUiThread {
-            vod.details.value = vod.details.value + (film.id to VodDetail(null, "A plot.", "Drama", null, null, 6_000))
+            vod.details.value = vod.details.value + (film.detailKey to VodDetail(null, "A plot.", "Drama", null, null, 6_000))
             appVm.open(film)
         }
         val favourite = rule.activity.getString(org.imdtv.iptvtv.R.string.vod_btn_favourite)
