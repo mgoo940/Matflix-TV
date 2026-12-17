@@ -193,7 +193,9 @@
     <string name="vod_search_no_programmes">No programmes found</string>
     <string name="vod_search_on_now">On now</string>
     <string name="vod_stremio_no_stream">No playable stream: this title\'s add-ons offer only torrents, or nothing</string>
-    <string name="vod_streams_auto">Playing the first stream the top add-on gives…</string>
+    <string name="vod_streams_auto">Finding the best source…</string>
+    <string name="vod_source_playing">Playing: %1$s</string>
+    <string name="vod_source_best">Best match</string>
     <string name="vod_streams_asking">Asking your add-ons for streams…</string>
     <string name="vod_streams_no_addons">None of your add-ons gives streams for this title. Add one in Settings › Addons</string>
     <string name="vod_streams_none">No stream here can play in this app</string>

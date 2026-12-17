@@ -290,8 +290,11 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         }
         (shift as? ServerShift)?.let { s -> if (serverError(s, error)) return }
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
-        if (!scheduleRetry()) _errors.tryEmit(error)
+        if (!scheduleRetry()) { if (failover?.invoke(url) != true) _errors.tryEmit(error) }
     }
+
+    /** An add-on title's next-best source (Auto-play best source): given the link that failed for good; true = it took over. */
+    var failover: ((failedUrl: String?) -> Boolean)? = null
 
     /** Queues the next retry (1s, 2s, 4s); false once they are used up. */
     private fun scheduleRetry(): Boolean {
@@ -819,10 +822,11 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
     /** Ends the start of the current stream with [message] shown to the user (see [StreamProblem]). */
     private fun fail(message: String, cause: Throwable?, code: Int) {
+        val failed = url
         url = null
         closeShift()
         player.stop(); player.clearMediaItems()
-        _errors.tryEmit(PlaybackException(message, StreamProblem(message, cause), code))
+        if (failover?.invoke(failed) != true) _errors.tryEmit(PlaybackException(message, StreamProblem(message, cause), code))
     }
 
     private fun mediaItem(uri: String, spec: DrmSpec?): MediaItem = MediaItem.Builder().setUri(uri).apply {

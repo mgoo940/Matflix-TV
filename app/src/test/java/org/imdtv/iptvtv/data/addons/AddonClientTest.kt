@@ -147,13 +147,14 @@ class AddonClientTest {
         assertTrue(synchronized(paths) { paths.any { it == "/fast/stream/movie/tt0133093.json?token=SECRET" } })
     }
 
-    @Test fun autoPickWaitsForBetterAddons() {
+    @Test fun autoPickWaitsForTheRestUnlessIdeal() {
         val play = AddonStream("a", null, "https://x/a.mp4", null, emptyList())
         val torrent = AddonStream("t", null, null, StreamBlock.TORRENT, emptyList())
         fun g(state: StreamGroup.State, vararg s: AddonStream) = StreamGroup("x", state, s.toList())
-        assertEquals(AutoPick.Wait, autoPick(listOf(g(StreamGroup.State.LOADING), g(StreamGroup.State.DONE, play))))
-        assertEquals(AutoPick.Play(play), autoPick(listOf(g(StreamGroup.State.TIMEOUT), g(StreamGroup.State.DONE, torrent, play))))
-        assertEquals(AutoPick.None, autoPick(listOf(g(StreamGroup.State.FAILED), g(StreamGroup.State.DONE, torrent))))
+        fun pick(vararg g: StreamGroup) = SourceRanking.autoPick(g.toList(), SourcePrefs())
+        assertEquals(AutoPick.Wait, pick(g(StreamGroup.State.LOADING), g(StreamGroup.State.DONE, play)))
+        assertEquals(AutoPick.Play(play), pick(g(StreamGroup.State.TIMEOUT), g(StreamGroup.State.DONE, torrent, play)))
+        assertEquals(AutoPick.None, pick(g(StreamGroup.State.FAILED), g(StreamGroup.State.DONE, torrent)))
     }
 
     @Test fun subtitlesFromSubtitleAddons() = runBlocking {

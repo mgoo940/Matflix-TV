@@ -66,20 +66,11 @@ data class StreamGroup(val addon: String, val state: State, val streams: List<Ad
     enum class State { LOADING, DONE, FAILED, TIMEOUT }
 }
 
-/** What "Play the first stream" plays: the best add-on's first playable stream once every add-on before it answered. */
+/** What Auto-play best source plays (see [SourceRanking.autoPick]): wait for more answers, nothing playable, or this one. */
 sealed interface AutoPick {
     data object Wait : AutoPick
     data object None : AutoPick
     data class Play(val stream: AddonStream) : AutoPick
-}
-
-/** Add-on order is priority: an earlier add-on still loading is waited for; one that failed or timed out is passed over. */
-fun autoPick(groups: List<StreamGroup>): AutoPick {
-    for (g in groups) {
-        if (g.state == StreamGroup.State.LOADING) return AutoPick.Wait
-        g.streams.firstOrNull { it.playUrl != null }?.let { return AutoPick.Play(it) }
-    }
-    return AutoPick.None
 }
 
 /**
@@ -103,10 +94,12 @@ class AddonClient(base: OkHttpClient, cacheDir: File?, private val json: Json) {
         .build()
 
     /** GET [url] as JSON. [keepSecs]: cache it this long when the add-on gives no cache headers; [fresh]: skip the cache. */
-    suspend fun get(url: String, keepSecs: Int? = 300, fresh: Boolean = false, headers: Map<String, String> = emptyMap()): JsonElement {
+    /** [limitMs]: the whole request may take this long (Source search limit), instead of the client's usual 25 s. */
+    suspend fun get(url: String, keepSecs: Int? = 300, fresh: Boolean = false, headers: Map<String, String> = emptyMap(), limitMs: Long? = null): JsonElement {
         val req = Request.Builder().url(url).header("Accept", "application/json").apply { headers.forEach { (k, v) -> header(k, v) } }
             .apply { if (keepSecs != null) tag(Keep::class.java, Keep(keepSecs)); if (fresh) cacheControl(CacheControl.FORCE_NETWORK) }.build()
-        val resp = try { http.newCall(req).await() } catch (e: CancellationException) { throw e } catch (e: IOException) { throw mapped(e) }
+        val client = limitMs?.let { http.newBuilder().callTimeout(it, TimeUnit.MILLISECONDS).readTimeout(it, TimeUnit.MILLISECONDS).build() } ?: http
+        val resp = try { client.newCall(req).await() } catch (e: CancellationException) { throw e } catch (e: IOException) { throw mapped(e) }
         return resp.use { r ->
             if (!r.isSuccessful) throw AddonException(AddonException.Reason.HTTP, r.code)
             withContext(Dispatchers.IO) {
@@ -147,8 +140,11 @@ class AddonClient(base: OkHttpClient, cacheDir: File?, private val json: Json) {
         serving.forEachIndexed { i, a ->
             launch {
                 val g = try {
-                    withTimeout(timeoutMs) { StreamGroup(a.name, StreamGroup.State.DONE, parseStreams((get(a.url("stream", type, id), keepSecs = null) as? JsonObject)?.get("streams") as? JsonArray)) }
+                    withTimeout(timeoutMs) { StreamGroup(a.name, StreamGroup.State.DONE, parseStreams((get(a.url("stream", type, id), keepSecs = null, limitMs = timeoutMs + 1_000) as? JsonObject)?.get("streams") as? JsonArray)) }
                 } catch (e: TimeoutCancellationException) { StreamGroup(a.name, StreamGroup.State.TIMEOUT) }
+                // The search limit ran out while the answer was still being read.
+                catch (e: AddonException) { if (e.reason == AddonException.Reason.TIMEOUT) StreamGroup(a.name, StreamGroup.State.TIMEOUT)
+                    else { warn("${a.name}: streams failed (${e.message})"); StreamGroup(a.name, StreamGroup.State.FAILED) } }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { warn("${a.name}: streams failed (${e.message})"); StreamGroup(a.name, StreamGroup.State.FAILED) }
                 lock.withLock { groups[i] = g; send(groups.toList()) }
@@ -170,7 +166,7 @@ class AddonClient(base: OkHttpClient, cacheDir: File?, private val json: Json) {
 
     companion object {
         const val TAG = "IptvAddons"
-        const val STREAM_TIMEOUT_MS = 12_000L
+        const val STREAM_TIMEOUT_MS = 30_000L
         const val SUBTITLE_TIMEOUT_MS = 8_000L
 
         private fun JsonElement?.s(k: String) = (this as? JsonObject)?.get(k)?.let { it as? JsonPrimitive }?.contentOrNull?.takeIf { it.isNotBlank() }

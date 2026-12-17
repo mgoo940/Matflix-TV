@@ -341,9 +341,10 @@ class StremioSource(
         play.takeIf { it.startsWith(STREMIO_PLAY) }?.removePrefix(STREMIO_PLAY)?.split('/', limit = 2)?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
 
     /** Every stream add-on's answers for [play], as they arrive (see AddonClient.streams). */
-    suspend fun streams(play: String): kotlinx.coroutines.flow.Flow<List<org.imdtv.iptvtv.data.addons.StreamGroup>> {
+    /** [timeoutMs]: Settings › Addons › Source search limit, per add-on. */
+    suspend fun streams(play: String, timeoutMs: Long = org.imdtv.iptvtv.data.addons.AddonClient.STREAM_TIMEOUT_MS): kotlinx.coroutines.flow.Flow<List<org.imdtv.iptvtv.data.addons.StreamGroup>> {
         val (type, id) = target(play) ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        return client.streams(addons(), type, id)
+        return client.streams(addons(), type, id, timeoutMs)
     }
 
     /** Subtitles from the subtitle add-ons for [play]. */

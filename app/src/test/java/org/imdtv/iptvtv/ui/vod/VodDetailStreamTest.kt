@@ -131,7 +131,11 @@ class VodDetailStreamTest {
         fun pick() {
             press(Key.DirectionCenter) // Play
             waitFor(20_000) { vod.streamChoice.value != null && rule.onAllNodes(isRoot()).fetchSemanticsNodes().size == 2 }
-            rule.runOnUiThread { vod.streamChoice.value = vod.streamChoice.value!!.copy(groups = listOf(org.imdtv.iptvtv.data.addons.StreamGroup("A", org.imdtv.iptvtv.data.addons.StreamGroup.State.DONE, listOf(stream))), asked = true) }
+            rule.runOnUiThread {
+                val groups = listOf(org.imdtv.iptvtv.data.addons.StreamGroup("A", org.imdtv.iptvtv.data.addons.StreamGroup.State.DONE, listOf(stream)))
+                vod.streamChoice.value = vod.streamChoice.value!!.copy(groups = groups, asked = true,
+                    ranked = org.imdtv.iptvtv.data.addons.SourceRanking.rank(groups, org.imdtv.iptvtv.data.addons.SourcePrefs()))
+            }
             Thread.sleep(500); rule.waitForIdle()
             press(Key.DirectionCenter)
             waitFor(20_000) { vod.streamChoice.value == null }

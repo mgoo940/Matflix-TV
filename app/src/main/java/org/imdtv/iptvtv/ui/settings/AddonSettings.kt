@@ -82,9 +82,7 @@ fun AddonRows(vm: SettingsViewModel, first: Modifier, focusUrl: String?, onFocus
             }
         }
     }
-    SwitchRow(stringResource(R.string.set_c_autoplay_stream), stringResource(R.string.set_c_autoplay_stream_expl), s.autoPlayFirstStream) { on ->
-        vm.update { it.copy(autoPlayFirstStream = on) }
-    }
+    SourcesRows(vm, s)
     Text(stringResource(R.string.set_c_installed), fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
     if (entries.isEmpty()) Text(stringResource(R.string.set_c_none_installed), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
     entries.forEachIndexed { i, e ->
@@ -164,4 +162,27 @@ private fun catalogUse(c: StremioCatalog): String = when {
     c.browse -> stringResource(R.string.set_c_cat_row) + if (c.search) stringResource(R.string.set_c_cat_and_search) else ""
     c.search -> stringResource(R.string.set_c_cat_search_only)
     else -> stringResource(R.string.set_c_cat_needs_choice)
+}
+
+/** Settings › Addons › Sources: how an add-on title's streams are found, ranked and started (see SourceRanking). */
+@Composable
+internal fun SourcesRows(vm: SettingsViewModel, s: org.imdtv.iptvtv.data.settings.AppSettings) {
+    val d = org.imdtv.iptvtv.data.settings.AppSettings()
+    SettingsHeading(R.string.set_c_sources)
+    SwitchRow(stringResource(R.string.set_c_prefetch), stringResource(R.string.set_c_prefetch_expl), s.prefetchSources) { on -> vm.update { it.copy(prefetchSources = on) } }
+    SwitchRow(stringResource(R.string.set_c_autoplay_best), stringResource(R.string.set_c_autoplay_best_expl), s.autoPlayBest) { on -> vm.update { it.copy(autoPlayBest = on) } }
+    ChoiceRow(stringResource(R.string.set_c_quality), stringResource(R.string.set_c_quality_expl), listOf(0, 2160, 1440, 1080, 720, 480), s.sourceQuality,
+        { if (it == 0) stringResource(R.string.set_c_quality_best) else "${it}p" }, default = d.sourceQuality) { q -> vm.update { it.copy(sourceQuality = q) } }
+    ChoiceRow(stringResource(R.string.set_c_search_limit), stringResource(R.string.set_c_search_limit_expl), listOf(15, 30, 60, 90), s.sourceSearchSec,
+        { stringResource(R.string.set_c_seconds, it) }, default = d.sourceSearchSec) { v -> vm.update { it.copy(sourceSearchSec = v) } }
+    val anyLanguage = stringResource(R.string.set_c_language_any)
+    ChoiceRow(stringResource(R.string.set_c_language), stringResource(R.string.set_c_language_expl),
+        org.imdtv.iptvtv.data.addons.SourceRanking.LANGUAGES.let { if (s.sourceLanguage in it) it else it + s.sourceLanguage }, s.sourceLanguage,
+        { if (it == org.imdtv.iptvtv.data.addons.SourcePrefs.ANY_LANGUAGE) anyLanguage else languageName(it) }, default = d.sourceLanguage) { v -> vm.update { it.copy(sourceLanguage = v) } }
+}
+
+/** "English", "Italiano"… in the app's language. */
+private fun languageName(code: String): String {
+    val here = java.util.Locale.getDefault()
+    return java.util.Locale(code).getDisplayLanguage(here).replaceFirstChar { it.titlecase(here) }
 }

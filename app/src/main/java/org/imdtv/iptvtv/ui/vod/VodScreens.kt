@@ -787,8 +787,17 @@ private const val ADDON_GRID_PREFETCH = 14
 
 /** Play / Resume is one button whose label changes: swapping it for another once the details load drops its focus onto Favourite. */
 @Composable
-internal fun PlayButtons(label: String, focus: FocusRequester, onFromStart: (() -> Unit)?, onPlay: () -> Unit) {
-    Btn(label, Modifier.focusRequester(focus), onPlay)
+internal fun PlayButtons(label: String, focus: FocusRequester, onFromStart: (() -> Unit)?, /** Hold OK: the add-on title's source list. */ onHold: (() -> Unit)? = null, onPlay: () -> Unit) {
+    val held = remember { BooleanArray(1) }
+    Btn(label, Modifier.focusRequester(focus).then(if (onHold == null) Modifier else Modifier.onPreviewKeyEvent { e ->
+        val ok = e.key == androidx.compose.ui.input.key.Key.DirectionCenter || e.key == androidx.compose.ui.input.key.Key.Enter || e.key == androidx.compose.ui.input.key.Key.NumPadEnter
+        when {
+            !ok -> false
+            e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 1 -> { held[0] = true; onHold(); true }
+            e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp && held[0] -> { held[0] = false; true } // the hold's release isn't a press
+            else -> held[0]
+        }
+    }), onPlay)
     if (onFromStart != null) Btn(stringResource(R.string.vod_btn_from_start), onClick = onFromStart)
 }
 
@@ -817,7 +826,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val play = remember { FocusRequester() }
     LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
     // Leaving the page stops a stream list still asking the add-ons.
-    androidx.compose.runtime.DisposableEffect(item.id) { onDispose { vm.cancelStreams() } }
+    androidx.compose.runtime.DisposableEffect(item.id) { onDispose { vm.cancelStreams(); vm.stopPrefetch(item) } }
     StreamPicker(vm) // the page's own, as it always was (MainActivity draws it only over the other screens)
     // An add-on title (Settings › Addons) belongs to no playlist: no favourite or watched mark to keep.
     // With Settings › Movies & Series › Favourites for add-on titles on, they get them too (kept apart from the playlists').
@@ -837,8 +846,11 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
+                    // Find sources before you press Play (add-on titles): the movie's are looked up now.
+                    LaunchedEffect(item.id) { vm.prefetchSources(item, item.streamUrl) }
                     PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
-                        onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
+                        onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null,
+                        onHold = { vm.listNextPlay(); item.streamUrl?.let { onPlay(it, item.name, "", at) } }) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (own) Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (own) Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                 }
@@ -865,11 +877,14 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
                     val ne = next?.episode
                     val ntitle = ne?.let { episodeTitle(it) }
+                    // Find sources before you press Play: the episode Play points to.
+                    LaunchedEffect(item.id, ne?.streamUrl) { ne?.let { vm.prefetchSources(item, it.streamUrl) } }
                     PlayButtons(when {
                         ne == null -> stringResource(R.string.vod_btn_play)
                         next.resume -> stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number)
                         else -> stringResource(R.string.vod_btn_play_episode, ne.season, ne.number)
-                    }, play, onFromStart = if (ne != null && next.resume) ({ onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }) else null) {
+                    }, play, onFromStart = if (ne != null && next.resume) ({ onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }) else null,
+                        onHold = { if (ne != null) { vm.listNextPlay(); onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0) } }) {
                         if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
                     }
                     if (own) Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }

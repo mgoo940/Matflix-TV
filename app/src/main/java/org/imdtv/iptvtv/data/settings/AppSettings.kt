@@ -361,8 +361,16 @@ data class AppSettings(
     val previewFade: Boolean = true,
     /** The red-dot LIVE badge at the top right of the guide's preview. */
     val showLiveIndicator: Boolean = true,
-    /** Settings › Addons: play the first playable stream (best add-on first) instead of showing the list. Not backed up. */
-    val autoPlayFirstStream: Boolean = false,
+    /** Settings › Addons › Sources: Auto-play best source (was "Play the first stream automatically": same saved key). */
+    val autoPlayBest: Boolean = false,
+    /** Find sources before you press Play: a title's page asks the add-ons in the background; answers kept 20 min. */
+    val prefetchSources: Boolean = true,
+    /** Preferred quality, a height; 0 = Best available. */
+    val sourceQuality: Int = 1080,
+    /** Source search limit: how long each add-on may take, in seconds. */
+    val sourceSearchSec: Int = 30,
+    /** Preferred language of sources: an ISO 639-1 code, or "any". */
+    val sourceLanguage: String = "en",
     /** Celestial Glass guide, top left: a copy of the chosen image in app storage (BrandLogo); null = the app's logo. Not backed up: per box. */
     val brandLogoPath: String? = null,
     /** The address [brandLogoPath] was downloaded from (Logo image URL); null when it came from a file or is the default. */

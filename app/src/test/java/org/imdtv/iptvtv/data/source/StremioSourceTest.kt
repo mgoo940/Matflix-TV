@@ -152,7 +152,7 @@ class StremioSourceTest {
         // Specials (season 0) left out, the rest in order.
         assertEquals(listOf("One", "Two"), src.seriesDetail("tt9").episodes.map { it.title })
         // The torrent add-on comes first but only the direct link plays; a torrent-only title has nothing.
-        suspend fun pick(play: String) = org.imdtv.iptvtv.data.addons.autoPick(src.streams(play).last())
+        suspend fun pick(play: String) = org.imdtv.iptvtv.data.addons.SourceRanking.autoPick(src.streams(play).last(), org.imdtv.iptvtv.data.addons.SourcePrefs())
         assertEquals("https://cdn/film.mp4", (pick("${STREMIO_PLAY}movie/tt1") as org.imdtv.iptvtv.data.addons.AutoPick.Play).stream.playUrl)
         assertEquals(org.imdtv.iptvtv.data.addons.AutoPick.None, pick("${STREMIO_PLAY}series/tt9:1:1"))
         // Unticked catalogs aren't fetched.

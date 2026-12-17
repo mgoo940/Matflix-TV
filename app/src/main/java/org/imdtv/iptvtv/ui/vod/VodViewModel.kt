@@ -385,6 +385,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
      * player app instead (its position isn't known afterwards, so nothing is remembered).
      */
     fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0, title: String = item?.name.orEmpty(), external: String? = null, onStart: () -> Unit = {}) {
+        val showList = listNext.also { listNext = false } // Hold OK on Play: this one Play shows the list
         viewModelScope.launch {
             // An add-on title has no playlist: nothing of the one in use (login, progress) applies to it.
             val p = if (item?.isAddon == true) null else item?.let { providerOf(it) } ?: provider.value
@@ -397,7 +398,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             if (url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY)) {
                 // A Stremio account's titles ask its add-ons; an add-on title (or no Stremio playlist) the Addons page's.
                 val src = (p?.let { source(it) } as? org.imdtv.iptvtv.data.source.StremioSource) ?: c.addonSource
-                chooseStream(src, url, title, p, item, episode, startMs, onStart, external)
+                chooseStream(src, url, title, p, item, episode, startMs, onStart, external, showList)
                 return@launch
             }
             if (external != null) {
@@ -426,42 +427,167 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // --- Stremio add-on streams: every add-on asked at once, the list filling in as they answer ---
 
-    /** The stream list on the detail page: [groups] in add-on order; [auto]: "Play the first stream" is on. */
-    /** [asked]: the add-ons serving streams are known ([groups] empty then = none of them does). */
-    data class StreamChoice(val title: String, val groups: List<org.imdtv.iptvtv.data.addons.StreamGroup>, val auto: Boolean, val asked: Boolean = false)
+    /** The stream list on the detail page: [ranked] best first (Settings › Addons › Sources), [groups] each add-on's state. */
+    /** [auto]: Auto-play best source is choosing. [asked]: the add-ons serving streams are known ([groups] empty then = none of them does). */
+    data class StreamChoice(val title: String, val groups: List<org.imdtv.iptvtv.data.addons.StreamGroup>, val auto: Boolean, val asked: Boolean = false,
+                            val ranked: List<org.imdtv.iptvtv.data.addons.RankedStream> = emptyList())
     val streamChoice = MutableStateFlow<StreamChoice?>(null)
     private var choiceJob: kotlinx.coroutines.Job? = null
     private var onChosen: ((org.imdtv.iptvtv.data.addons.AddonStream) -> Unit)? = null
 
+    /** One title's (or episode's) source search: the answers so far, shared by the background lookup and the list. */
+    private class Lookup(val play: String, val at: Long) {
+        val groups = MutableStateFlow<List<org.imdtv.iptvtv.data.addons.StreamGroup>?>(null) // null = not asked yet
+        @Volatile var done = false
+        var job: kotlinx.coroutines.Job? = null
+        /** Lists showing it: it isn't stopped while one is. */
+        var users = 0
+    }
+    /** Found sources, kept [SOURCES_KEEP_MS] per title/episode; at most [MAX_LOOKUPS] (the oldest go). Main thread only. */
+    private val lookups = object : LinkedHashMap<String, Lookup>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Lookup>?) = size > MAX_LOOKUPS
+    }
+    private var background: Lookup? = null
+    private var prefetchFor: String? = null
+    private var prefetchItem: Pair<Kind, Long>? = null
+
+    private fun usable(l: Lookup?) = l?.takeIf { System.currentTimeMillis() - it.at < SOURCES_KEEP_MS && (it.done || it.job?.isActive == true) }
+
+    /** [play]'s search: one found less than 20 minutes ago (or still running), else a new one with the Source search limit. */
+    private suspend fun lookup(src: org.imdtv.iptvtv.data.source.StremioSource, play: String): Lookup {
+        usable(lookups[play])?.let { return it }
+        val limit = c.settings.settings.first().sourceSearchSec * 1000L
+        val l = Lookup(play, System.currentTimeMillis())
+        l.job = viewModelScope.launch { src.streams(play, limit).collect { l.groups.value = it }; l.done = true }
+        lookups[play] = l
+        return l
+    }
+
+    private suspend fun stremioSource(item: VodItem?): org.imdtv.iptvtv.data.source.StremioSource {
+        val p = if (item == null || item.isAddon) null else providerOf(item)
+        return (p?.let { source(it) } as? org.imdtv.iptvtv.data.source.StremioSource) ?: c.addonSource
+    }
+
+    /**
+     * Find sources before you press Play: the page's movie, or the episode its Play button points to, is looked up in the
+     * background. One at a time: a new page's lookup stops the last one unless it finished (then it's kept).
+     */
+    fun prefetchSources(item: VodItem, play: String?) {
+        if (play == null || !play.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY)) return
+        prefetchFor = play
+        prefetchItem = item.detailKey
+        viewModelScope.launch {
+            if (!c.settings.settings.first().prefetchSources) return@launch
+            val src = stremioSource(item)
+            if (prefetchFor != play) return@launch // the page was left meanwhile
+            background?.takeIf { it.play != play }?.let(::dropBackground)
+            background = lookup(src, play)
+        }
+    }
+
+    /** [item]'s page was left: its unfinished background lookup stops, unless the source list is showing it. Another page's stays. */
+    fun stopPrefetch(item: VodItem) {
+        if (prefetchItem != item.detailKey) return
+        prefetchFor = null; prefetchItem = null
+        background?.let(::dropBackground)
+    }
+
+    private fun dropBackground(l: Lookup) {
+        if (background === l) background = null
+        if (!l.done && l.users == 0) { l.job?.cancel(); if (lookups[l.play] === l) lookups.remove(l.play) }
+    }
+
+    /** Hold OK on Play: the next Play shows the list even with Auto-play best source on. */
+    fun listNextPlay() { listNext = true }
+    private var listNext = false
+
+    private val decoders by lazy {
+        val infos = runCatching { android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder } }.getOrDefault(emptyList())
+        // A software decoder alone is too slow for HEVC/AV1 films on a TV box.
+        fun hw(i: android.media.MediaCodecInfo) = if (android.os.Build.VERSION.SDK_INT >= 29) i.isHardwareAccelerated
+            else !i.name.lowercase().let { it.startsWith("omx.google.") || it.startsWith("c2.android.") || it.contains("ffmpeg") }
+        fun has(mime: String, hardware: Boolean) = infos.any { i -> (!hardware || hw(i)) && i.supportedTypes.any { it.equals(mime, true) } }
+        Triple(has("video/av01", true), has("video/dolby-vision", false), has("video/hevc", true))
+    }
+    private val slowBox by lazy {
+        val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val m = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        am.isLowRamDevice || m.totalMem < 2_500_000_000L
+    }
+    private fun sourcePrefs(s: org.imdtv.iptvtv.data.settings.AppSettings) = decoders.let { (av1, dv, hevc) ->
+        org.imdtv.iptvtv.data.addons.SourcePrefs(s.sourceLanguage, s.sourceQuality, av1 = av1, dolbyVision = dv, hevc = hevc, slowBox = slowBox)
+    }
+
     /** [external]: Playback › External player is on: the picked stream opens there, as a playlist title's does. */
     private suspend fun chooseStream(src: org.imdtv.iptvtv.data.source.StremioSource, url: String, title: String, p: ProviderEntity?, item: VodItem?,
-                             episode: String, startMs: Long, onStart: () -> Unit, external: String? = null) {
+                             episode: String, startMs: Long, onStart: () -> Unit, external: String? = null, showList: Boolean = false) {
         cancelStreams()
-        val auto = c.settings.settings.first().autoPlayFirstStream
+        val s = c.settings.settings.first()
+        val auto = s.autoPlayBest && !showList
+        val prefs = sourcePrefs(s)
+        val name = item?.name.orEmpty()
         // Subtitles are asked for at the same time; by the time a stream is picked they've usually answered.
         val subs = viewModelScope.async { runCatching { src.addonSubtitles(url) }.getOrDefault(emptyList()) }
-        var started = false
-        onChosen = { s ->
-            val link = s.playUrl
-            if (!started && link != null) {
-                started = true
-                choiceJob?.cancel(); streamChoice.value = null; onChosen = null
-                viewModelScope.launch {
-                    if (external != null) { openExternal(link, p, external, startMs); return@launch }
-                    val extra = kotlinx.coroutines.withTimeoutOrNull(1_500) { subs.await() }.orEmpty()
-                    val all = (s.subtitles + extra).distinctBy { it.url }.map { org.imdtv.iptvtv.player.ExternalSubtitle(it.url, it.lang).side() }
-                    startPlay(p, link, item, episode, startMs, all)
-                    onStart()
+        val l = lookup(src, url)
+        val tried = HashSet<String>()
+        fun start(st: org.imdtv.iptvtv.data.addons.AddonStream, chosenByAuto: Boolean) {
+            val link = st.playUrl ?: return
+            tried += link
+            choiceJob?.cancel(); streamChoice.value = null; onChosen = null
+            viewModelScope.launch {
+                if (external != null) { openExternal(link, p, external, startMs); return@launch }
+                val extra = kotlinx.coroutines.withTimeoutOrNull(1_500) { subs.await() }.orEmpty()
+                val all = (st.subtitles + extra).distinctBy { it.url }.map { org.imdtv.iptvtv.player.ExternalSubtitle(it.url, it.lang).side() }
+                startPlay(p, link, item, episode, startMs, all)
+                if (!chosenByAuto) return@launch onStart()
+                val r = org.imdtv.iptvtv.data.addons.SourceRanking.describe(st, "", 0, name)
+                c.recordings.prompt.value = org.imdtv.iptvtv.recording.Prompt.Notice(app.getString(R.string.vod_source_playing,
+                    listOfNotNull(st.name.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }, r.qualityLabel, r.languageLabel).joinToString(" · ")))
+                // It fails: the next best (2 more tries), then the list on the page.
+                player.failover = { failed ->
+                    if (failed != link) false else {
+                        val next = (org.imdtv.iptvtv.data.addons.SourceRanking.autoPick(l.groups.value.orEmpty(), prefs, name, tried) as? org.imdtv.iptvtv.data.addons.AutoPick.Play)?.stream
+                        if (next != null && tried.size < AUTO_TRIES) { Log.i("IptvVod", "source failed, trying the next best"); start(next, true); true }
+                        else { showList(title, l, prefs, name, ::start); false }
+                    }
                 }
+                onStart()
             }
         }
-        streamChoice.value = StreamChoice(title, emptyList(), auto)
+        onChosen = { st -> start(st, false) }
+        if (!auto) return showList(title, l, prefs, name, ::start)
+        streamChoice.value = StreamChoice(title, l.groups.value.orEmpty(), true, l.groups.value != null)
+        l.users++
         choiceJob = viewModelScope.launch {
-            src.streams(url).collect { groups ->
-                if (streamChoice.value == null) return@collect // closed meanwhile
-                streamChoice.value = StreamChoice(title, groups, auto, asked = true)
-                if (auto) (org.imdtv.iptvtv.data.addons.autoPick(groups) as? org.imdtv.iptvtv.data.addons.AutoPick.Play)?.let { onChosen?.invoke(it.stream) }
-            }
+            try {
+                l.groups.collect { groups ->
+                    if (groups == null || streamChoice.value == null) return@collect
+                    streamChoice.value = StreamChoice(title, groups, true, asked = true, ranked = org.imdtv.iptvtv.data.addons.SourceRanking.rank(groups, prefs, name))
+                    when (val pick = org.imdtv.iptvtv.data.addons.SourceRanking.autoPick(groups, prefs, name)) {
+                        is org.imdtv.iptvtv.data.addons.AutoPick.Play -> { start(pick.stream, true); return@collect }
+                        // Nothing playable: the list stays open, saying so.
+                        org.imdtv.iptvtv.data.addons.AutoPick.None -> streamChoice.value = streamChoice.value?.copy(auto = false)
+                        org.imdtv.iptvtv.data.addons.AutoPick.Wait -> Unit
+                    }
+                }
+            } finally { l.users-- }
+        }
+    }
+
+    /** The ranked list, filling in as the add-ons answer; OK plays one. */
+    private fun showList(title: String, l: Lookup, prefs: org.imdtv.iptvtv.data.addons.SourcePrefs, name: String,
+                         start: (org.imdtv.iptvtv.data.addons.AddonStream, Boolean) -> Unit) {
+        choiceJob?.cancel()
+        onChosen = { st -> start(st, false) }
+        streamChoice.value = StreamChoice(title, l.groups.value.orEmpty(), false, l.groups.value != null)
+        l.users++
+        choiceJob = viewModelScope.launch {
+            try {
+                l.groups.collect { groups ->
+                    if (groups == null || streamChoice.value == null) return@collect
+                    streamChoice.value = StreamChoice(title, groups, false, asked = true, ranked = org.imdtv.iptvtv.data.addons.SourceRanking.rank(groups, prefs, name))
+                }
+            } finally { l.users-- }
         }
     }
 
@@ -475,7 +601,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** OK on a stream in the list. */
     fun pickStream(s: org.imdtv.iptvtv.data.addons.AddonStream) { onChosen?.invoke(s) }
 
-    /** Back on the list (or leaving the page): stops asking the add-ons. */
+    /** Back on the list (or leaving the page): the list closes; what was found is kept (20 min) for the next Play. */
     fun cancelStreams() { choiceJob?.cancel(); choiceJob = null; streamChoice.value = null; onChosen = null }
 
     // --- Stremio add-on catalogs as home rows (Settings › Addons) ---
@@ -584,6 +710,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
                           subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList()) {
+        player.failover = null // the auto-played source's next-best plan sets its own after this
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()
@@ -619,6 +746,11 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val SIMILAR_CACHE = 40
         /** About 100 titles' details (a series counts 1 per 20 episodes more). */
         const val DETAIL_CACHE_UNITS = 100
+        /** Found sources are kept this long per title/episode, and this many at most. */
+        const val SOURCES_KEEP_MS = 20 * 60_000L
+        const val MAX_LOOKUPS = 12
+        /** Auto-play best source tries this many sources before showing the list. */
+        const val AUTO_TRIES = 3
 
         /** A stable id for an add-on title, far below every database id and the pseudo ids above. */
         fun addonItemId(k: Kind, remoteId: String): Long = -(1L shl 33) - (("${k.name}|$remoteId").hashCode().toLong() and 0xffffffffL)
