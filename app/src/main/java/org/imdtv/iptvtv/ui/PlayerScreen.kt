@@ -187,11 +187,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
             // #151: actions that leave the player wait for the key-up, as Back does, so the release can't land on the next page.
             fun arrow(k: org.imdtv.iptvtv.data.settings.Dpad, first: Boolean, up: Boolean = true) {
+                // Zaps act on the press (and its repeats while held), not again on the release: one press, one channel.
+                // A swipe or Left's own key-up path sends one call with first = true.
+                val zap = !up || first
                 when (org.imdtv.iptvtv.data.settings.dpadAction(k, zapLeftRight, dpad)) {
-                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_PREV -> liveVm.zapBy(-1)
-                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_NEXT -> liveVm.zapBy(1)
-                    org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_BACK -> liveVm.toPreviousChannel(1)
-                    org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> liveVm.toPreviousChannel(-1)
+                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_PREV -> if (zap) liveVm.zapBy(-1)
+                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_NEXT -> if (zap) liveVm.zapBy(1)
+                    org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_BACK -> if (zap) liveVm.toPreviousChannel(1)
+                    org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> if (zap) liveVm.toPreviousChannel(-1)
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (up) onGuide()
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (up) onCategories()
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first && !up) overlay = true
