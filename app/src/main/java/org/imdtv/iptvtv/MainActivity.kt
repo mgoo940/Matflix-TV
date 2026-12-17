@@ -113,6 +113,10 @@ class MainActivity : ComponentActivity() {
                 .collect { (on, language, live) -> app.player.setSubtitles(on, language, live) }
         }
         lifecycleScope.launch {
+            (application as IptvApp).container.settings.settings.map { it.audioLanguage }.distinctUntilChanged()
+                .collect { app.player.audioLanguage = it.takeIf { l -> l != org.imdtv.iptvtv.data.addons.SourcePrefs.ANY_LANGUAGE } }
+        }
+        lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.clockFollowsDevice to it.clock24h }.distinctUntilChanged()
                 .collect { clockPref = it; applyClock() }
         }

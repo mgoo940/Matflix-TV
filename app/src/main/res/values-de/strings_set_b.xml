@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Hier bleiben</string>
     <string name="shift_srv_stopped">Der Dispatcharr-Server hat die Aufnahme beendet (Server offline oder Speicher voll).</string>
     <string name="shift_srv_offline">Der Dispatcharr-Server ist nicht erreichbar.</string>
+    <string name="set_b_audio_lang">Bevorzugte Audiosprache</string>
+    <string name="set_b_audio_lang_expl">Filme und Serien starten mit dieser Tonspur, wenn vorhanden, auch wenn die Datei eine andere als Standard markiert.</string>
+    <string name="set_b_audio_lang_any">Standard der Datei</string>
 </resources>

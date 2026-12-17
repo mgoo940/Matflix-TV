@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Stanna här</string>
     <string name="shift_srv_stopped">Dispatcharr-servern stoppade inspelningen (servern offline eller disken full).</string>
     <string name="shift_srv_offline">Dispatcharr-servern kan inte nås.</string>
+    <string name="set_b_audio_lang">Föredraget ljudspråk</string>
+    <string name="set_b_audio_lang_expl">Filmer och serier startar med detta ljudspår när det finns, även om filen markerar ett annat som standard.</string>
+    <string name="set_b_audio_lang_any">Filens standard</string>
 </resources>

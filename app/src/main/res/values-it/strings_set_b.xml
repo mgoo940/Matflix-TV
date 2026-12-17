@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Resta qui</string>
     <string name="shift_srv_stopped">Il server Dispatcharr ha interrotto la registrazione (server offline o disco pieno).</string>
     <string name="shift_srv_offline">Il server Dispatcharr non è raggiungibile.</string>
+    <string name="set_b_audio_lang">Lingua audio preferita</string>
+    <string name="set_b_audio_lang_expl">Film e serie partono con questa traccia audio quando c\'è, anche se il file ne indica un\'altra come predefinita.</string>
+    <string name="set_b_audio_lang_any">Predefinita del file</string>
 </resources>

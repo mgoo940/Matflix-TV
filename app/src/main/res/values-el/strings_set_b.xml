@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Μείνε εδώ</string>
     <string name="shift_srv_stopped">Ο διακομιστής Dispatcharr σταμάτησε την εγγραφή (εκτός σύνδεσης ή γεμάτος δίσκος).</string>
     <string name="shift_srv_offline">Ο διακομιστής Dispatcharr δεν είναι προσβάσιμος.</string>
+    <string name="set_b_audio_lang">Προτιμώμενη γλώσσα ήχου</string>
+    <string name="set_b_audio_lang_expl">Ταινίες και σειρές ξεκινούν με αυτό το κανάλι ήχου όταν υπάρχει, ακόμη κι αν το αρχείο ορίζει άλλο ως προεπιλογή.</string>
+    <string name="set_b_audio_lang_any">Προεπιλογή αρχείου</string>
 </resources>

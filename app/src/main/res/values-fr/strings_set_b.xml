@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Rester ici</string>
     <string name="shift_srv_stopped">Le serveur Dispatcharr a arrêté l\'enregistrement (serveur hors ligne ou disque plein).</string>
     <string name="shift_srv_offline">Le serveur Dispatcharr est injoignable.</string>
+    <string name="set_b_audio_lang">Langue audio préférée</string>
+    <string name="set_b_audio_lang_expl">Films et séries démarrent avec cette piste audio quand elle existe, même si le fichier en indique une autre par défaut.</string>
+    <string name="set_b_audio_lang_any">Par défaut du fichier</string>
 </resources>

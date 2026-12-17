@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Zostań tutaj</string>
     <string name="shift_srv_stopped">Serwer Dispatcharr zatrzymał nagrywanie (serwer offline lub pełny dysk).</string>
     <string name="shift_srv_offline">Nie można połączyć się z serwerem Dispatcharr.</string>
+    <string name="set_b_audio_lang">Preferowany język dźwięku</string>
+    <string name="set_b_audio_lang_expl">Filmy i seriale startują z tą ścieżką dźwiękową, jeśli ją mają, nawet gdy plik oznacza inną jako domyślną.</string>
+    <string name="set_b_audio_lang_any">Domyślna z pliku</string>
 </resources>

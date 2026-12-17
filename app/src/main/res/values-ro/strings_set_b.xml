@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Rămâi aici</string>
     <string name="shift_srv_stopped">Serverul Dispatcharr a oprit înregistrarea (server offline sau disc plin).</string>
     <string name="shift_srv_offline">Serverul Dispatcharr nu poate fi accesat.</string>
+    <string name="set_b_audio_lang">Limba audio preferată</string>
+    <string name="set_b_audio_lang_expl">Filmele și serialele pornesc cu această pistă audio când o au, chiar dacă fișierul marchează alta ca implicită.</string>
+    <string name="set_b_audio_lang_any">Implicită a fișierului</string>
 </resources>

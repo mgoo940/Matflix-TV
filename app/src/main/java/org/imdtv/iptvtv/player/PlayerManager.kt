@@ -166,6 +166,10 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     private var liveSubtitlesOn = false
     private var subtitleLanguage = java.util.Locale.getDefault().language
 
+    /** Playback › Preferred audio language (movies and series); null = the file's own default track. Applies now and after. */
+    var audioLanguage: String? = "en"
+        set(v) { field = v; applySubtitles(player) }
+
     /** The Subtitles setting; [language] null = the TV's language. Applies now and to every title played after. */
     fun setSubtitles(on: Boolean, language: String?, liveOn: Boolean = false) {
         subtitlesOn = on
@@ -176,6 +180,8 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
     /** Movies and series follow the Subtitles setting, live channels "Subtitles › Live TV". */
     private fun applySubtitles(p: ExoPlayer) {
+        // A dual-audio film whose file marks another track as default (Hindi + English) starts in the preferred language; live as it comes.
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(if (vod) audioLanguage else null).build()
         p.trackSelectionParameters = if (vod) subtitleParams(p.trackSelectionParameters, subtitlesOn, subtitleLanguage)
             else if (liveSubtitlesOn) liveSubtitleParams(p.trackSelectionParameters, subtitleLanguage)
             else liveOffParams(p.trackSelectionParameters)

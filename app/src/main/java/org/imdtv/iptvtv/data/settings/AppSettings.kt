@@ -371,6 +371,8 @@ data class AppSettings(
     val sourceSearchSec: Int = 30,
     /** Preferred language of sources: an ISO 639-1 code, or "any". */
     val sourceLanguage: String = "en",
+    /** Playback › Preferred audio language: movies and series start with this audio track when they have one; "any" = the file's default. */
+    val audioLanguage: String = "en",
     /** Celestial Glass guide, top left: a copy of the chosen image in app storage (BrandLogo); null = the app's logo. Not backed up: per box. */
     val brandLogoPath: String? = null,
     /** The address [brandLogoPath] was downloaded from (Logo image URL); null when it came from a file or is the default. */

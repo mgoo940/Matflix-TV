@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Qëndro këtu</string>
     <string name="shift_srv_stopped">Serveri Dispatcharr e ndaloi regjistrimin (server jashtë linje ose disk plot).</string>
     <string name="shift_srv_offline">Serveri Dispatcharr nuk mund të arrihet.</string>
+    <string name="set_b_audio_lang">Gjuha e preferuar e audios</string>
+    <string name="set_b_audio_lang_expl">Filmat dhe serialet nisin me këtë pistë audio kur e kanë, edhe kur skedari shënon një tjetër si parazgjedhje.</string>
+    <string name="set_b_audio_lang_any">Parazgjedhja e skedarit</string>
 </resources>

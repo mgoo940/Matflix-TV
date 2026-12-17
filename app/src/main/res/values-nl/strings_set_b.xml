@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Hier blijven</string>
     <string name="shift_srv_stopped">De Dispatcharr-server heeft de opname gestopt (server offline of schijf vol).</string>
     <string name="shift_srv_offline">De Dispatcharr-server is niet bereikbaar.</string>
+    <string name="set_b_audio_lang">Voorkeurstaal audio</string>
+    <string name="set_b_audio_lang_expl">Films en series starten met dit audiospoor als het er is, ook als het bestand een ander als standaard markeert.</string>
+    <string name="set_b_audio_lang_any">Standaard van het bestand</string>
 </resources>

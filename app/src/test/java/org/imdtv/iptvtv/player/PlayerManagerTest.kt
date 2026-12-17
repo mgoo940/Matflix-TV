@@ -195,6 +195,19 @@ class PlayerManagerTest {
     }
 
     @Test
+    fun moviesPreferTheAudioLanguageLiveTakesTheStreamsOwn() {
+        manager.play("http://x/dual.mkv", null, vod = true)
+        assertEquals("English by default", listOf("en"), manager.player.trackSelectionParameters.preferredAudioLanguages)
+        manager.audioLanguage = "hi"
+        assertEquals(listOf("hi"), manager.player.trackSelectionParameters.preferredAudioLanguages)
+        manager.audioLanguage = null // File's default
+        assertTrue(manager.player.trackSelectionParameters.preferredAudioLanguages.isEmpty())
+        manager.audioLanguage = "en"
+        manager.play("http://x/live.ts", null)
+        assertTrue("live as it comes", manager.player.trackSelectionParameters.preferredAudioLanguages.isEmpty())
+    }
+
+    @Test
     fun decoderSwapKeepsSetting() {
         manager.play("http://x/film.mkv", null, vod = true)
         manager.stop() // idle: the decoder change rebuilds the player now

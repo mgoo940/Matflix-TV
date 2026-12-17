@@ -486,4 +486,7 @@
     <string name="shift_srv_stay">Stay here</string>
     <string name="shift_srv_stopped">The Dispatcharr server stopped the recording (server offline or its disk full).</string>
     <string name="shift_srv_offline">The Dispatcharr server can\'t be reached.</string>
+    <string name="set_b_audio_lang">Preferred Audio Language</string>
+    <string name="set_b_audio_lang_expl">Movies and series start with this audio track when they have one, even when the file marks another as default.</string>
+    <string name="set_b_audio_lang_any">File\'s default</string>
 </resources>

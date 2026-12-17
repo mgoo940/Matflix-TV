@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Burada kal</string>
     <string name="shift_srv_stopped">Dispatcharr sunucusu kaydı durdurdu (sunucu çevrimdışı veya diski dolu).</string>
     <string name="shift_srv_offline">Dispatcharr sunucusuna ulaşılamıyor.</string>
+    <string name="set_b_audio_lang">Tercih edilen ses dili</string>
+    <string name="set_b_audio_lang_expl">Filmler ve diziler, dosya başka birini varsayılan işaretlese bile, varsa bu ses parçasıyla başlar.</string>
+    <string name="set_b_audio_lang_any">Dosyanın varsayılanı</string>
 </resources>

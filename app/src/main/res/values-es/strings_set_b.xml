@@ -475,4 +475,7 @@
     <string name="shift_srv_stay">Quedarse aquí</string>
     <string name="shift_srv_stopped">El servidor Dispatcharr detuvo la grabación (servidor sin conexión o disco lleno).</string>
     <string name="shift_srv_offline">No se puede conectar con el servidor Dispatcharr.</string>
+    <string name="set_b_audio_lang">Idioma de audio preferido</string>
+    <string name="set_b_audio_lang_expl">Películas y series empiezan con esta pista de audio cuando la tienen, aunque el archivo marque otra como predeterminada.</string>
+    <string name="set_b_audio_lang_any">Predeterminado del archivo</string>
 </resources>
