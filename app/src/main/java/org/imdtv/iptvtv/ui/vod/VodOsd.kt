@@ -81,6 +81,7 @@ class VodOsdInfo(
     /** The next episode ("S2:E5 · Low Tide"), shown in the last minutes; null = none or not yet. */ val upNext: String? = null,
     val hasNext: Boolean = false,
     /** An add-on title: Sources reopens its stream list. */ val hasSources: Boolean = false,
+    /** A series episode: Episodes shows the series' episodes beside the picture. */ val hasEpisodes: Boolean = false,
 )
 
 /** Where playback is, read once a second while the controls show. */
@@ -93,12 +94,14 @@ data class VodBadge(val text: String, val gold: Boolean = false)
 class VodOsdActions(
     val onPlayPause: () -> Unit, val onSeekTo: (Long) -> Unit, val onNext: () -> Unit = {},
     val onAudio: () -> Unit = {}, val onSubtitles: () -> Unit = {}, val onSources: () -> Unit = {}, val onSettings: () -> Unit = {},
+    val onEpisodes: () -> Unit = {},
     /** The bar has focus, a seek is being chosen, or it's paused: the controls stay open meanwhile. */ val onBusy: (Boolean) -> Unit = {},
 )
 
 /** The buttons, left to right; Next and Sources only when there is one. */
 enum class VodButton(val labelRes: Int) {
     RESTART(R.string.vod_osd_restart), BACK(R.string.vod_osd_back10), PLAY(R.string.osd_play), FORWARD(R.string.vod_osd_fwd30), NEXT(R.string.vod_osd_next),
+    EPISODES(R.string.vod_osd_episodes),
     AUDIO(R.string.vod_osd_audio), SUBTITLES(R.string.vod_osd_subtitles), SOURCES(R.string.vod_osd_sources), SETTINGS(R.string.vod_osd_settings),
 }
 
@@ -120,7 +123,7 @@ private val MUTED = Color(0xA8FFFFFF)
 fun VodOsd(info: VodOsdInfo, read: () -> VodClock, actions: VodOsdActions, seekFirst: Int = 0, modifier: Modifier = Modifier) {
     val clock by produceState(read()) { while (true) { delay(1_000 - System.currentTimeMillis() % 1_000); value = read() } }
     val now = remember(clock) { System.currentTimeMillis() }
-    val buttons = VodButton.entries.filter { when (it) { VodButton.NEXT -> info.hasNext; VodButton.SOURCES -> info.hasSources; else -> true } }
+    val buttons = VodButton.entries.filter { when (it) { VodButton.NEXT -> info.hasNext; VodButton.SOURCES -> info.hasSources; VodButton.EPISODES -> info.hasEpisodes; else -> true } }
     val focus = remember { VodButton.entries.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf<VodButton?>(VodButton.PLAY) }
     val barFocus = remember { FocusRequester() }
@@ -223,6 +226,7 @@ fun VodOsd(info: VodOsdInfo, read: () -> VodClock, actions: VodOsdActions, seekF
                                         VodButton.PLAY -> actions.onPlayPause()
                                         VodButton.FORWARD -> actions.onSeekTo((clock.positionMs + VOD_FORWARD_MS).let { if (clock.durationMs > 0) it.coerceAtMost(clock.durationMs) else it })
                                         VodButton.NEXT -> actions.onNext()
+                                        VodButton.EPISODES -> actions.onEpisodes()
                                         VodButton.AUDIO -> actions.onAudio()
                                         VodButton.SUBTITLES -> actions.onSubtitles()
                                         VodButton.SOURCES -> actions.onSources()
@@ -294,9 +298,15 @@ private fun Circle(b: VodButton, playing: Boolean, focused: Boolean, modifier: M
             VodButton.AUDIO -> androidx.media3.ui.R.drawable.exo_ic_audiotrack
             VodButton.SUBTITLES -> androidx.media3.ui.R.drawable.exo_ic_subtitle_on
             VodButton.SETTINGS -> androidx.media3.ui.R.drawable.exo_ic_settings
-            VodButton.SOURCES -> null
+            VodButton.SOURCES, VodButton.EPISODES -> null
         }
         if (icon != null) Icon(painterResource(icon), null, tint = fg, modifier = Modifier.size(if (b == VodButton.BACK || b == VodButton.FORWARD) 24.dp else 22.dp))
+        else if (b == VodButton.EPISODES) Canvas(Modifier.size(20.dp)) { // stacked cards: the series' episodes
+            val w = size.width; val h = size.height; val r = CornerRadius(1.5.dp.toPx())
+            drawRoundRect(fg, Offset(w * .22f, h * .08f), Size(w * .56f, h * .1f), r)
+            drawRoundRect(fg, Offset(w * .12f, h * .24f), Size(w * .76f, h * .1f), r)
+            drawRoundRect(fg, Offset(0f, h * .42f), Size(w, h * .5f), r)
+        }
         else Canvas(Modifier.size(18.dp)) { // a list: the add-on's sources
             for (i in 0..2) {
                 val y = size.height * (.2f + i * .3f)

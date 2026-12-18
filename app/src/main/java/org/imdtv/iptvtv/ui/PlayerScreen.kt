@@ -67,7 +67,10 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                  /** The episode playing has one after it (#71): its button shows near the end. */ next: NextUp? = null,
                  onStop: () -> Unit = {}, recordingOn: Boolean = false,
                  /** Movies/series: the title block of the player's controls (VodOsd); null = just [title]. */ vodInfo: org.imdtv.iptvtv.ui.vod.VodOsdInfo? = null,
-                 /** An add-on title: the controls' Sources button shows its stream list again from where it is. */ onSources: (() -> Unit)? = null) {
+                 /** An add-on title: the controls' Sources button shows its stream list again from where it is. */ onSources: (() -> Unit)? = null,
+                 /** A series episode: its series' episodes for the Episodes panel (empty = no button), the one playing, and a pick. */
+                 episodes: List<org.imdtv.iptvtv.data.model.Episode> = emptyList(), playingEpisode: String? = null,
+                 onEpisode: (org.imdtv.iptvtv.data.model.Episode) -> Unit = {}) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     if (matchFrameRate) MatchFrameRate(player, context as? android.app.Activity)
@@ -108,11 +111,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     // Movies/series: a menu of the controls (Audio, Subtitles, Settings) open over them; Left/Right that opened them (a first seek step).
     var vodMenu by remember { mutableStateOf<VodMenu?>(null) }
     var vodSeek by remember { mutableStateOf(0) }
+    // A series: the Episodes panel beside the picture (the controls' Episodes button); Back closes it.
+    var episodesOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = episodesOpen) { episodesOpen = false }
     BackHandler(enabled = overlay || osd) { overlay = false; osd = false }
-    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy, vodMenu) {
+    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy, vodMenu, episodesOpen) {
         if (overlay) { if (!menuOpen) { delay(5_000); overlay = false } }
         else if (osd) { if (stopRecAsk == null && !osdBusy && vodMenu == null) { delay(5_000); osd = false } }
-        else { withFrameNanos { }; runCatching { keys.requestFocus() } }
+        else if (!episodesOpen) { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
     val recordingOnChannel = liveVm?.recordingOnChannel?.collectAsState()?.value.orEmpty()
 
@@ -191,7 +197,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             // Movies/series: the key target while the controls are closed. OK takes Skip intro / Next episode when offered, else
             // opens the controls; Left/Right open them on the bar with a first step; the media keys act at once.
             Box(Modifier.fillMaxSize().focusRequester(keys).focusable().onKeyEvent { e ->
-                if (osd) return@onKeyEvent false
+                if (osd || episodesOpen) return@onKeyEvent false
                 val p = player.player
                 when (e.key) {
                     in OK -> { if (e.type == KeyEventType.KeyUp) skip.value?.invoke() ?: run { vodSeek = 0; osd = true }; true }
@@ -206,8 +212,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             if (osd) {
                 val info = vodInfo ?: org.imdtv.iptvtv.ui.vod.VodOsdInfo(title)
                 org.imdtv.iptvtv.ui.vod.VodOsd(
-                    if (next != null && offerNext) org.imdtv.iptvtv.ui.vod.VodOsdInfo(info.title, info.kicker, info.episode, info.meta, next.label.ifEmpty { null }, true, onSources != null)
-                    else org.imdtv.iptvtv.ui.vod.VodOsdInfo(info.title, info.kicker, info.episode, info.meta, null, next != null, onSources != null),
+                    org.imdtv.iptvtv.ui.vod.VodOsdInfo(info.title, info.kicker, info.episode, info.meta, next?.label?.ifEmpty { null }?.takeIf { offerNext },
+                        next != null, onSources != null, hasEpisodes = episodes.size > 1),
                     read = {
                         val p = player.player
                         org.imdtv.iptvtv.ui.vod.VodClock(p.currentPosition, p.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0L, p.bufferedPosition,
@@ -220,10 +226,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         onNext = { osd = false; next?.onPlay?.invoke() },
                         onAudio = { vodMenu = VodMenu.AUDIO }, onSubtitles = { vodMenu = VodMenu.SUBTITLES }, onSettings = { vodMenu = VodMenu.SETTINGS },
                         onSources = { osd = false; onSources?.invoke() },
+                        onEpisodes = { osd = false; episodesOpen = true },
                         onBusy = { osdBusy = it },
                     ), seekFirst = vodSeek)
                 vodMenu?.let { m -> VodMenuSheet(m, player) { vodMenu = null } }
             }
+            if (episodesOpen && episodes.isNotEmpty()) org.imdtv.iptvtv.ui.vod.EpisodesPanel(episodes, playingEpisode,
+                onPick = { ep -> episodesOpen = false; if (ep.remoteId != playingEpisode) onEpisode(ep) }, modifier = Modifier.align(Alignment.CenterEnd))
         }
         if (liveVm != null) {
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.

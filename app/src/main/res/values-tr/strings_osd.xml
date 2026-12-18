@@ -35,4 +35,7 @@
     <string name="vod_osd_kicker_series">DİZİ · SEZON %1$d</string>
     <string name="vod_osd_kicker_show">DİZİ</string>
     <string name="vod_osd_kicker_movie">FİLM</string>
+    <string name="vod_osd_episodes">Bölümler</string>
+    <string name="vod_osd_now_playing">Şimdi oynatılıyor</string>
+    <string name="vod_osd_episode_n">Bölüm %1$d</string>
 </resources>

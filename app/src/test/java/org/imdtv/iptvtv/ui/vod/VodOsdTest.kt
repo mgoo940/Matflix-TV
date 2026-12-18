@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.foundation.layout.fillMaxSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -107,5 +108,22 @@ class VodOsdTest {
         val a = androidx.media3.common.Format.Builder().setChannelCount(6).setSampleMimeType(androidx.media3.common.MimeTypes.AUDIO_E_AC3).setLanguage("eng").build()
         assertEquals(listOf("1080p", "HDR10", "HEVC", "5.1 EAC3", "EN", "CC"), vodBadges(v, a, hasSubtitles = true).map { it.text })
         assertEquals("54:12", duration(3_252_000)); assertEquals("2:00:11", duration(7_211_000))
+    }
+
+    @Test fun episodesButtonAndPanelOpenOnTheOnePlayingAndPlayAPick() {
+        var picked: String? = null
+        val eps = (1..6).map { n -> org.imdtv.iptvtv.data.model.Episode("e$n", if (n <= 4) 1 else 2, if (n <= 4) n else n - 4, "Episode title $n", "Plot $n", null, null, "stremio:series/tt:$n") }
+        rule.setContent {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                VodOsd(VodOsdInfo("Show", hasEpisodes = true), { clock }, actions())
+                EpisodesPanel(eps, "e3", onPick = { picked = it.remoteId }, modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.CenterEnd))
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("vod_EPISODES").assertExists()
+        rule.onNodeWithTag("episode_e3").assertIsFocused() // opens on the one playing
+        key(Key.DirectionDown); key(Key.DirectionCenter)
+        assertEquals("e4", picked)
+        rule.onNodeWithTag("episodesSeason_2").assertExists()
     }
 }

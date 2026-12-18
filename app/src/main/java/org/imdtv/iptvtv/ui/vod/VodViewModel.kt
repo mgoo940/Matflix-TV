@@ -369,6 +369,18 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return item to next
     }
 
+    /**
+     * The player's Episodes panel: [ep] of the series playing from [url] plays now, from where it was left (as on the title's
+     * page); the one playing first counts its place. Returns the series, or null when [url] isn't an episode.
+     */
+    fun playEpisode(url: String?, ep: org.imdtv.iptvtv.data.model.Episode): VodItem? {
+        val (_, item, _) = playing?.takeIf { it.first == url } ?: return null
+        c.watchProgress.save()
+        val row = progress.value.find { it.kind == item.kind && it.itemId == item.id && it.episode == ep.remoteId }
+        play(ep.streamUrl, item, ep.remoteId, org.imdtv.iptvtv.player.resumeAt(row))
+        return item
+    }
+
     /** The episode after the one playing from [url]; null = the last one, or not an episode. */
     fun nextAfter(url: String?): org.imdtv.iptvtv.data.model.Episode? = playing?.takeIf { it.first == url }
         ?.let { (_, item, id) -> org.imdtv.iptvtv.player.episodeAfter(details.value[item.detailKey]?.episodes.orEmpty(), id) }

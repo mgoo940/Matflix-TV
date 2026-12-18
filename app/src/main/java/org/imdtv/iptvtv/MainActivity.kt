@@ -517,6 +517,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onSources = vod.nowPlaying.collectAsState().value?.takeIf { !p.live && it.addon && it.url == app.player.playingUrl.collectAsState().value }
                                 ?.let { { vod.showSources(app.player.player.currentPosition) } },
+                            // A series episode: the Episodes panel (the series' episodes; a pick plays it from where it was left).
+                            episodes = vod.nowPlaying.collectAsState().value?.takeIf { !p.live && it.episode != null && it.url == app.player.playingUrl.collectAsState().value }
+                                ?.detail?.episodes.orEmpty(),
+                            playingEpisode = vod.nowPlaying.collectAsState().value?.episode?.remoteId,
+                            onEpisode = { ep -> vod.playEpisode(app.player.playingUrl.value, ep)?.let { item ->
+                                app.retitlePlayer(getString(org.imdtv.iptvtv.R.string.vod_episode_title, item.name, ep.season, ep.number)) } },
                             // Plus and Retro show their categories with the guide already.
                             onCategories = { if (themeId in listOf(ThemeId.CELESTIAL_GLASS, ThemeId.TV_FRIEND, ThemeId.CELESTIAL_Q)) live.openRail = true
                                 if (themeId == ThemeId.CELESTIAL_Q) live.qHome = false; app.back() },

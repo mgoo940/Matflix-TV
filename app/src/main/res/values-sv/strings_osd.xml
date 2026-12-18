@@ -35,4 +35,7 @@
     <string name="vod_osd_kicker_series">SERIE · SÄSONG %1$d</string>
     <string name="vod_osd_kicker_show">SERIE</string>
     <string name="vod_osd_kicker_movie">FILM</string>
+    <string name="vod_osd_episodes">Avsnitt</string>
+    <string name="vod_osd_now_playing">Spelas nu</string>
+    <string name="vod_osd_episode_n">Avsnitt %1$d</string>
 </resources>

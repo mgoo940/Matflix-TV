@@ -35,4 +35,7 @@
     <string name="vod_osd_kicker_series">SERIES · SEASON %1$d</string>
     <string name="vod_osd_kicker_show">SERIES</string>
     <string name="vod_osd_kicker_movie">MOVIE</string>
+    <string name="vod_osd_episodes">Episodes</string>
+    <string name="vod_osd_now_playing">Now playing</string>
+    <string name="vod_osd_episode_n">Episode %1$d</string>
 </resources>

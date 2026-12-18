@@ -35,4 +35,7 @@
     <string name="vod_osd_kicker_series">ΣΕΙΡΑ · ΣΕΖΟΝ %1$d</string>
     <string name="vod_osd_kicker_show">ΣΕΙΡΑ</string>
     <string name="vod_osd_kicker_movie">ΤΑΙΝΙΑ</string>
+    <string name="vod_osd_episodes">Επεισόδια</string>
+    <string name="vod_osd_now_playing">Παίζει τώρα</string>
+    <string name="vod_osd_episode_n">Επεισόδιο %1$d</string>
 </resources>
