@@ -522,6 +522,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private suspend fun chooseStream(src: org.imdtv.iptvtv.data.source.StremioSource, url: String, title: String, p: ProviderEntity?, item: VodItem?,
                              episode: String, startMs: Long, onStart: () -> Unit, external: String? = null, showList: Boolean = false) {
         cancelStreams()
+        lastAddon = AddonPlay(src, url, title, p, item, episode)
         val s = c.settings.settings.first()
         val auto = s.autoPlayBest && !showList
         val prefs = sourcePrefs(s)
@@ -538,7 +539,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (external != null) { openExternal(link, p, external, startMs); return@launch }
                 val extra = kotlinx.coroutines.withTimeoutOrNull(1_500) { subs.await() }.orEmpty()
                 val all = (st.subtitles + extra).distinctBy { it.url }.map { org.imdtv.iptvtv.player.ExternalSubtitle(it.url, it.lang).side() }
-                startPlay(p, link, item, episode, startMs, all)
+                startPlay(p, link, item, episode, startMs, all, addon = true)
                 if (!chosenByAuto) return@launch onStart()
                 val r = org.imdtv.iptvtv.data.addons.SourceRanking.describe(st, "", 0, name)
                 c.recordings.prompt.value = org.imdtv.iptvtv.recording.Prompt.Notice(app.getString(R.string.vod_source_playing,
@@ -708,9 +709,26 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { if (on || c.parental.askPin()) c.db.categoryDao().setParentalLock(cat.id, on) }
     }
 
+    /** What the movie/series player's controls show: the link playing, its title, episode and details. */
+    data class NowPlaying(val url: String, val item: VodItem?, val episode: org.imdtv.iptvtv.data.model.Episode?, val detail: VodDetail?,
+                          /** An add-on title: the Sources button reopens its stream list. */ val addon: Boolean)
+    val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+
+    /** The add-on title last asked for, to show its sources again from the player (Sources button). */
+    private class AddonPlay(val src: org.imdtv.iptvtv.data.source.StremioSource, val url: String, val title: String, val p: ProviderEntity?, val item: VodItem?, val episode: String)
+    private var lastAddon: AddonPlay? = null
+
+    /** The player's Sources button: the stream list again; the one picked plays on from [positionMs]. */
+    fun showSources(positionMs: Long) {
+        val a = lastAddon ?: return
+        viewModelScope.launch { chooseStream(a.src, a.url, a.title, a.p, a.item, a.episode, positionMs, {}, null, showList = true) }
+    }
+
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
-                          subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList()) {
+                          subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), addon: Boolean = false) {
         player.failover = null // the auto-played source's next-best plan sets its own after this
+        nowPlaying.value = NowPlaying(url, item, item?.let { details.value[it.detailKey] }?.episodes?.firstOrNull { it.remoteId == episode && episode.isNotEmpty() },
+            item?.let { details.value[it.detailKey] }, addon)
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()

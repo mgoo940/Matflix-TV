@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ om te spoelen</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Achter live: %1$s</string>
+    <string name="vod_osd_restart">Opnieuw</string>
+    <string name="vod_osd_back10">10 s terug</string>
+    <string name="vod_osd_fwd30">30 s vooruit</string>
+    <string name="vod_osd_next">Volgende aflevering</string>
+    <string name="vod_osd_audio">Audio</string>
+    <string name="vod_osd_subtitles">Ondertitels</string>
+    <string name="vod_osd_sources">Bronnen</string>
+    <string name="vod_osd_settings">Instellingen</string>
+    <string name="vod_osd_ends">Eindigt om %1$s</string>
+    <string name="vod_osd_up_next">HIERNA · OVER %1$s</string>
+    <string name="vod_osd_play_now">Kies ▶| om nu te spelen</string>
+    <string name="vod_osd_subs_off">Uit</string>
+    <string name="vod_osd_speed">Snelheid %1$s×</string>
+    <string name="vod_osd_stats">Statistieken</string>
+    <string name="vod_osd_track">Spoor %1$d</string>
+    <string name="vod_osd_kicker_series">SERIE · SEIZOEN %1$d</string>
+    <string name="vod_osd_kicker_show">SERIE</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>

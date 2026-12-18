@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ për të lëvizur</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Pas live: %1$s</string>
+    <string name="vod_osd_restart">Rinis</string>
+    <string name="vod_osd_back10">Mbrapa 10 s</string>
+    <string name="vod_osd_fwd30">Përpara 30 s</string>
+    <string name="vod_osd_next">Episodi tjetër</string>
+    <string name="vod_osd_audio">Audio</string>
+    <string name="vod_osd_subtitles">Titra</string>
+    <string name="vod_osd_sources">Burimet</string>
+    <string name="vod_osd_settings">Cilësimet</string>
+    <string name="vod_osd_ends">Mbaron në %1$s</string>
+    <string name="vod_osd_up_next">NË VAZHDIM · PAS %1$s</string>
+    <string name="vod_osd_play_now">Zgjidh ▶| për ta luajtur</string>
+    <string name="vod_osd_subs_off">Fikur</string>
+    <string name="vod_osd_speed">Shpejtësia %1$s×</string>
+    <string name="vod_osd_stats">Statistika</string>
+    <string name="vod_osd_track">Pista %1$d</string>
+    <string name="vod_osd_kicker_series">SERIAL · SEZONI %1$d</string>
+    <string name="vod_osd_kicker_show">SERIAL</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>

@@ -65,7 +65,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {},
                  /** Where the episode's intro is, in ms: Skip intro shows while inside it (#71). */ intro: LongRange? = null,
                  /** The episode playing has one after it (#71): its button shows near the end. */ next: NextUp? = null,
-                 onStop: () -> Unit = {}, recordingOn: Boolean = false) {
+                 onStop: () -> Unit = {}, recordingOn: Boolean = false,
+                 /** Movies/series: the title block of the player's controls (VodOsd); null = just [title]. */ vodInfo: org.imdtv.iptvtv.ui.vod.VodOsdInfo? = null,
+                 /** An add-on title: the controls' Sources button shows its stream list again from where it is. */ onSources: (() -> Unit)? = null) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     if (matchFrameRate) MatchFrameRate(player, context as? android.app.Activity)
@@ -103,11 +105,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         is org.imdtv.iptvtv.player.ShiftNote.ServerFailed -> c.recordings.prompt.value = org.imdtv.iptvtv.recording.Prompt.LivePauseFailed(n.text) { shiftPaused = false; player.shiftToLive() }
     } } }
     val scanSpeed by player.scan.collectAsState()
+    // Movies/series: a menu of the controls (Audio, Subtitles, Settings) open over them; Left/Right that opened them (a first seek step).
+    var vodMenu by remember { mutableStateOf<VodMenu?>(null) }
+    var vodSeek by remember { mutableStateOf(0) }
     BackHandler(enabled = overlay || osd) { overlay = false; osd = false }
-    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy) {
+    LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy, vodMenu) {
         if (overlay) { if (!menuOpen) { delay(5_000); overlay = false } }
-        else if (osd) { if (stopRecAsk == null && !osdBusy) { delay(5_000); osd = false } }
-        else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
+        else if (osd) { if (stopRecAsk == null && !osdBusy && vodMenu == null) { delay(5_000); osd = false } }
+        else { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
     val recordingOnChannel = liveVm?.recordingOnChannel?.collectAsState()?.value.orEmpty()
 
@@ -157,11 +162,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
         AndroidView(
-            factory = { ctx -> VodPlayerView(ctx) { skip.value }.also {
-                it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it) } // shown beside the cog only when the file has subtitles
+            // The app's own controls for everything (movies/series: VodOsd); the view only shows the picture and subtitles.
+            factory = { ctx -> PlayerView(ctx).also {
+                it.useController = false
                 player.attach(it)
-                if (live) it.isFocusable = false else it.requestFocus()
+                it.isFocusable = false
             } },
             update = { it.resizeMode = when (aspect) {
                 VideoAspect.AUTO -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -171,17 +176,55 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
-        if (inIntro && intro != null) Text(androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
+        if (inIntro && intro != null && !osd) Text(androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).background(Color.White, RoundedCornerShape(8.dp))
                 .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
         // A lighter shade sweeps across as the last seconds run out; with Auto-play off there's nothing to count down to.
-        else if (offerNext) Text(androidx.compose.ui.res.stringResource(R.string.vod_next_episode), fontSize = 15.sp, color = Color.Black,
+        else if (offerNext && !osd) Text(androidx.compose.ui.res.stringResource(R.string.vod_next_episode), fontSize = 15.sp, color = Color.Black,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).clip(RoundedCornerShape(8.dp))
                 .drawBehind {
                     drawRect(if (next!!.countdown) Color(0xFFA6ACB8) else Color.White)
                     if (next.countdown) drawRect(Color.White, size = androidx.compose.ui.geometry.Size(size.width * shade, size.height))
                 }
                 .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
+        if (liveVm == null) {
+            // Movies/series: the key target while the controls are closed. OK takes Skip intro / Next episode when offered, else
+            // opens the controls; Left/Right open them on the bar with a first step; the media keys act at once.
+            Box(Modifier.fillMaxSize().focusRequester(keys).focusable().onKeyEvent { e ->
+                if (osd) return@onKeyEvent false
+                val p = player.player
+                when (e.key) {
+                    in OK -> { if (e.type == KeyEventType.KeyUp) skip.value?.invoke() ?: run { vodSeek = 0; osd = true }; true }
+                    Key.DirectionLeft, Key.DirectionRight -> { if (e.type == KeyEventType.KeyDown) { vodSeek = if (e.key == Key.DirectionLeft) -1 else 1; osd = true }; true }
+                    Key.DirectionUp, Key.DirectionDown -> { if (e.type == KeyEventType.KeyDown) { vodSeek = 0; osd = true }; true }
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { if (e.type == KeyEventType.KeyDown) p.playWhenReady = when (e.key) { Key.MediaPlay -> true; Key.MediaPause -> false; else -> !p.playWhenReady }; true }
+                    Key.MediaRewind -> { if (e.type == KeyEventType.KeyDown) p.seekTo((p.currentPosition - org.imdtv.iptvtv.ui.vod.VOD_BACK_MS).coerceAtLeast(0)); true }
+                    Key.MediaFastForward -> { if (e.type == KeyEventType.KeyDown) p.seekTo(p.currentPosition + org.imdtv.iptvtv.ui.vod.VOD_FORWARD_MS); true }
+                    else -> false
+                }
+            })
+            if (osd) {
+                val info = vodInfo ?: org.imdtv.iptvtv.ui.vod.VodOsdInfo(title)
+                org.imdtv.iptvtv.ui.vod.VodOsd(
+                    if (next != null && offerNext) org.imdtv.iptvtv.ui.vod.VodOsdInfo(info.title, info.kicker, info.episode, info.meta, next.label.ifEmpty { null }, true, onSources != null)
+                    else org.imdtv.iptvtv.ui.vod.VodOsdInfo(info.title, info.kicker, info.episode, info.meta, null, next != null, onSources != null),
+                    read = {
+                        val p = player.player
+                        org.imdtv.iptvtv.ui.vod.VodClock(p.currentPosition, p.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0L, p.bufferedPosition,
+                            p.playWhenReady, p.playbackParameters.speed,
+                            org.imdtv.iptvtv.ui.vod.vodBadges(p.videoFormat, p.audioFormat, p.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }))
+                    },
+                    actions = org.imdtv.iptvtv.ui.vod.VodOsdActions(
+                        onPlayPause = { player.player.playWhenReady = !player.player.playWhenReady },
+                        onSeekTo = { player.player.seekTo(it) },
+                        onNext = { osd = false; next?.onPlay?.invoke() },
+                        onAudio = { vodMenu = VodMenu.AUDIO }, onSubtitles = { vodMenu = VodMenu.SUBTITLES }, onSettings = { vodMenu = VodMenu.SETTINGS },
+                        onSources = { osd = false; onSources?.invoke() },
+                        onBusy = { osdBusy = it },
+                    ), seekFirst = vodSeek)
+                vodMenu?.let { m -> VodMenuSheet(m, player) { vodMenu = null } }
+            }
+        }
         if (liveVm != null) {
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
@@ -337,7 +380,65 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 }
 
 /** The next episode: [url] is the one playing. [countdown]: it starts by itself at the end. */
-class NextUp(val url: String, val countdown: Boolean, val onPlay: () -> Unit, val onStay: () -> Unit)
+class NextUp(val url: String, val countdown: Boolean, val onPlay: () -> Unit, val onStay: () -> Unit,
+             /** "S2:E5 · Low Tide": the controls' Up next card. */ val label: String = "")
+
+/** The movie/series controls' menus. */
+enum class VodMenu { AUDIO, SUBTITLES, SETTINGS }
+
+/**
+ * Audio and Subtitles: the title's tracks (language, layout) and Off for subtitles; Settings: playback speed and Stats for geeks.
+ * A pick applies at once (a track override for this title; the next title follows Settings again).
+ */
+@Composable
+private fun VodMenuSheet(m: VodMenu, pm: PlayerManager, onClose: () -> Unit) {
+    val p = pm.player
+    val tracks = p.currentTracks
+    val title = androidx.compose.ui.res.stringResource(when (m) { VodMenu.AUDIO -> R.string.vod_osd_audio; VodMenu.SUBTITLES -> R.string.vod_osd_subtitles; VodMenu.SETTINGS -> R.string.vod_osd_settings })
+    val trackLabel = androidx.compose.ui.res.stringResource(R.string.vod_osd_track)
+    org.imdtv.iptvtv.ui.MenuFrame(title, onDismiss = onClose) { first ->
+        var firstSet = false
+        fun req(selected: Boolean) = if (selected && !firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
+        fun mark(on: Boolean) = if (on) "✓  " else "     "
+        when (m) {
+            VodMenu.AUDIO, VodMenu.SUBTITLES -> {
+                val type = if (m == VodMenu.AUDIO) androidx.media3.common.C.TRACK_TYPE_AUDIO else androidx.media3.common.C.TRACK_TYPE_TEXT
+                val textOff = m == VodMenu.SUBTITLES && (p.trackSelectionParameters.disabledTrackTypes.contains(type) || tracks.groups.none { it.type == type && it.isSelected })
+                if (m == VodMenu.SUBTITLES) org.imdtv.iptvtv.ui.MenuItem(mark(textOff) + androidx.compose.ui.res.stringResource(R.string.vod_osd_subs_off), req(textOff)) {
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, true).build(); onClose()
+                }
+                var n = 0
+                tracks.groups.filter { it.type == type }.forEach { g ->
+                    for (i in 0 until g.length) {
+                        if (!g.isTrackSupported(i)) continue
+                        n++
+                        val f = g.getTrackFormat(i)
+                        val on = g.isTrackSelected(i) && !textOff
+                        val lang = f.language?.takeIf { it != "und" }?.let { java.util.Locale(androidx.media3.common.util.Util.normalizeLanguageCode(it) ?: it).displayLanguage }
+                        val extra = if (type == androidx.media3.common.C.TRACK_TYPE_AUDIO) when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null } else null
+                        val label = listOfNotNull(lang ?: f.label ?: String.format(trackLabel, n), f.label?.takeIf { lang != null && it != lang }, extra).joinToString(" · ")
+                        org.imdtv.iptvtv.ui.MenuItem(mark(on) + label, req(on)) {
+                            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, false)
+                                .setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+                            onClose()
+                        }
+                    }
+                }
+            }
+            VodMenu.SETTINGS -> {
+                val speed = p.playbackParameters.speed
+                listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
+                    val on = kotlin.math.abs(speed - v) < .01f
+                    org.imdtv.iptvtv.ui.MenuItem(mark(on) + androidx.compose.ui.res.stringResource(R.string.vod_osd_speed, if (v == 1f) "1" else v.toString().trimEnd('0')), req(on)) {
+                        p.setPlaybackSpeed(v); onClose()
+                    }
+                }
+                val stats = pm.showStats.collectAsState().value
+                org.imdtv.iptvtv.ui.MenuItem(mark(stats) + androidx.compose.ui.res.stringResource(R.string.vod_osd_stats), Modifier) { pm.showStats.value = !stats; onClose() }
+            }
+        }
+    }
+}
 
 /** One press of rewind or fast forward on live TV. */
 /**
@@ -402,43 +503,6 @@ private fun PlayerClock(modifier: Modifier) {
     // No backing, as the guide's ping; the shadow keeps it readable on bright pictures.
     Text(clockTime(now), fontSize = 14.sp, color = Color.White, modifier = modifier.padding(horizontal = 14.dp, vertical = 4.dp),
         style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 6f)))
-}
-
-/** Moves the controller's bottom bar (cog, time) and time bar into the TV-safe area; the dark backdrop stays full-screen. */
-private fun insetControls(view: PlayerView) {
-    val d = view.resources.displayMetrics.density
-    val side = (48 * d).toInt(); val bottom = (27 * d).toInt()
-    listOf(androidx.media3.ui.R.id.exo_bottom_bar, androidx.media3.ui.R.id.exo_progress).forEach { id ->
-        view.findViewById<android.view.View>(id)?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            leftMargin += side; rightMargin += side; bottomMargin += bottom
-        }
-    }
-}
-
-/** When the controls hide with focus on one of their buttons (subtitles, cog), Android drops focus and the D-pad goes
- *  nowhere; hand it back to the player view so the next key shows the controls again. */
-fun keepFocusWhenControlsHide(view: PlayerView) {
-    view.isFocusable = true
-    view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
-        if (v != android.view.View.VISIBLE && !view.isFocused) view.requestFocus()
-    })
-}
-
-
-
-/** OK presses [skip] while it's offered and the controls are hidden: the view keeps the focus, which the D-pad needs to bring the controls back. */
-private class VodPlayerView(context: android.content.Context, private val skip: () -> (() -> Unit)?) : PlayerView(context) {
-    private var swallowUp = false
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER || event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
-        if (ok && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            swallowUp = false
-            // At the end the player shows its controls by itself (focus on replay): OK still takes the button.
-            if (!isControllerFullyVisible || player?.playbackState == androidx.media3.common.Player.STATE_ENDED) skip()?.let { it(); swallowUp = true; return true }
-        }
-        if (ok && swallowUp) { if (event.action == android.view.KeyEvent.ACTION_UP) swallowUp = false; return true }
-        return super.dispatchKeyEvent(event)
-    }
 }
 
 /** Playback › Match frame rate (#100): full screen sets the display mode to the stream's rate. It stays when full screen closes

@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ per scorrere</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Indietro rispetto alla diretta: %1$s</string>
+    <string name="vod_osd_restart">Ricomincia</string>
+    <string name="vod_osd_back10">Indietro 10 s</string>
+    <string name="vod_osd_fwd30">Avanti 30 s</string>
+    <string name="vod_osd_next">Episodio successivo</string>
+    <string name="vod_osd_audio">Audio</string>
+    <string name="vod_osd_subtitles">Sottotitoli</string>
+    <string name="vod_osd_sources">Fonti</string>
+    <string name="vod_osd_settings">Impostazioni</string>
+    <string name="vod_osd_ends">Finisce alle %1$s</string>
+    <string name="vod_osd_up_next">PROSSIMO · TRA %1$s</string>
+    <string name="vod_osd_play_now">Scegli ▶| per guardarlo ora</string>
+    <string name="vod_osd_subs_off">No</string>
+    <string name="vod_osd_speed">Velocità %1$s×</string>
+    <string name="vod_osd_stats">Statistiche</string>
+    <string name="vod_osd_track">Traccia %1$d</string>
+    <string name="vod_osd_kicker_series">SERIE · STAGIONE %1$d</string>
+    <string name="vod_osd_kicker_show">SERIE</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>

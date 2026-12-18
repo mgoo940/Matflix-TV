@@ -421,6 +421,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         audioOnlyRetried = false
         applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
         player.playWhenReady = true
+        player.setPlaybackSpeed(1f) // a movie's speed (its controls' Settings) isn't the next title's
         this.vod = vod
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
         this.url = url

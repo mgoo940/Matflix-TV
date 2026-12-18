@@ -502,8 +502,21 @@ class MainActivity : ComponentActivity() {
                                 val after = remember(url) { vod.nextAfter(url) }
                                 if (after == null) null else org.imdtv.iptvtv.ui.NextUp(url, auto, onStay = { vod.stayOn(url) }, onPlay = {
                                     vod.playNext(url, pressed = true)?.let { (item, ep) -> app.retitlePlayer(getString(org.imdtv.iptvtv.R.string.vod_episode_title, item.name, ep.season, ep.number)) }
-                                })
+                                }, label = "S${after.season}:E${after.number}" + after.title.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty())
                             },
+                            // Movies/series: the controls' title block (what plays, from the title's page); recordings and catch-up show their title only.
+                            vodInfo = vod.nowPlaying.collectAsState().value?.takeIf { !p.live && it.url == app.player.playingUrl.collectAsState().value }?.let { np ->
+                                val item = np.item
+                                val ep = np.episode
+                                org.imdtv.iptvtv.ui.vod.VodOsdInfo(item?.name ?: p.title,
+                                    kicker = when { item == null -> null; ep != null -> getString(org.imdtv.iptvtv.R.string.vod_osd_kicker_series, ep.season)
+                                        item.kind == org.imdtv.iptvtv.data.model.Kind.SERIES -> getString(org.imdtv.iptvtv.R.string.vod_osd_kicker_show); else -> getString(org.imdtv.iptvtv.R.string.vod_osd_kicker_movie) },
+                                    episode = ep?.let { "S${it.season}:E${it.number}" + it.title.takeIf { t -> t.isNotBlank() }?.let { t -> " · $t" }.orEmpty() },
+                                    meta = listOfNotNull(item?.year?.toString(), np.detail?.genre?.split(',', '/')?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+                                        item?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }).joinToString(" · ").ifEmpty { null })
+                            },
+                            onSources = vod.nowPlaying.collectAsState().value?.takeIf { !p.live && it.addon && it.url == app.player.playingUrl.collectAsState().value }
+                                ?.let { { vod.showSources(app.player.player.currentPosition) } },
                             // Plus and Retro show their categories with the guide already.
                             onCategories = { if (themeId in listOf(ThemeId.CELESTIAL_GLASS, ThemeId.TV_FRIEND, ThemeId.CELESTIAL_Q)) live.openRail = true
                                 if (themeId == ThemeId.CELESTIAL_Q) live.qHome = false; app.back() },

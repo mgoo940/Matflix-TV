@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ zum Spulen</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Hinter live: %1$s</string>
+    <string name="vod_osd_restart">Neustart</string>
+    <string name="vod_osd_back10">10 s zurück</string>
+    <string name="vod_osd_fwd30">30 s vor</string>
+    <string name="vod_osd_next">Nächste Folge</string>
+    <string name="vod_osd_audio">Audio</string>
+    <string name="vod_osd_subtitles">Untertitel</string>
+    <string name="vod_osd_sources">Quellen</string>
+    <string name="vod_osd_settings">Einstellungen</string>
+    <string name="vod_osd_ends">Endet um %1$s</string>
+    <string name="vod_osd_up_next">ALS NÄCHSTES · IN %1$s</string>
+    <string name="vod_osd_play_now">▶| wählen zum Abspielen</string>
+    <string name="vod_osd_subs_off">Aus</string>
+    <string name="vod_osd_speed">Tempo %1$s×</string>
+    <string name="vod_osd_stats">Statistiken für Nerds</string>
+    <string name="vod_osd_track">Spur %1$d</string>
+    <string name="vod_osd_kicker_series">SERIE · STAFFEL %1$d</string>
+    <string name="vod_osd_kicker_show">SERIE</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>

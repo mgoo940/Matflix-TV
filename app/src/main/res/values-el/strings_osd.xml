@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ για μετακίνηση</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Πίσω από το live: %1$s</string>
+    <string name="vod_osd_restart">Από την αρχή</string>
+    <string name="vod_osd_back10">Πίσω 10 δ</string>
+    <string name="vod_osd_fwd30">Μπροστά 30 δ</string>
+    <string name="vod_osd_next">Επόμενο επεισόδιο</string>
+    <string name="vod_osd_audio">Ήχος</string>
+    <string name="vod_osd_subtitles">Υπότιτλοι</string>
+    <string name="vod_osd_sources">Πηγές</string>
+    <string name="vod_osd_settings">Ρυθμίσεις</string>
+    <string name="vod_osd_ends">Τελειώνει στις %1$s</string>
+    <string name="vod_osd_up_next">ΕΠΟΜΕΝΟ · ΣΕ %1$s</string>
+    <string name="vod_osd_play_now">Επιλέξτε ▶| για αναπαραγωγή</string>
+    <string name="vod_osd_subs_off">Απενεργ.</string>
+    <string name="vod_osd_speed">Ταχύτητα %1$s×</string>
+    <string name="vod_osd_stats">Στατιστικά</string>
+    <string name="vod_osd_track">Κομμάτι %1$d</string>
+    <string name="vod_osd_kicker_series">ΣΕΙΡΑ · ΣΕΖΟΝ %1$d</string>
+    <string name="vod_osd_kicker_show">ΣΕΙΡΑ</string>
+    <string name="vod_osd_kicker_movie">ΤΑΙΝΙΑ</string>
 </resources>

@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ för att spola</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">Efter live: %1$s</string>
+    <string name="vod_osd_restart">Börja om</string>
+    <string name="vod_osd_back10">10 s bakåt</string>
+    <string name="vod_osd_fwd30">30 s framåt</string>
+    <string name="vod_osd_next">Nästa avsnitt</string>
+    <string name="vod_osd_audio">Ljud</string>
+    <string name="vod_osd_subtitles">Undertexter</string>
+    <string name="vod_osd_sources">Källor</string>
+    <string name="vod_osd_settings">Inställningar</string>
+    <string name="vod_osd_ends">Slutar %1$s</string>
+    <string name="vod_osd_up_next">HÄRNÄST · OM %1$s</string>
+    <string name="vod_osd_play_now">Välj ▶| för att spela nu</string>
+    <string name="vod_osd_subs_off">Av</string>
+    <string name="vod_osd_speed">Hastighet %1$s×</string>
+    <string name="vod_osd_stats">Statistik</string>
+    <string name="vod_osd_track">Spår %1$d</string>
+    <string name="vod_osd_kicker_series">SERIE · SÄSONG %1$d</string>
+    <string name="vod_osd_kicker_show">SERIE</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>

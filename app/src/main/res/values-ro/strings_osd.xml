@@ -17,4 +17,22 @@
     <string name="osd_seek_hint">◀ ▶ pentru derulare</string>
     <string name="osd_live">LIVE</string>
     <string name="osd_behind_live">În urma direct: %1$s</string>
+    <string name="vod_osd_restart">De la început</string>
+    <string name="vod_osd_back10">Înapoi 10 s</string>
+    <string name="vod_osd_fwd30">Înainte 30 s</string>
+    <string name="vod_osd_next">Episodul următor</string>
+    <string name="vod_osd_audio">Audio</string>
+    <string name="vod_osd_subtitles">Subtitrări</string>
+    <string name="vod_osd_sources">Surse</string>
+    <string name="vod_osd_settings">Setări</string>
+    <string name="vod_osd_ends">Se termină la %1$s</string>
+    <string name="vod_osd_up_next">URMEAZĂ · ÎN %1$s</string>
+    <string name="vod_osd_play_now">Alege ▶| pentru a reda</string>
+    <string name="vod_osd_subs_off">Oprite</string>
+    <string name="vod_osd_speed">Viteză %1$s×</string>
+    <string name="vod_osd_stats">Statistici</string>
+    <string name="vod_osd_track">Pista %1$d</string>
+    <string name="vod_osd_kicker_series">SERIAL · SEZONUL %1$d</string>
+    <string name="vod_osd_kicker_show">SERIAL</string>
+    <string name="vod_osd_kicker_movie">FILM</string>
 </resources>
