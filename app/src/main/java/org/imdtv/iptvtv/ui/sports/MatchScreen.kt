@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -74,7 +75,8 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /** Two stacked team cards (mock-match.png): name, badge and recent form · lineup on a pitch · competition, where to watch and subs. */
 @Composable
-fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity) -> Unit, onFind: () -> Unit = {}) {
+fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity) -> Unit, onFind: () -> Unit = {},
+                /** A sports add-on's event: its streams (the app's stream list). */ onAddon: (org.imdtv.iptvtv.data.sports.AddonEvent) -> Unit = {}) {
     val colors = LocalTheme.current.colors
     LaunchedEffect(game.id) { vm.pollMatch(game) }
     val spoilerFree = vm.settings.collectAsState().value.spoilerFree
@@ -82,6 +84,8 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     val failed by vm.matchFailed.collectAsState()
     val strip by live.strip.collectAsState()
     val watch by produceState(emptyList<OnTv>(), game.id) { value = vm.whereToWatch(game, strip) }
+    // The sports add-ons' events for it (Settings › Addons), after the guide's channels; asked on their own so the guide's show first.
+    val fromAddons by produceState(emptyList<org.imdtv.iptvtv.data.sports.AddonEvent>(), game.id) { value = vm.addonStreams(game) }
     val firstWatch = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val m = fetched?.value
     val g = m?.game ?: if (spoilerFree) game.spoilerFree() else game
@@ -104,6 +108,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                         listOf(watch.take(split), watch.drop(split)).filterIndexed { r, it -> r == 0 || it.isNotEmpty() }.forEachIndexed { r, line ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 line.forEachIndexed { i, tv -> WatchCard(tv, if (r == 0 && i == 0) Modifier.focusRequester(firstWatch) else Modifier) { onFull(tv.ch) } }
+                                if (r == 0) fromAddons.forEach { e -> AddonWatchCard(e) { onAddon(e) } }
                                 if (r == 0) FindCard(if (watch.isEmpty()) Modifier.focusRequester(firstWatch) else Modifier, onFind)
                             }
                         }
@@ -290,6 +295,17 @@ private fun WatchCard(tv: OnTv, modifier: Modifier, onWatch: () -> Unit) = Focus
     Row(Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (now) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B3B)))
         Text(tv.ch.name + if (now) "" else "  " + clockTime(tv.p.start), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            color = if (f) colors.onFocus else Color.White, maxLines = 1)
+    }
+}
+
+/** A sports add-on's event: the add-on's name (red dot when live, else the start time); OK lists its streams. */
+@Composable
+private fun AddonWatchCard(e: org.imdtv.iptvtv.data.sports.AddonEvent, onWatch: () -> Unit) = FocusBox(onWatch, Modifier.testTag("addonWatch")) { f ->
+    val colors = LocalTheme.current.colors
+    Row(Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (e.live) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B3B)))
+        Text(e.addon.filter { it.isLetterOrDigit() || it == ' ' || it == '.' }.trim() + if (e.live || e.start == null) "" else "  " + clockTime(e.start), fontSize = 13.sp, fontWeight = FontWeight.Medium,
             color = if (f) colors.onFocus else Color.White, maxLines = 1)
     }
 }

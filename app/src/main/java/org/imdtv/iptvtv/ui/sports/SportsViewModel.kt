@@ -202,6 +202,14 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun onTv(g: Game, strip: List<String>): OnTv? = whereToWatch(g, strip).firstOrNull()
 
+    /**
+     * The sports add-ons' events showing [g] (Settings › Addons), for the match page's Where to watch row after the guide's
+     * channels. Separate from [whereToWatch]: the TV guide's matching is unchanged, and a slow or failing add-on shows nothing.
+     */
+    suspend fun addonStreams(g: Game): List<org.imdtv.iptvtv.data.sports.AddonEvent> = if (over(g)) emptyList() else
+        try { c.addonSports.streamsFor(g) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { android.util.Log.w("SportsHub", "add-on events failed: ${e.javaClass.simpleName}"); emptyList() }
+
     /** A failed search counts as no hits, but a cancelled one stops the lookup: caching it as "no channel" hid games for 5 min. */
     private inline fun <T> searchOrEmpty(block: () -> List<T>): List<T> =
         try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }

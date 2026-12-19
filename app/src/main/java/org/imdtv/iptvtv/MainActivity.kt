@@ -472,7 +472,9 @@ class MainActivity : ComponentActivity() {
                         }
                         // SportsHub (#26): one Glass layout for every theme for now; full size where the theme has no top nav.
                         Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, { org.imdtv.iptvtv.ui.live.AppTopBar(settings, liveNav, pingMs) }, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) }, colPreview = qSide)
-                        is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full, onFind = { searchVm.query.value = ""; app.openSearch() })
+                        is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full, onFind = { searchVm.query.value = ""; app.openSearch() },
+                            // A sports add-on's event: its streams in the stream list, then full screen as a movie (the guide's channel isn't touched).
+                            onAddon = { e -> live.player.stop(); vod.play(e.play, null, "", 0, e.name) { app.playFullScreen(e.name, live = false) } })
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
                             // Network shares (smb://) need the app's own player; another app plays a title when chosen (Playback › External player).
                             if (settings.externalPlayer && !url.startsWith("smb://")) vod.play(url, top.item, episode, startMs, title, external = title)

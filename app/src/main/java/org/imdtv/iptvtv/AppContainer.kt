@@ -55,6 +55,8 @@ class AppContainer(context: Context) {
             device = android.provider.Settings.Secure.getString(appContext.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: android.os.Build.MODEL,
         ) { settings.settings.first().recordTo == org.imdtv.iptvtv.recording.RecStorage.SERVER }
     }
+    /** SportsHub's add-on streams: the sports add-ons' live and upcoming lists (never the TV guide). */
+    val addonSports by lazy { org.imdtv.iptvtv.data.sports.AddonSports(addonClient, { addons.enabledNow() }) }
     val onlineSubtitles by lazy { org.imdtv.iptvtv.data.source.OnlineSubtitles(http, appContext.cacheDir) }
     val prefs: DataStore<Preferences> by lazy { settingsStore(appContext) }
 
