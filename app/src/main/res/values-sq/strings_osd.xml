@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Episodet</string>
     <string name="vod_osd_now_playing">Po luhet</string>
     <string name="vod_osd_episode_n">Episodi %1$d</string>
+    <string name="vod_osd_sub_delay">Vonesa e titrave: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ e ndryshon për këtë video</string>
 </resources>

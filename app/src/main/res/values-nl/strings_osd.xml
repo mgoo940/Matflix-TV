@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Afleveringen</string>
     <string name="vod_osd_now_playing">Speelt nu</string>
     <string name="vod_osd_episode_n">Aflevering %1$d</string>
+    <string name="vod_osd_sub_delay">Vertraging ondertitels: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ wijzigt het voor deze video</string>
 </resources>

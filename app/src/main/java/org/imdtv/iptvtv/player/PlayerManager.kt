@@ -111,6 +111,13 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
                 allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
             ) { out += StreamAspectVideoRenderer(context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs,
                 enableDecoderFallback, eventHandler, eventListener) }
+            // Subtitle delay (Settings › Subtitles, and the movie controls' Subtitles menu for one title).
+            override fun buildTextRenderers(context: Context, output: androidx.media3.exoplayer.text.TextOutput, outputLooper: Looper,
+                                            extensionRendererMode: Int, out: ArrayList<Renderer>) {
+                val own = ArrayList<Renderer>()
+                super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, own)
+                own.forEach { out += DelayedTextRenderer(it) { subtitleDelayMs.toLong() } }
+            }
             // One delay per stream (taken at flush, i.e. start or seek): changed mid-stream, the renderer won't let the clock go back.
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
                 super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { sink ->
@@ -163,16 +170,40 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     }
 
     private var subtitlesOn = false
+    private var subtitleAuto = SubAuto.NEVER
     private var liveSubtitlesOn = false
     private var subtitleLanguage = java.util.Locale.getDefault().language
+    /** "Only for foreign-language audio": decided once per title, when its tracks are known (a later pick by hand stays). */
+    private var foreignDecided = false
+
+    /** Subtitle delay now (ms; + = later), read on the playback thread; each title starts from [defaultSubtitleDelayMs]. */
+    @Volatile var subtitleDelayMs = 0
+        private set
+    /** Settings › Subtitles › Delay. */
+    var defaultSubtitleDelayMs = 0
+        set(v) { if (subtitleDelayMs == field) subtitleDelayMs = v; field = v }
+    /** The movie controls' Subtitles menu: this title only. Applies at once (a seek to here re-reads the subtitles). */
+    fun setTitleSubtitleDelay(ms: Int) {
+        subtitleDelayMs = ms.coerceIn(-10_000, 10_000)
+        if (player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
+    }
+
+    /** Settings › Appearance › Subtitles: how they look, in every player. Applies at once. */
+    var subtitleLook = SubtitleLook()
+        set(v) { field = v; view?.subtitleView?.applyLook(v, subtitlesLifted) }
+    /** The player's controls show: subtitles sit above them. */
+    var subtitlesLifted = false
+        set(v) { if (v != field) { field = v; view?.subtitleView?.applyLook(subtitleLook, v) } }
 
     /** Playback › Preferred audio language (movies and series); null = the file's own default track. Applies now and after. */
     var audioLanguage: String? = "en"
         set(v) { field = v; applySubtitles(player) }
 
     /** The Subtitles setting; [language] null = the TV's language. Applies now and to every title played after. */
-    fun setSubtitles(on: Boolean, language: String?, liveOn: Boolean = false) {
-        subtitlesOn = on
+    fun setSubtitles(auto: SubAuto, language: String?, liveOn: Boolean = false) {
+        subtitleAuto = auto
+        subtitlesOn = auto != SubAuto.NEVER
+        foreignDecided = false
         liveSubtitlesOn = liveOn
         subtitleLanguage = language ?: java.util.Locale.getDefault().language
         applySubtitles(player)
@@ -186,6 +217,18 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
             else if (liveSubtitlesOn) liveSubtitleParams(p.trackSelectionParameters, subtitleLanguage)
             else liveOffParams(p.trackSelectionParameters)
     }
+    /** "Only for foreign-language audio": subtitles stay on when the audio playing isn't in the subtitle language, else go off. */
+    private fun foreignSubtitles(tracks: Tracks) {
+        if (!vod || subtitleAuto != SubAuto.FOREIGN || foreignDecided) return
+        val audio = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
+        foreignDecided = true
+        val lang = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
+            ?.let { androidx.media3.common.util.Util.normalizeLanguageCode(it) } ?: return
+        if (lang == "und") return
+        val same = lang.substringBefore('-') == subtitleLanguage.substringBefore('-')
+        if (same) player.trackSelectionParameters = subtitleParams(player.trackSelectionParameters, false, subtitleLanguage)
+    }
+
     /** The stream loaded now is a movie/episode (else live). */
     private var vod = false
 
@@ -255,6 +298,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
 
             override fun onTracksChanged(tracks: Tracks) {
                 readFormats()
+                foreignSubtitles(tracks)
                 // #100 Rich: an HDHomeRun channel through Dispatcharr started with sound only. Media3 reads a TS stream's
                 // programme table once, and the tuner's first one listed no video; reconnecting once gets the full one.
                 if (!vod && !audioOnlyRetried && audioOnly(tracks)) {
@@ -422,6 +466,8 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
         player.playWhenReady = true
         player.setPlaybackSpeed(1f) // a movie's speed (its controls' Settings) isn't the next title's
+        subtitleDelayMs = defaultSubtitleDelayMs // the controls' delay was for that title only
+        foreignDecided = false
         this.vod = vod
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
         this.url = url
@@ -867,6 +913,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
     fun playRecording(location: String, startMs: Long, headers: Map<String, String> = emptyMap()) {
         fallback = null; clipMs = 0; channelDelayMs = null
         serverTarget = null
+        subtitleDelayMs = defaultSubtitleDelayMs; foreignDecided = false
         handler.removeCallbacks(retry)
         resolving?.cancel()
         retries = 0
@@ -913,6 +960,7 @@ class PlayerManager(private val context: Context, val tile: String? = null) {
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
         this.view = view
+        view.subtitleView?.applyLook(subtitleLook, subtitlesLifted)
         view.keepScreenOn = player.isPlaying
     }
 

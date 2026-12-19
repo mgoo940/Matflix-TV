@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,6 +114,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var vodSeek by remember { mutableStateOf(0) }
     // A series: the Episodes panel beside the picture (the controls' Episodes button); Back closes it.
     var episodesOpen by remember { mutableStateOf(false) }
+    // Subtitles sit above the controls while they show (movies and live), back down once they close.
+    LaunchedEffect(osd, overlay) { player.subtitlesLifted = osd || overlay }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { player.subtitlesLifted = false } }
     BackHandler(enabled = episodesOpen) { episodesOpen = false }
     BackHandler(enabled = overlay || osd) { overlay = false; osd = false }
     LaunchedEffect(overlay, osd, lastKey, menuOpen, stopRecAsk, osdBusy, vodMenu, episodesOpen) {
@@ -413,6 +417,16 @@ private fun VodMenuSheet(m: VodMenu, pm: PlayerManager, onClose: () -> Unit) {
             VodMenu.AUDIO, VodMenu.SUBTITLES -> {
                 val type = if (m == VodMenu.AUDIO) androidx.media3.common.C.TRACK_TYPE_AUDIO else androidx.media3.common.C.TRACK_TYPE_TEXT
                 val textOff = m == VodMenu.SUBTITLES && (p.trackSelectionParameters.disabledTrackTypes.contains(type) || tracks.groups.none { it.type == type && it.isSelected })
+                // Subtitle delay for this video (Left/Right, 0.1 s); the next one starts from the setting again.
+                if (m == VodMenu.SUBTITLES) {
+                    var delay by remember { mutableStateOf(pm.subtitleDelayMs) }
+                    val delayText = androidx.compose.ui.res.stringResource(R.string.vod_osd_sub_delay, org.imdtv.iptvtv.player.delayLabel(delay))
+                    org.imdtv.iptvtv.ui.MenuItem("     $delayText   ◀ ▶", Modifier.onPreviewKeyEvent { e ->
+                        val dir = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+                        if (dir != 0 && e.type == KeyEventType.KeyDown) { pm.setTitleSubtitleDelay(delay + dir * 100); delay = pm.subtitleDelayMs }
+                        dir != 0
+                    }.testTag("vodSubDelay"), note = "     " + androidx.compose.ui.res.stringResource(R.string.vod_osd_sub_delay_hint)) {}
+                }
                 if (m == VodMenu.SUBTITLES) org.imdtv.iptvtv.ui.MenuItem(mark(textOff) + androidx.compose.ui.res.stringResource(R.string.vod_osd_subs_off), req(textOff)) {
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, true).build(); onClose()
                 }

@@ -165,6 +165,16 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
     private val subtitlesOn = booleanPreferencesKey("subtitles_on")
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
+    private val subAuto = stringPreferencesKey("sub_auto")
+    private val subSize = intPreferencesKey("sub_size")
+    private val subDelayMs = intPreferencesKey("sub_delay_ms")
+    private val subColor = stringPreferencesKey("sub_color")
+    private val subBgOpacity = intPreferencesKey("sub_bg_opacity")
+    private val subEdge = stringPreferencesKey("sub_edge")
+    private val subPosition = intPreferencesKey("sub_position")
+    private val subBold = booleanPreferencesKey("sub_bold")
+    private val subFont = stringPreferencesKey("sub_font")
+    private val subFileStyle = booleanPreferencesKey("sub_file_style")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
     private val recordTo = stringPreferencesKey("record_to")
@@ -320,7 +330,13 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
-            subtitleLanguage = this[subtitleLanguage],
+            // "tv" = the TV's language (chosen); nothing saved = English.
+            subtitleLanguage = this[subtitleLanguage].let { if (it == "tv") null else it ?: d.subtitleLanguage },
+            // The old on/off carries over (on = always, off = never); a new install starts with "for foreign-language audio".
+            subAuto = this[subAuto] ?: this[subtitlesOn]?.let { if (it) "ALWAYS" else "NEVER" } ?: d.subAuto,
+            subSize = this[subSize] ?: d.subSize, subDelayMs = this[subDelayMs] ?: d.subDelayMs, subColor = this[subColor] ?: d.subColor,
+            subBgOpacity = this[subBgOpacity] ?: d.subBgOpacity, subEdge = this[subEdge] ?: d.subEdge, subPosition = this[subPosition] ?: d.subPosition,
+            subBold = this[subBold] ?: d.subBold, subFont = this[subFont] ?: d.subFont, subFileStyle = this[subFileStyle] ?: d.subFileStyle,
             backupFolder = this[backupFolder],
             recordingOn = this[recordingOn] ?: d.recordingOn,
             recordTo = org.imdtv.iptvtv.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
@@ -450,10 +466,13 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[timeshiftMinutes] = s.timeshiftMinutes
         this[multiPip] = s.multiPip
         this[autoplayNext] = s.autoplayNext; this[externalPlayer] = s.externalPlayer
-        this[subtitlesOn] = s.subtitlesOn
+        this[subtitlesOn] = s.subAuto == "ALWAYS"
+        this[subAuto] = s.subAuto; this[subSize] = s.subSize; this[subDelayMs] = s.subDelayMs; this[subColor] = s.subColor
+        this[subBgOpacity] = s.subBgOpacity; this[subEdge] = s.subEdge; this[subPosition] = s.subPosition; this[subBold] = s.subBold
+        this[subFont] = s.subFont; this[subFileStyle] = s.subFileStyle
         this[guideRows] = s.guideRows
         this[multiLineGuide] = s.multiLineGuide
-        s.subtitleLanguage?.let { this[subtitleLanguage] = it } ?: remove(subtitleLanguage)
+        this[subtitleLanguage] = s.subtitleLanguage ?: "tv"
         s.backupFolder?.let { this[backupFolder] = it } ?: remove(backupFolder)
         s.lastLiveChannelId?.let { this[lastChannel] = it } ?: remove(lastChannel)
         s.lastLiveEntryKey?.let { this[lastEntry] = it } ?: remove(lastEntry)

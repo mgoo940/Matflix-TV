@@ -3,6 +3,7 @@ package org.imdtv.iptvtv.ui.settings
 import org.imdtv.iptvtv.data.settings.encodeDpadKeys
 import androidx.compose.ui.draw.alpha
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.settings.subtitleLook
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.data.settings.AppSettings
@@ -11,6 +12,10 @@ import org.imdtv.iptvtv.ui.theme.themeBackground
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -293,7 +298,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     }
                     SettingsGroup.HOME -> HomeSettingsRows(vm, first)
                     SettingsGroup.TOP_MENU -> TopMenuRows(vm, first)
-                    SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD), vm, rowsFocus, openers) { park(); page = it }
+                    SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD, ChannelPage.SUBTITLES), vm, rowsFocus, openers) { park(); page = it }
                     SettingsGroup.BEHAVIOUR -> {
                         SwitchRow(stringResource(R.string.set_b_last_channel), stringResource(R.string.set_b_last_channel_expl), s.lastChannelOnStart, first) { on ->
                             vm.update { it.copy(lastChannelOnStart = on) }
@@ -353,20 +358,27 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     }
 }
 
-/** Playback › Subtitles: movies & series (with their language) and live TV. */
+/**
+ * Appearance › Subtitles (also Playback › Subtitles): a live preview at the top, when they turn on and in which language, live TV,
+ * the online subtitle account, then their look (size, colour, box, edge, position, bold, font), the delay, the file's own styling
+ * and Reset. Every change shows in the preview and in the player at once.
+ */
 @Composable
 fun SubtitleRows(vm: SettingsViewModel, first: FocusRequester) {
     val s by vm.settings.collectAsState()
-    SwitchRow(stringResource(R.string.set_b_movies_series), stringResource(R.string.set_b_movies_series_expl), s.subtitlesOn, Modifier.focusRequester(first)) { on ->
-        vm.update { it.copy(subtitlesOn = on) }
+    val d = AppSettings()
+    SubtitlePreview(s.subtitleLook())
+    val auto = runCatching { org.imdtv.iptvtv.player.SubAuto.valueOf(s.subAuto) }.getOrDefault(org.imdtv.iptvtv.player.SubAuto.FOREIGN)
+    ChoiceRow(stringResource(R.string.set_b_sub_auto), stringResource(R.string.set_b_sub_auto_expl), org.imdtv.iptvtv.player.SubAuto.entries.toList(), auto,
+        { stringResource(when (it) { org.imdtv.iptvtv.player.SubAuto.NEVER -> R.string.set_b_sub_auto_never; org.imdtv.iptvtv.player.SubAuto.FOREIGN -> R.string.set_b_sub_auto_foreign
+            org.imdtv.iptvtv.player.SubAuto.ALWAYS -> R.string.set_b_sub_auto_always }) }, Modifier.focusRequester(first), default = org.imdtv.iptvtv.player.SubAuto.FOREIGN) { a ->
+        vm.update { it.copy(subAuto = a.name) }
     }
-    if (s.subtitlesOn) {
-        val tv = java.util.Locale.getDefault().displayLanguage
-        ChoiceRow(stringResource(R.string.set_b_movies_series_lang), stringResource(R.string.set_b_movies_series_lang_expl),
-            listOf<String?>(null) + org.imdtv.iptvtv.data.settings.SUBTITLE_LANGUAGES.sortedBy { java.util.Locale(it).displayLanguage },
-            s.subtitleLanguage, { c -> c?.let { java.util.Locale(it).displayLanguage } ?: stringResource(R.string.set_b_tv_language, tv) }, default = AppSettings().subtitleLanguage) { l ->
-            vm.update { it.copy(subtitleLanguage = l) }
-        }
+    val tv = java.util.Locale.getDefault().displayLanguage
+    ChoiceRow(stringResource(R.string.set_b_movies_series_lang), stringResource(R.string.set_b_movies_series_lang_expl),
+        listOf<String?>("en", null) + org.imdtv.iptvtv.data.settings.SUBTITLE_LANGUAGES.filter { it != "en" }.sortedBy { java.util.Locale(it).displayLanguage },
+        s.subtitleLanguage, { c -> c?.let { java.util.Locale(it).displayLanguage } ?: stringResource(R.string.set_b_tv_language, tv) }, default = d.subtitleLanguage) { l ->
+        vm.update { it.copy(subtitleLanguage = l) }
     }
     SwitchRow(stringResource(R.string.set_b_live_tv), stringResource(R.string.set_b_live_tv_expl), s.liveSubtitlesOn) { on ->
         vm.update { it.copy(liveSubtitlesOn = on) }
@@ -381,6 +393,87 @@ fun SubtitleRows(vm: SettingsViewModel, first: FocusRequester) {
         EditRow(stringResource(R.string.set_b_online_subs_key), stringResource(R.string.set_b_online_subs_key_expl),
             if (s.onlineSubsKey.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", s.onlineSubsKey, secret = true) { k ->
             vm.update { it.copy(onlineSubsKey = k.trim()) }
+        }
+    }
+    SettingsHeading(R.string.set_b_sub_h_look)
+    StepperRow(stringResource(R.string.set_b_sub_size), stringResource(R.string.set_b_sub_size_expl), (50..200 step 10).toList(), s.subSize, { "$it%" }) { v -> vm.update { it.copy(subSize = v) } }
+    val colors = org.imdtv.iptvtv.player.SubColor.entries
+    SwatchChoiceRow(stringResource(R.string.set_b_sub_color), stringResource(R.string.set_b_sub_color_expl), colors,
+        runCatching { org.imdtv.iptvtv.player.SubColor.valueOf(s.subColor) }.getOrDefault(org.imdtv.iptvtv.player.SubColor.WHITE), { colorName(it) },
+        swatch = { Color(it.argb) }) { c -> vm.update { it.copy(subColor = c.name) } }
+    StepperRow(stringResource(R.string.set_b_sub_bg), stringResource(R.string.set_b_sub_bg_expl), (0..100 step 10).toList(), s.subBgOpacity, { "$it%" }) { v -> vm.update { it.copy(subBgOpacity = v) } }
+    ChoiceRow(stringResource(R.string.set_b_sub_edge), stringResource(R.string.set_b_sub_edge_expl), org.imdtv.iptvtv.player.SubEdge.entries.toList(),
+        runCatching { org.imdtv.iptvtv.player.SubEdge.valueOf(s.subEdge) }.getOrDefault(org.imdtv.iptvtv.player.SubEdge.OUTLINE),
+        { stringResource(when (it) { org.imdtv.iptvtv.player.SubEdge.NONE -> R.string.set_b_sub_edge_none; org.imdtv.iptvtv.player.SubEdge.OUTLINE -> R.string.set_b_sub_edge_outline
+            org.imdtv.iptvtv.player.SubEdge.SHADOW -> R.string.set_b_sub_edge_shadow; org.imdtv.iptvtv.player.SubEdge.RAISED -> R.string.set_b_sub_edge_raised }) },
+        default = org.imdtv.iptvtv.player.SubEdge.OUTLINE) { e -> vm.update { it.copy(subEdge = e.name) } }
+    // From 4%: lower than that is outside the TV-safe area.
+    StepperRow(stringResource(R.string.set_b_sub_position), stringResource(R.string.set_b_sub_position_expl), (4..40 step 2).toList(), s.subPosition, { "$it%" }) { v -> vm.update { it.copy(subPosition = v) } }
+    SwitchRow(stringResource(R.string.set_b_sub_bold), stringResource(R.string.set_b_sub_bold_expl), s.subBold) { on -> vm.update { it.copy(subBold = on) } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val defaultFont = stringResource(R.string.set_b_sub_font_default)
+    SwatchChoiceRow(stringResource(R.string.set_b_sub_font), stringResource(R.string.set_b_sub_font_expl), org.imdtv.iptvtv.player.SubFont.entries,
+        runCatching { org.imdtv.iptvtv.player.SubFont.valueOf(s.subFont) }.getOrDefault(org.imdtv.iptvtv.player.SubFont.DEFAULT), { if (it == org.imdtv.iptvtv.player.SubFont.DEFAULT) defaultFont else it.label },
+        font = { f -> androidx.compose.ui.text.font.FontFamily(org.imdtv.iptvtv.player.subtitleTypeface(ctx, f, false)) }) { f -> vm.update { it.copy(subFont = f.name) } }
+    StepperRow(stringResource(R.string.set_b_sub_delay), stringResource(R.string.set_b_sub_delay_expl), (-100..100).map { it * 100 }, s.subDelayMs,
+        { org.imdtv.iptvtv.player.delayLabel(it) }) { v -> vm.update { it.copy(subDelayMs = v) } }
+    SwitchRow(stringResource(R.string.set_b_sub_file_style), stringResource(R.string.set_b_sub_file_style_expl), s.subFileStyle) { on -> vm.update { it.copy(subFileStyle = on) } }
+    val resetDone = stringResource(R.string.set_b_sub_reset_done)
+    SettingRow(stringResource(R.string.set_b_sub_reset), stringResource(R.string.set_b_sub_reset_expl), null) {
+        vm.update { it.copy(subSize = d.subSize, subColor = d.subColor, subBgOpacity = d.subBgOpacity, subEdge = d.subEdge, subPosition = d.subPosition,
+            subBold = d.subBold, subFont = d.subFont, subDelayMs = d.subDelayMs, subFileStyle = d.subFileStyle) }
+        vm.notice(resetDone)
+    }
+}
+
+@Composable
+private fun colorName(c: org.imdtv.iptvtv.player.SubColor) = stringResource(when (c) {
+    org.imdtv.iptvtv.player.SubColor.WHITE -> R.string.set_b_sub_c_white; org.imdtv.iptvtv.player.SubColor.YELLOW -> R.string.set_b_sub_c_yellow
+    org.imdtv.iptvtv.player.SubColor.CYAN -> R.string.set_b_sub_c_cyan; org.imdtv.iptvtv.player.SubColor.GREEN -> R.string.set_b_sub_c_green
+    org.imdtv.iptvtv.player.SubColor.ORANGE -> R.string.set_b_sub_c_orange; org.imdtv.iptvtv.player.SubColor.PINK -> R.string.set_b_sub_c_pink
+})
+
+/**
+ * The subtitles' look on a dark picture, drawn by the player's own subtitle view with the same settings, so it is exactly what
+ * a film shows (16:9, so size and position match full screen in proportion).
+ */
+@Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+fun SubtitlePreview(look: org.imdtv.iptvtv.player.SubtitleLook, modifier: Modifier = Modifier) {
+    val text = stringResource(R.string.set_b_sub_preview)
+    androidx.compose.foundation.layout.Box(modifier.padding(bottom = 6.dp).fillMaxWidth(.62f).aspectRatio(16f / 9).clip(RoundedCornerShape(10.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF3B4A5A), Color(0xFF1B2430), Color(0xFF2C2218)))).testTag("subtitlePreview")) {
+        androidx.compose.ui.viewinterop.AndroidView(factory = { c -> androidx.media3.ui.SubtitleView(c) }, modifier = Modifier.fillMaxSize(), update = { v ->
+            v.applyLookCompat(look)
+            v.setCues(listOf(androidx.media3.common.text.Cue.Builder().setText(text).build()))
+        })
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun androidx.media3.ui.SubtitleView.applyLookCompat(look: org.imdtv.iptvtv.player.SubtitleLook) = with(org.imdtv.iptvtv.player.SubtitleLookApply) { apply(look) }
+
+/**
+ * A choice whose list shows each option with a colour swatch ([swatch]) or in its own font ([font]), the current one ticked.
+ * Same row and list as [ChoiceRow]; OK opens the list, OK on an option picks it.
+ */
+@Composable
+fun <T> SwatchChoiceRow(title: String, explanation: String, options: List<T>, current: T, label: @Composable (T) -> String,
+                        swatch: ((T) -> Color)? = null, font: ((T) -> androidx.compose.ui.text.font.FontFamily)? = null, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SettingRow(title, explanation, label(current) + "  ▾") { open = true }
+    if (open) org.imdtv.iptvtv.ui.MenuFrame(title, onDismiss = { open = false }) { first ->
+        options.forEach { o ->
+            org.imdtv.iptvtv.ui.FocusBox(onClick = { open = false; if (o != current) onPick(o) }, modifier = if (o == current) Modifier.focusRequester(first) else Modifier) { f ->
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (f) Color.White else Color.Transparent)
+                    .padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val fg = if (f) Color.Black else Color.White
+                    Text(if (o == current) "✓" else "", fontSize = 15.sp, color = fg, modifier = Modifier.width(22.dp))
+                    swatch?.let { c -> androidx.compose.foundation.layout.Box(Modifier.padding(end = 10.dp).size(18.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(c(o)).border(1.dp, Color(0x66000000), androidx.compose.foundation.shape.CircleShape)) }
+                    Text(label(o), fontSize = 15.sp, color = fg, fontFamily = font?.invoke(o))
+                }
+            }
         }
     }
 }

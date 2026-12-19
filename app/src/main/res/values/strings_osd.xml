@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Episodes</string>
     <string name="vod_osd_now_playing">Now playing</string>
     <string name="vod_osd_episode_n">Episode %1$d</string>
+    <string name="vod_osd_sub_delay">Subtitle delay: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ changes it for this video</string>
 </resources>

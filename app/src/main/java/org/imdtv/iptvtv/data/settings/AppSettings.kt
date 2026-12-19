@@ -282,8 +282,23 @@ data class AppSettings(
     val externalPlayer: Boolean = false,
     /** Movies and series start with subtitles in [subtitleLanguage] when the file has that language. */
     val subtitlesOn: Boolean = false,
-    /** ISO 639-1 code; null = the TV's language. */
-    val subtitleLanguage: String? = null,
+    /** ISO 639-1 code; null = the TV's language. English unless chosen (English first). */
+    val subtitleLanguage: String? = "en",
+    // Settings › Appearance › Subtitles (player/SubtitleLook.kt). subAuto replaces subtitlesOn (on = ALWAYS, off = NEVER, kept in sync).
+    /** Turn on subtitles automatically: NEVER / FOREIGN (when the audio isn't in [subtitleLanguage]) / ALWAYS. */
+    val subAuto: String = "FOREIGN",
+    val subSize: Int = 100,
+    /** Delay (ms, + = later): each title starts with it; the movie controls change it for one title. */
+    val subDelayMs: Int = 0,
+    val subColor: String = "WHITE",
+    val subBgOpacity: Int = 60,
+    val subEdge: String = "OUTLINE",
+    /** Position: % of the picture's height from the bottom. */
+    val subPosition: Int = 8,
+    val subBold: Boolean = false,
+    val subFont: String = "DEFAULT",
+    /** Use the subtitle file's own styling (ASS/SSA colours, fonts and sizes). */
+    val subFileStyle: Boolean = false,
     /** Folder backups are saved to (absolute path; needs all files access). Null = Downloads. Not backed up: per box. */
     val backupFolder: String? = null,
     val recordingOn: Boolean = false,
@@ -523,3 +538,11 @@ enum class DateFormat(val pattern: String, val code: String) {
     /** For backups read by older versions, which only knew month-first or not. */
     val monthFirst get() = this == MD || this == MDY || this == MON_D
 }
+
+/** Appearance › Subtitles as the player's [org.imdtv.iptvtv.player.SubtitleLook]. */
+fun AppSettings.subtitleLook() = org.imdtv.iptvtv.player.SubtitleLook(
+    sizePct = subSize, color = runCatching { org.imdtv.iptvtv.player.SubColor.valueOf(subColor) }.getOrDefault(org.imdtv.iptvtv.player.SubColor.WHITE),
+    bgPct = subBgOpacity, edge = runCatching { org.imdtv.iptvtv.player.SubEdge.valueOf(subEdge) }.getOrDefault(org.imdtv.iptvtv.player.SubEdge.OUTLINE),
+    positionPct = subPosition, bold = subBold, font = runCatching { org.imdtv.iptvtv.player.SubFont.valueOf(subFont) }.getOrDefault(org.imdtv.iptvtv.player.SubFont.DEFAULT),
+    fileStyle = subFileStyle,
+)

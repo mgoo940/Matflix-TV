@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Episodios</string>
     <string name="vod_osd_now_playing">Reproduciendo</string>
     <string name="vod_osd_episode_n">Episodio %1$d</string>
+    <string name="vod_osd_sub_delay">Retraso de subtítulos: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ lo cambia para este vídeo</string>
 </resources>

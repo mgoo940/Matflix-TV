@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Episoade</string>
     <string name="vod_osd_now_playing">Se redă acum</string>
     <string name="vod_osd_episode_n">Episodul %1$d</string>
+    <string name="vod_osd_sub_delay">Întârziere subtitrări: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ o schimbă pentru acest video</string>
 </resources>

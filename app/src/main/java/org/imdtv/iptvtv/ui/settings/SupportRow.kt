@@ -62,6 +62,7 @@ fun AboutRows(first: Modifier) {
     VersionRow(first)
     QrRow(stringResource(R.string.set_b_source), stringResource(R.string.set_b_source_expl), SITE_LABEL, R.drawable.site_qr, SITE_LABEL)
     SettingRow(stringResource(R.string.set_b_licence), stringResource(R.string.set_b_licence_expl), "GPL-3.0") {}
+    FontsRow()
     SendLogsRow()
 }
 
@@ -225,5 +226,23 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
             else -> stringResource(R.string.set_b_log_preparing)
         }, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(first)) { onClose() }
+    }
+}
+
+/** The subtitle fonts built into the app: each one's name and copyright, from its licence (SIL Open Font License 1.1, in assets/licenses). */
+@Composable
+private fun FontsRow() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    SettingRow(stringResource(R.string.set_b_fonts), stringResource(R.string.set_b_fonts_expl), "OFL 1.1") { open = true }
+    if (open) org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.set_b_fonts), onDismiss = { open = false }) { first ->
+        listOf("Poppins" to "poppins", "Roboto" to "roboto", "Roboto Mono" to "robotomono", "Montserrat" to "montserrat", "Open Sans" to "opensans", "Lato" to "lato")
+            .forEachIndexed { i, (name, file) ->
+                val copyright = remember(file) {
+                    runCatching { context.assets.open("licenses/font_$file.txt").bufferedReader().useLines { l -> l.firstOrNull { it.startsWith("Copyright") } } }.getOrNull()
+                }
+                org.imdtv.iptvtv.ui.MenuItem(name, if (i == 0) androidx.compose.ui.Modifier.focusRequester(first) else androidx.compose.ui.Modifier,
+                    note = listOfNotNull(copyright, "SIL Open Font License 1.1").joinToString(" · ")) {}
+            }
     }
 }

@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Επεισόδια</string>
     <string name="vod_osd_now_playing">Παίζει τώρα</string>
     <string name="vod_osd_episode_n">Επεισόδιο %1$d</string>
+    <string name="vod_osd_sub_delay">Καθυστέρηση υπότιτλων: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ την αλλάζει για αυτό το βίντεο</string>
 </resources>

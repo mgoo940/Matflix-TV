@@ -113,7 +113,7 @@ class BackupTest {
     @Test fun roundTripKeepsEverything() = runTest {
         val a = env()
         val p = a.customise()
-        a.settings.update { it.copy(lastLiveChannelId = 99, subtitlesOn = true, subtitleLanguage = "fr") }
+        a.settings.update { it.copy(lastLiveChannelId = 99, subtitlesOn = true, subAuto = "ALWAYS", subSize = 140, subtitleLanguage = "fr") }
         val json = encodeBackup(a.backup.create())
 
         val b = env()
@@ -126,6 +126,7 @@ class BackupTest {
         assertEquals(a.snapshot(p), b.snapshot(q.id))
         assertEquals(null, b.settings.settings.first().lastLiveChannelId)
         assertEquals(true, b.settings.settings.first().subtitlesOn)
+        assertEquals("ALWAYS", b.settings.settings.first().subAuto); assertEquals(140, b.settings.settings.first().subSize)
         assertEquals("fr", b.settings.settings.first().subtitleLanguage)
         assertEquals(0, result.skipped)
         assertTrue(result.applied > 0)

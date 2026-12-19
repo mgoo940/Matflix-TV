@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Folgen</string>
     <string name="vod_osd_now_playing">Läuft gerade</string>
     <string name="vod_osd_episode_n">Folge %1$d</string>
+    <string name="vod_osd_sub_delay">Untertitel-Verzögerung: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ ändert sie für dieses Video</string>
 </resources>

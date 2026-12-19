@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Épisodes</string>
     <string name="vod_osd_now_playing">En cours</string>
     <string name="vod_osd_episode_n">Épisode %1$d</string>
+    <string name="vod_osd_sub_delay">Décalage des sous-titres : %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ le change pour cette vidéo</string>
 </resources>

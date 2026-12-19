@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Avsnitt</string>
     <string name="vod_osd_now_playing">Spelas nu</string>
     <string name="vod_osd_episode_n">Avsnitt %1$d</string>
+    <string name="vod_osd_sub_delay">Fördröjning: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ ändrar den för denna video</string>
 </resources>

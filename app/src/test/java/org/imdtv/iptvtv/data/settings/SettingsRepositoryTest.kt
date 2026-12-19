@@ -30,7 +30,7 @@ class SettingsRepositoryTest {
 
     @Test fun updateRoundTripsEveryField() = runTest {
         val s = AppSettings(ThemeId.CELESTIAL_GLASS, true, AudioDecoder.HARDWARE, false, false, true, 24, true, false, 14, 0, 42L, true)
-            .copy(logoSize = LogoSize.LARGE, multiPip = true, timeshiftMinutes = 30, subtitlesOn = true, subtitleLanguage = "fr", zapLeftRight = true, backToFullScreen = true, showChannelNumbers = false, themeDark = true, clock24h = false, playerClock = PlayerClock.LIVE, liveSubtitlesOn = true, headerSize = HeaderSize.SMALL, previewFade = false, topMenu = listOf(org.imdtv.iptvtv.data.settings.TopMenuEntry("SETTINGS", "Setup", true), org.imdtv.iptvtv.data.settings.TopMenuEntry("LIVE")), brandLogoScale = 1.5f, showLiveIndicator = false, brandLogoPath = "/data/brand_logo/logo_1.png", brandLogoUrl = "https://e.com/l.png", heroLogoScale = 1.5f, heroTitleScale = .75f, vodTwoRows = true,
+            .copy(logoSize = LogoSize.LARGE, multiPip = true, timeshiftMinutes = 30, subtitlesOn = true, subAuto = "ALWAYS", subtitleLanguage = "fr", zapLeftRight = true, backToFullScreen = true, showChannelNumbers = false, themeDark = true, clock24h = false, playerClock = PlayerClock.LIVE, liveSubtitlesOn = true, headerSize = HeaderSize.SMALL, previewFade = false, topMenu = listOf(org.imdtv.iptvtv.data.settings.TopMenuEntry("SETTINGS", "Setup", true), org.imdtv.iptvtv.data.settings.TopMenuEntry("LIVE")), brandLogoScale = 1.5f, showLiveIndicator = false, brandLogoPath = "/data/brand_logo/logo_1.png", brandLogoUrl = "https://e.com/l.png", heroLogoScale = 1.5f, heroTitleScale = .75f, vodTwoRows = true,
                 showDate = false, themeLooks = mapOf("CELESTIAL_GLASS" to "TEAL;true;7;MEDIUM;false"), guidesOff = setOf("https://g/ie1.xml.gz"), wideGuideNames = true, dpadKeys = "LEFT=GUIDE")
         repo.update { s }
         assertEquals(s, repo.settings.first())
@@ -215,5 +215,20 @@ class SettingsRepositoryTest {
         assertEquals(s, repo.settings.first())
         repo.update { it.copy(startEarlyMin = 7, endLateMin = 99) }
         repo.settings.first().let { assertEquals(2, it.startEarlyMin); assertEquals(5, it.endLateMin) }
+    }
+
+    @Test fun oldSubtitlesOnCarriesOverAndNewInstallsStartForForeignAudioInEnglish() = runTest {
+        assertEquals("FOREIGN", repo.settings.first().subAuto)
+        assertEquals("en", repo.settings.first().subtitleLanguage)
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("subtitles_on")] = true }
+        assertEquals("ALWAYS", SettingsRepository(prefs).settings.first().subAuto)
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("subtitles_on")] = false }
+        assertEquals("NEVER", SettingsRepository(prefs).settings.first().subAuto)
+        // The TV's language, chosen, stays chosen (not English).
+        repo.update { it.copy(subtitleLanguage = null, subAuto = "ALWAYS", subSize = 150, subColor = "YELLOW", subFont = "LATO", subDelayMs = -300) }
+        SettingsRepository(prefs).settings.first().let {
+            assertEquals(null, it.subtitleLanguage); assertEquals("ALWAYS", it.subAuto); assertEquals(150, it.subSize)
+            assertEquals("YELLOW", it.subColor); assertEquals("LATO", it.subFont); assertEquals(-300, it.subDelayMs)
+        }
     }
 }

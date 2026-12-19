@@ -38,4 +38,6 @@
     <string name="vod_osd_episodes">Odcinki</string>
     <string name="vod_osd_now_playing">Teraz odtwarzany</string>
     <string name="vod_osd_episode_n">Odcinek %1$d</string>
+    <string name="vod_osd_sub_delay">Opóźnienie napisów: %1$s</string>
+    <string name="vod_osd_sub_delay_hint">◀ ▶ zmienia je dla tego wideo</string>
 </resources>

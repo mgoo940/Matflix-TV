@@ -187,7 +187,7 @@ class PlayerManagerTest {
 
     @Test
     fun newTitleDropsManualChoice() {
-        manager.setSubtitles(true, null)
+        manager.setSubtitles(SubAuto.ALWAYS, null)
         manager.player.trackSelectionParameters = withTextOverride(manager.player.trackSelectionParameters)
         manager.play("http://x/2.mkv", null, vod = true)
         assertTrue(manager.player.trackSelectionParameters.overrides.keys.none { it.type == TEXT })
@@ -208,17 +208,28 @@ class PlayerManagerTest {
     }
 
     @Test
+    fun aTitlesSubtitleDelayIsForThatTitleOnly() {
+        manager.defaultSubtitleDelayMs = 500
+        manager.play("http://x/a.mkv", null, vod = true)
+        assertEquals(500, manager.subtitleDelayMs)
+        manager.setTitleSubtitleDelay(-1_200)
+        assertEquals(-1_200, manager.subtitleDelayMs)
+        manager.play("http://x/b.mkv", null, vod = true)
+        assertEquals("the next title starts from the setting", 500, manager.subtitleDelayMs)
+    }
+
+    @Test
     fun decoderSwapKeepsSetting() {
         manager.play("http://x/film.mkv", null, vod = true)
         manager.stop() // idle: the decoder change rebuilds the player now
-        manager.setSubtitles(true, "es")
+        manager.setSubtitles(SubAuto.ALWAYS, "es")
         manager.setAudioDecoder(AudioDecoder.HARDWARE)
         assertEquals(listOf("es"), manager.player.trackSelectionParameters.preferredTextLanguages)
     }
 
     @Test
     fun liveIgnoresTheSubtitlesSetting() {
-        manager.setSubtitles(true, "fr")
+        manager.setSubtitles(SubAuto.ALWAYS, "fr")
         manager.play("http://x/live.ts", null) // live: no vod flag
         // Live TV subtitles off: no text track at all, not even forced or TV-language ones (users, 2026-11-18).
         assertTrue(TEXT in manager.player.trackSelectionParameters.disabledTrackTypes)

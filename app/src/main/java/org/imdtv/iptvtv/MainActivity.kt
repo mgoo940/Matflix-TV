@@ -63,6 +63,7 @@ import org.imdtv.iptvtv.ui.live.PlusGuideScreen
 import org.imdtv.iptvtv.ui.retro.RetroMenuScreen
 import org.imdtv.iptvtv.ui.retro.RetroGuideScreen
 import org.imdtv.iptvtv.data.settings.ThemeId
+import org.imdtv.iptvtv.data.settings.subtitleLook
 import org.imdtv.iptvtv.ui.live.LiveViewModel
 import org.imdtv.iptvtv.ui.vod.VodDetailScreen
 import org.imdtv.iptvtv.ui.vod.VodHomeScreen
@@ -109,8 +110,13 @@ class MainActivity : ComponentActivity() {
                 .collect { (delay, buffer) -> app.player.audioDelayMs = delay; app.player.setBufferSeconds(buffer) }
         }
         lifecycleScope.launch {
-            (application as IptvApp).container.settings.settings.map { Triple(it.subtitlesOn, it.subtitleLanguage, it.liveSubtitlesOn) }.distinctUntilChanged()
-                .collect { (on, language, live) -> app.player.setSubtitles(on, language, live) }
+            (application as IptvApp).container.settings.settings.map { Triple(it.subAuto, it.subtitleLanguage, it.liveSubtitlesOn) }.distinctUntilChanged()
+                .collect { (auto, language, live) -> app.player.setSubtitles(runCatching { org.imdtv.iptvtv.player.SubAuto.valueOf(auto) }.getOrDefault(org.imdtv.iptvtv.player.SubAuto.NEVER), language, live) }
+        }
+        lifecycleScope.launch {
+            // Appearance › Subtitles: the look (every player, at once) and the delay each title starts with.
+            (application as IptvApp).container.settings.settings.map { it.subtitleLook() to it.subDelayMs }.distinctUntilChanged()
+                .collect { (look, delay) -> app.player.subtitleLook = look; app.player.defaultSubtitleDelayMs = delay }
         }
         lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.audioLanguage }.distinctUntilChanged()
