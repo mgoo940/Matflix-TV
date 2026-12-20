@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Klasörü aç</string>
     <string name="set_b_no_folders">Burada klasör yok</string>
     <string name="set_b_no_folders_files">Burada klasör veya yedek dosyası yok</string>
-    <string name="set_b_source">Kaynak</string>
-    <string name="set_b_source_expl">Kaynak kodu</string>
     <string name="set_b_licence">Lisans</string>
     <string name="set_b_licence_expl">Özgür ve açık kaynaklı yazılım</string>
     <string name="set_b_version">Sürüm</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">Android TV için IMD TV. Güncellemeleri denetlemek için OK\'a basın</string>
     <string name="set_b_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edin</string>
     <string name="set_b_latest">En son sürüme sahipsiniz</string>
-    <string name="set_b_qr_for">%1$s için QR kodu</string>
-    <string name="set_b_scan_visit">Telefonunuzla tarayın veya şu adresi ziyaret edin\n%1$s</string>
     <string name="set_b_close">Kapat</string>
     <string name="set_b_send_logs">Günlükleri gönder</string>
     <string name="set_b_send_logs_expl">Bu uygulamanın günlüğünü telefonunuzdan destek ekibine gönderin</string>

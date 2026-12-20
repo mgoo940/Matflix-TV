@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Abrir pasta</string>
     <string name="set_b_no_folders">Sem pastas aqui</string>
     <string name="set_b_no_folders_files">Sem pastas nem ficheiros de cópia aqui</string>
-    <string name="set_b_source">Código-fonte</string>
-    <string name="set_b_source_expl">O código-fonte</string>
     <string name="set_b_licence">Licença</string>
     <string name="set_b_licence_expl">Software livre e de código aberto</string>
     <string name="set_b_version">Versão</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV para Android TV. Prima OK para procurar atualizações</string>
     <string name="set_b_check_failed">Não foi possível procurar atualizações. Verifique a ligação</string>
     <string name="set_b_latest">Tem a versão mais recente</string>
-    <string name="set_b_qr_for">Código QR para %1$s</string>
-    <string name="set_b_scan_visit">Leia com o telemóvel ou visite\n%1$s</string>
     <string name="set_b_close">Fechar</string>
     <string name="set_b_send_logs">Enviar registos</string>
     <string name="set_b_send_logs_expl">Enviar o registo desta aplicação para o suporte a partir do telemóvel</string>

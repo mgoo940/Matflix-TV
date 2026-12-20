@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Hap dosjen</string>
     <string name="set_b_no_folders">Këtu nuk ka dosje</string>
     <string name="set_b_no_folders_files">Këtu nuk ka dosje ose skedarë kopjesh</string>
-    <string name="set_b_source">Burimi</string>
-    <string name="set_b_source_expl">Kodi burimor</string>
     <string name="set_b_licence">Licenca</string>
     <string name="set_b_licence_expl">Softuer i lirë dhe me burim të hapur</string>
     <string name="set_b_version">Versioni</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV për Android TV. Shtypni OK për të kontrolluar për përditësime</string>
     <string name="set_b_check_failed">Nuk u kontrollua për përditësime. Kontrolloni lidhjen</string>
     <string name="set_b_latest">Keni versionin më të fundit</string>
-    <string name="set_b_qr_for">Kodi QR për %1$s</string>
-    <string name="set_b_scan_visit">Skanojeni me telefon, ose vizitoni\n%1$s</string>
     <string name="set_b_close">Mbyll</string>
     <string name="set_b_send_logs">Dërgo regjistrat</string>
     <string name="set_b_send_logs_expl">Dërgoni regjistrin e aplikacionit te mbështetja nga telefoni</string>

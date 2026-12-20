@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Öppna mapp</string>
     <string name="set_b_no_folders">Inga mappar här</string>
     <string name="set_b_no_folders_files">Inga mappar eller säkerhetskopior här</string>
-    <string name="set_b_source">Källkod</string>
-    <string name="set_b_source_expl">Källkoden</string>
     <string name="set_b_licence">Licens</string>
     <string name="set_b_licence_expl">Fri programvara med öppen källkod</string>
     <string name="set_b_version">Version</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV för Android TV. Tryck på OK för att söka efter uppdateringar</string>
     <string name="set_b_check_failed">Kunde inte söka efter uppdateringar. Kontrollera anslutningen</string>
     <string name="set_b_latest">Du har den senaste versionen</string>
-    <string name="set_b_qr_for">QR-kod för %1$s</string>
-    <string name="set_b_scan_visit">Skanna med mobilen, eller besök\n%1$s</string>
     <string name="set_b_close">Stäng</string>
     <string name="set_b_send_logs">Skicka loggar</string>
     <string name="set_b_send_logs_expl">Skicka appens logg till support från mobilen</string>

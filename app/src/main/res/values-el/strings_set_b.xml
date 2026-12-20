@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Άνοιγμα φακέλου</string>
     <string name="set_b_no_folders">Κανένας φάκελος εδώ</string>
     <string name="set_b_no_folders_files">Κανένας φάκελος ή αρχείο αντιγράφου εδώ</string>
-    <string name="set_b_source">Πηγαίος κώδικας</string>
-    <string name="set_b_source_expl">Ο πηγαίος κώδικας</string>
     <string name="set_b_licence">Άδεια</string>
     <string name="set_b_licence_expl">Ελεύθερο λογισμικό ανοιχτού κώδικα</string>
     <string name="set_b_version">Έκδοση</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV για Android TV. Πατήστε OK για έλεγχο ενημερώσεων</string>
     <string name="set_b_check_failed">Αδυναμία ελέγχου ενημερώσεων. Ελέγξτε τη σύνδεσή σας</string>
     <string name="set_b_latest">Έχετε την πιο πρόσφατη έκδοση</string>
-    <string name="set_b_qr_for">Κωδικός QR για %1$s</string>
-    <string name="set_b_scan_visit">Σαρώστε με το κινητό ή επισκεφθείτε\n%1$s</string>
     <string name="set_b_close">Κλείσιμο</string>
     <string name="set_b_send_logs">Αποστολή αρχείων καταγραφής</string>
     <string name="set_b_send_logs_expl">Αποστολή του αρχείου καταγραφής της εφαρμογής στην υποστήριξη από το κινητό</string>

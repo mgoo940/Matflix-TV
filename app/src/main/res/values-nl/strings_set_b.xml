@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Map openen</string>
     <string name="set_b_no_folders">Hier zijn geen mappen</string>
     <string name="set_b_no_folders_files">Hier zijn geen mappen of back-upbestanden</string>
-    <string name="set_b_source">Broncode</string>
-    <string name="set_b_source_expl">De broncode</string>
     <string name="set_b_licence">Licentie</string>
     <string name="set_b_licence_expl">Vrije en open-sourcesoftware</string>
     <string name="set_b_version">Versie</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV voor Android TV. Druk op OK om te controleren op updates</string>
     <string name="set_b_check_failed">Kon niet controleren op updates. Controleer je verbinding</string>
     <string name="set_b_latest">Je hebt de nieuwste versie</string>
-    <string name="set_b_qr_for">QR-code voor %1$s</string>
-    <string name="set_b_scan_visit">Scan met je telefoon, of ga naar\n%1$s</string>
     <string name="set_b_close">Sluiten</string>
     <string name="set_b_send_logs">Logs versturen</string>
     <string name="set_b_send_logs_expl">Stuur het logbestand van deze app vanaf je telefoon naar support</string>

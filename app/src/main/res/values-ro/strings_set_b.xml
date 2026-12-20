@@ -200,8 +200,6 @@
     <string name="set_b_open_folder">Deschide folderul</string>
     <string name="set_b_no_folders">Niciun folder aici</string>
     <string name="set_b_no_folders_files">Niciun folder sau fișier de backup aici</string>
-    <string name="set_b_source">Sursă</string>
-    <string name="set_b_source_expl">Codul sursă</string>
     <string name="set_b_licence">Licență</string>
     <string name="set_b_licence_expl">Software liber și open source</string>
     <string name="set_b_version">Versiune</string>
@@ -209,8 +207,6 @@
     <string name="set_b_version_check">IMD TV pentru Android TV. Apasă OK pentru a căuta actualizări</string>
     <string name="set_b_check_failed">Nu s-au putut căuta actualizări. Verifică conexiunea</string>
     <string name="set_b_latest">Ai cea mai recentă versiune</string>
-    <string name="set_b_qr_for">Cod QR pentru %1$s</string>
-    <string name="set_b_scan_visit">Scanează cu telefonul sau vizitează\n%1$s</string>
     <string name="set_b_close">Închide</string>
     <string name="set_b_send_logs">Trimite jurnale</string>
     <string name="set_b_send_logs_expl">Trimite jurnalul aplicației către suport de pe telefon</string>

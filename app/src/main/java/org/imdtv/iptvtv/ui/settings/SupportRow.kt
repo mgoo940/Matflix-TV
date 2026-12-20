@@ -41,7 +41,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,16 +50,11 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.ui.MenuFrame
 import org.imdtv.iptvtv.ui.MenuItem
 
-/** Source code: this fork's repository (its QR code, drawable/site_qr.png, is this address). */
-const val SITE_LABEL = "github.com/naijaping/imd-tv"
-const val SITE_URL = "https://$SITE_LABEL/"
-
-/** Settings › About: version, source, licence, and Send logs. */
+/** Settings › About: version, licence, fonts and Send logs. */
 @Composable
 fun AboutRows(first: Modifier) {
     SettingsHeading(R.string.app_name, top = false)
     VersionRow(first)
-    QrRow(stringResource(R.string.set_b_source), stringResource(R.string.set_b_source_expl), SITE_LABEL, R.drawable.site_qr, SITE_LABEL)
     SettingRow(stringResource(R.string.set_b_licence), stringResource(R.string.set_b_licence_expl), "GPL-3.0") {}
     FontsRow()
     SendLogsRow()
@@ -86,23 +80,6 @@ private fun VersionRow(first: Modifier) {
             checking = false
             result = if (!ok) msgCheckFailed else if (updater.available.value == null) msgLatest else null
         }
-    }
-}
-
-/** A row whose OK shows a QR code for [label] (a TV has no browser) with the address written out. Never prompts. */
-@Composable
-private fun QrRow(title: String, explanation: String, value: String?, qr: Int, label: String, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    SettingRow(title, explanation, value, modifier) { open = true }
-    if (open) MenuFrame(title, onDismiss = { open = false }) { first ->
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            // The QR is drawn at 1 px per module: scale without smoothing or phones can't read it.
-            Image(ImageBitmap.imageResource(qr), contentDescription = stringResource(R.string.set_b_qr_for, label), filterQuality = FilterQuality.None,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(12.dp).size(200.dp))
-        }
-        Text(stringResource(R.string.set_b_scan_visit, label), fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
-        MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(first)) { open = false }
     }
 }
 
