@@ -78,6 +78,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    val betterPostersStatus: StateFlow<org.imdtv.iptvtv.data.addons.BetterPostersStatus> =
+        c.betterPosters.state.map { it.status }.distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), c.betterPosters.state.value.status)
+
+    fun refreshBetterPosters() { viewModelScope.launch { c.betterPosters.refresh(force = true) } }
+
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch { c.settings.update(change) } }
 
     /** Settings › Home › Clear Continue watching: movies and episodes left part-way (finished ones still pick the next episode). */

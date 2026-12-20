@@ -191,6 +191,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val smbPassword = stringPreferencesKey("smb_password")
     private val tmdbKey = stringPreferencesKey("tmdb_key")
     private val onlineSubsKey = stringPreferencesKey("online_subs_key")
+    private val posterSource = stringPreferencesKey("poster_source")
 
     val settings: Flow<AppSettings> = prefs.data.map { it.toSettings() }.distinctUntilChanged()
 
@@ -355,6 +356,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             smbPassword = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[smbPassword]) ?: "",
             tmdbKey = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbKey]) ?: "",
             onlineSubsKey = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[onlineSubsKey]) ?: "",
+            posterSource = PosterSource.entries.find { it.name == this[posterSource] } ?: d.posterSource,
         ).clamped()
     }
 
@@ -501,6 +503,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[onlineSubsKey]).orEmpty() != s.onlineSubsKey) {
             this[onlineSubsKey] = org.imdtv.iptvtv.data.security.Secrets.encrypt(s.onlineSubsKey).orEmpty()
         }
+        this[posterSource] = s.posterSource.name
     }
 
     private companion object {

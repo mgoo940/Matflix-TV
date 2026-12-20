@@ -15,6 +15,7 @@ import org.imdtv.iptvtv.data.settings.HeaderSize
 import org.imdtv.iptvtv.data.settings.LastChannelOnStart
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.settings.PlayerClock
+import org.imdtv.iptvtv.data.settings.PosterSource
 import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 import org.imdtv.iptvtv.data.settings.withUserGuides
@@ -298,6 +299,7 @@ data class BSettings(
     val mergeAcross: Boolean = AppSettings().mergeAcross,
     val mergeBy: String = AppSettings().mergeBy.name,
     val lastChannelOnStartMode: String? = null,
+    val posterSource: String = AppSettings().posterSource.name,
 ) {
     fun toAppSettings(lastLiveChannelId: Long?): AppSettings {
         val d = AppSettings()
@@ -366,6 +368,7 @@ data class BSettings(
             playlistUpdateHours = playlistUpdateHours, serverUpdateHours = serverUpdateHours ?: playlistUpdateHours,
             sportsTab = sportsTab, vodTabs = vodTabs, vodAllOneList = vodAllOneList, spoilerFree = spoilerFree, okFullScreen = okFullScreen, sportsReminders = sportsReminders, matchFrameRate = matchFrameRate, homeLive = homeLive, homeVod = homeVod, nameGuideAuto = nameGuideAuto, sports = sports.toSet(), sportsSport = sportsSport, sportsLeagues = sportsLeagues.toSet(),
             sportsTeams = sportsTeams.toSet(), sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
+            posterSource = PosterSource.entries.find { it.name == posterSource } ?: d.posterSource,
         ).clamped()
     }
 
@@ -389,6 +392,7 @@ data class BSettings(
             sportsTab = s.sportsTab, vodTabs = s.vodTabs, vodAllOneList = s.vodAllOneList, spoilerFree = s.spoilerFree, okFullScreen = s.okFullScreen, sportsReminders = s.sportsReminders, matchFrameRate = s.matchFrameRate, homeLive = s.homeLive, homeVod = s.homeVod, nameGuideAuto = s.nameGuideAuto, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
             lastChannelOnStartMode = s.lastChannelOnStart.name,
+            posterSource = s.posterSource.name,
         )
     }
 }

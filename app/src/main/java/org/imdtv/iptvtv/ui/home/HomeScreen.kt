@@ -292,7 +292,8 @@ private fun heroArt(card: HomeCard, vod: VodViewModel): org.imdtv.iptvtv.ui.Hero
     is VodCard -> {
         LaunchedEffect(card.item.id) { vod.loadDetail(card.item) }
         val d = vod.details.collectAsState().value[card.item.detailKey]
-        val image = d?.backdrop ?: card.item.poster
+        val fallbackPoster = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(card.item, enabled = d?.backdrop == null)
+        val image = d?.backdrop ?: fallbackPoster
         org.imdtv.iptvtv.ui.HeroArt("${card.key}/$image", image, null, null, null)
     }
     is ChannelCard -> org.imdtv.iptvtv.ui.HeroArt("${card.key}/${card.now?.start}", card.now?.icon, card.ch, card.ch.shownName(), card.now?.title)
@@ -464,7 +465,7 @@ private fun CardPicture(card: HomeCard, poster: Boolean, logoOrder: List<org.imd
     when (card) {
         is VodCard -> {
             Text(card.item.name, fontSize = 12.sp, color = muted, maxLines = 3, modifier = Modifier.padding(8.dp))
-            card.item.poster?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            org.imdtv.iptvtv.ui.vod.VodPosterImage(card.item, null, Modifier.fillMaxSize())
         }
         is ChannelCard -> channelPicture(card.ch, if (card.logoOnly) null else card.now?.icon, logoOrder, w, h)
         is ProgrammeCard -> channelPicture(card.ch, card.p.icon, logoOrder, w, h)

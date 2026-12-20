@@ -250,4 +250,11 @@ class SettingsRepositoryTest {
         assertEquals(GuideChannelDisplay.NAME, SettingsRepository(prefs).settings.first().guideDisplay)
         assertEquals(GuideChannelDisplay.BOTH, repo.settings.first().resetAppearance().guideDisplay)
     }
+
+    @Test fun posterSourceDefaultsToBetterPostersAndPersists() = runTest {
+        assertEquals(PosterSource.BETTER_POSTERS, repo.settings.first().posterSource)
+        repo.update { it.copy(posterSource = PosterSource.PLAYLIST) }
+        assertEquals(PosterSource.PLAYLIST, SettingsRepository(prefs).settings.first().posterSource)
+        assertEquals(PosterSource.BETTER_POSTERS, repo.settings.first().resetAppearance().posterSource)
+    }
 }

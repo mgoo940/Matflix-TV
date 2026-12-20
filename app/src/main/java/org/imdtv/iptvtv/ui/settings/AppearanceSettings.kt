@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.DateFormat
 import org.imdtv.iptvtv.data.settings.guideRowChoices
@@ -166,12 +167,46 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     }
 }
 
-/** Appearance › Movies & Series: rows and its own title size. */
+/** Appearance › Movies & Series: rows, poster source and title size. */
 @Composable
 fun AppearanceVodRows(vm: SettingsViewModel, first: FocusRequester) {
     val s by vm.settings.collectAsState()
     ChoiceRow(stringResource(R.string.set_a_vod_rows), stringResource(R.string.set_a_vod_rows_expl), listOf(false, true), s.vodTwoRows, { if (it) stringResource(R.string.set_a_vod_rows_2) else stringResource(R.string.set_a_vod_rows_1) }, Modifier.focusRequester(first), default = AppSettings().vodTwoRows, onPick = { v -> vm.update { it.copy(vodTwoRows = v) } })
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_vod_expl), TitleSize.entries, s.vodTitleSize, { stringResource(it.labelRes) }, default = AppSettings().vodTitleSize, onPick = { v -> vm.update { it.copy(vodTitleSize = v) } })
+    PosterSourceSection(vm)
+}
+
+/** Settings › Appearance: Movie & Series Poster Source choice and live BetterPosters availability status. */
+@Composable
+fun PosterSourceSection(vm: SettingsViewModel) {
+    val s by vm.settings.collectAsState()
+    val status by vm.betterPostersStatus.collectAsState()
+    val colors = LocalTheme.current.colors
+    LaunchedEffect(Unit) { vm.refreshBetterPosters() }
+    ChoiceRow(
+        stringResource(R.string.set_a_poster_source),
+        stringResource(R.string.set_a_poster_source_expl),
+        org.imdtv.iptvtv.data.settings.PosterSource.entries,
+        s.posterSource,
+        { stringResource(it.labelRes) },
+        Modifier.testTag("poster_source_row"),
+        default = AppSettings().posterSource,
+        onPick = { v -> vm.update { it.copy(posterSource = v) } },
+    )
+    val (statusRes, dotColor) = when (status) {
+        org.imdtv.iptvtv.data.addons.BetterPostersStatus.DETECTED -> R.string.set_a_poster_status_detected to Color(0xFF4ADE80)
+        org.imdtv.iptvtv.data.addons.BetterPostersStatus.NOT_INSTALLED -> R.string.set_a_poster_status_not_installed to Color(0xFFFBBF24)
+        org.imdtv.iptvtv.data.addons.BetterPostersStatus.NOT_CONNECTED -> R.string.set_a_poster_status_not_connected to colors.muted
+        org.imdtv.iptvtv.data.addons.BetterPostersStatus.CHECKING -> R.string.set_a_poster_status_checking to colors.accent
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 6.dp).testTag("poster_source_status"),
+    ) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(dotColor))
+        Text(stringResource(statusRes), fontSize = 12.sp, color = colors.muted)
+    }
 }
 
 /** Appearance › Date and time. */

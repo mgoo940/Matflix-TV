@@ -418,4 +418,12 @@
     <string name="set_a_offset_minutes">Minutes</string>
     <string name="set_a_sources_yours">Your sources</string>
     <string name="set_a_sources_open">Open-source</string>
+    <string name="set_a_poster_source">Movie &amp; Series Poster Source</string>
+    <string name="set_a_poster_source_expl">Use BetterPosters from your connected Stremio account or your playlist\'s original artwork</string>
+    <string name="set_a_poster_source_betterposters">BetterPosters</string>
+    <string name="set_a_poster_source_playlist">Playlist</string>
+    <string name="set_a_poster_status_detected">BetterPosters detected</string>
+    <string name="set_a_poster_status_not_installed">BetterPosters not installed</string>
+    <string name="set_a_poster_status_not_connected">Stremio account not connected</string>
+    <string name="set_a_poster_status_checking">Checking Stremio add-ons…</string>
 </resources>

@@ -298,7 +298,10 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     }
                     SettingsGroup.HOME -> HomeSettingsRows(vm, first)
                     SettingsGroup.TOP_MENU -> TopMenuRows(vm, first)
-                    SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD, ChannelPage.SUBTITLES), vm, rowsFocus, openers) { park(); page = it }
+                    SettingsGroup.APPEARANCE -> {
+                        PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD, ChannelPage.SUBTITLES), vm, rowsFocus, openers) { park(); page = it }
+                        PosterSourceSection(vm)
+                    }
                     SettingsGroup.BEHAVIOUR -> {
                         ChoiceRow(stringResource(R.string.set_b_last_channel), stringResource(R.string.set_b_last_channel_expl),
                             org.imdtv.iptvtv.data.settings.LastChannelOnStart.entries, s.lastChannelOnStart,

@@ -47,6 +47,19 @@ class AppContainer(context: Context) {
     val addons by lazy { org.imdtv.iptvtv.data.addons.AddonRepository(prefs, addonClient, json) }
     /** The installed add-ons as one VOD source (details, streams, subtitles); never a playlist, so never the one in use. */
     val addonSource by lazy { org.imdtv.iptvtv.data.source.StremioSource(null, emptySet(), addonClient) { addons.enabledNow() } }
+    /** Automatic BetterPosters poster artwork prioritisation using the connected Stremio account's add-ons. */
+    val betterPosters by lazy {
+        org.imdtv.iptvtv.data.addons.BetterPostersRepository(
+            cacheDir = appContext.filesDir,
+            providerDao = db.providerDao(),
+            stremioAuth = stremioAuth,
+            addonClient = addonClient,
+            addonRepo = addons,
+            settings = settings,
+            json = json,
+            scope = background,
+        )
+    }
     val dispatcharr by lazy { org.imdtv.iptvtv.data.source.DispatcharrAuth(http, json) }
     val addonFavourites by lazy { org.imdtv.iptvtv.data.addons.AddonFavourites(prefs, json) }
     val dispatcharrDvr by lazy { org.imdtv.iptvtv.data.source.DispatcharrDvr(http, json) }

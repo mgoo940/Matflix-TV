@@ -129,6 +129,12 @@ enum class LogoSize(@StringRes val labelRes: Int, val scale: Float) { MEDIUM(R.s
 /** Settings › Channels › Channel display: what the TV guide's channel column shows. */
 enum class GuideChannelDisplay(@StringRes val labelRes: Int) { NAME(R.string.set_a_guide_display_name), LOGO(R.string.set_a_guide_display_logo), BOTH(R.string.set_a_guide_display_both) }
 
+/** Settings › Appearance › Movie & Series Poster Source: BetterPosters (via Stremio) or original playlist artwork. */
+enum class PosterSource(@StringRes val labelRes: Int) {
+    BETTER_POSTERS(R.string.set_a_poster_source_betterposters),
+    PLAYLIST(R.string.set_a_poster_source_playlist),
+}
+
 /** An arrow key while live TV plays full screen (#21). */
 enum class Dpad { UP, DOWN, LEFT, RIGHT }
 
@@ -457,6 +463,8 @@ data class AppSettings(
     val bufferSeconds: Int = 0,
     /** The custom category or Favourites [lastLiveChannelId] was played from (#63); null = its own category. */
     val lastLiveEntryKey: String? = null,
+    /** Appearance › Movie & Series Poster Source: prioritise BetterPosters via Stremio or use original playlist posters. */
+    val posterSource: PosterSource = PosterSource.BETTER_POSTERS,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")
@@ -489,7 +497,7 @@ data class AppSettings(
             previewFade = d.previewFade, themeLooks = emptyMap(), multiLineGuide = d.multiLineGuide, wideGuideNames = d.wideGuideNames, markPlaying = d.markPlaying, showDateTime = d.showDateTime,
             showDate = d.showDate, datePlace = d.datePlace, clockFollowsDevice = d.clockFollowsDevice, dimTopMenu = d.dimTopMenu, menuDim = d.menuDim,
             heroProgress = d.heroProgress, clock24h = d.clock24h, playerClock = d.playerClock, epgTextSize = d.epgTextSize, cardCorners = d.cardCorners, guideLogoBackground = d.guideLogoBackground,
-            logoSize = d.logoSize, guideDisplay = d.guideDisplay, showLiveIndicator = d.showLiveIndicator, heroLogoScale = d.heroLogoScale, heroTitleScale = d.heroTitleScale, brandLogoScale = d.brandLogoScale, playlistInPlayer = d.playlistInPlayer, playlistInGuide = d.playlistInGuide, railDocked = d.railDocked, autoHideMenu = d.autoHideMenu, customColours = d.customColours, clock12Colon = d.clock12Colon, dateFormat = d.dateFormat)
+            logoSize = d.logoSize, guideDisplay = d.guideDisplay, showLiveIndicator = d.showLiveIndicator, heroLogoScale = d.heroLogoScale, heroTitleScale = d.heroTitleScale, brandLogoScale = d.brandLogoScale, playlistInPlayer = d.playlistInPlayer, playlistInGuide = d.playlistInGuide, railDocked = d.railDocked, autoHideMenu = d.autoHideMenu, customColours = d.customColours, clock12Colon = d.clock12Colon, dateFormat = d.dateFormat, posterSource = d.posterSource)
     }
 
     fun clamped() = copy(

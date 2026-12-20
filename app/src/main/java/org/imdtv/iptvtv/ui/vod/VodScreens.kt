@@ -221,7 +221,9 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, settings: org.i
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
         // The hero window (Home's): the title's backdrop, else its poster, faded into the background left and below.
-        val art = shownHero?.let { h -> (details[h.detailKey]?.backdrop ?: h.poster).let { img -> org.imdtv.iptvtv.ui.HeroArt("vod/${h.id}/$img", img, null, null, null) } }
+        val heroBackdrop = shownHero?.let { h -> details[h.detailKey]?.backdrop }
+        val heroFallbackPoster = rememberPreferredPoster(shownHero, enabled = heroBackdrop == null)
+        val art = shownHero?.let { h -> (heroBackdrop ?: heroFallbackPoster).let { img -> org.imdtv.iptvtv.ui.HeroArt("vod/${h.id}/$img", img, null, null, null) } }
         org.imdtv.iptvtv.ui.HeroMediaWindow(art, settings.logoOrder, container.playerManager, video = false, modifier = Modifier.align(Alignment.TopEnd))
         // Home's and the TV guide's top bar: branding logo, the menu, the time on its own at the right.
         org.imdtv.iptvtv.ui.live.AppTopBar(settings, nav, pingMs)
@@ -545,7 +547,7 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
         ) {
             if (item != null) {
                 Text(item.name, fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, modifier = Modifier.padding(7.dp))
-                if (item.poster != null) AsyncImage(item.poster, item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                VodPosterImage(item, item.name, Modifier.fillMaxSize())
                 if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(LocalTheme.current.colors.accent))
                 }
@@ -557,10 +559,27 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 }
 
 @Composable
-fun Backdrop(url: String?) {
+fun Backdrop(url: String?, fallbackUrl: String? = null, onPrimaryError: ((String) -> Unit)? = null) {
+    var primaryFailed by remember(url) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(700.dp, 410.dp)) {
-            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (fallbackUrl != null && (url == null || url != fallbackUrl)) {
+                AsyncImage(fallbackUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            if (url != null && !primaryFailed) {
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onError = {
+                        if (fallbackUrl != null && url != fallbackUrl) {
+                            primaryFailed = true
+                            onPrimaryError?.invoke(url)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to LocalTheme.current.colors.vodBg, .22f to LocalTheme.current.colors.vodBg.copy(alpha = .85f), .6f to LocalTheme.current.colors.vodBg.copy(alpha = .2f), 1f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to LocalTheme.current.colors.vodBg.copy(alpha = .6f), 1f to LocalTheme.current.colors.vodBg)))
         }
@@ -842,7 +861,13 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { org.imdtv.iptvtv.player.resolutionLabel(it) }
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        Backdrop(d?.backdrop ?: item.poster)
+        val bpRepo = LocalBetterPosters.current
+        val fallbackPoster = rememberPreferredPoster(item, enabled = d?.backdrop == null)
+        Backdrop(
+            url = d?.backdrop ?: fallbackPoster,
+            fallbackUrl = if (d?.backdrop == null) item.poster else null,
+            onPrimaryError = { failedUrl -> bpRepo?.markImageFailed(failedUrl) },
+        )
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = org.imdtv.iptvtv.ui.screenStartPadding, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, resolution = resolution)

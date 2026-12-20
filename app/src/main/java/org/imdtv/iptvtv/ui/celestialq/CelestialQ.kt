@@ -340,7 +340,10 @@ private fun QHome(live: LiveViewModel, vod: VodViewModel, nav: QNav, onOpen: (Vo
                 is ChannelEntity -> h.displayName(strip) to recentProgs[h.id]?.firstOrNull { it.start <= now && now < it.stop }?.let { p -> p.title + (p.desc?.let { "\n$it" } ?: "") }
                 else -> null to null
             }
-            if (h is VodItem) Box { HomeBackdrop(details[h.detailKey]?.backdrop ?: h.poster) }
+            val qHeroVod = h as? VodItem
+            val qHeroBackdrop = qHeroVod?.let { details[it.detailKey]?.backdrop }
+            val qHeroFallback = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(qHeroVod, enabled = qHeroVod != null && qHeroBackdrop == null)
+            if (qHeroVod != null) Box { HomeBackdrop(qHeroBackdrop ?: qHeroFallback) }
             Column(Modifier.padding(start = 20.dp, top = 40.dp).width(420.dp)) {
                 title?.let { Text(it, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 desc?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp)) }
