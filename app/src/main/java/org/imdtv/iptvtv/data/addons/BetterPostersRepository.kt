@@ -3,6 +3,7 @@ package org.imdtv.iptvtv.data.addons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -40,7 +42,7 @@ import org.imdtv.iptvtv.data.source.StremioAuth
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.coroutineContext
 
 /** Live connection / availability state shown under Settings › Appearance › Movie & Series Poster Source. */
 enum class BetterPostersStatus {
@@ -93,6 +95,8 @@ class BetterPostersRepository(
     private val scope: CoroutineScope,
     private val cinemetaManifestUrl: String = CINEMETA,
     private val now: () -> Long = System::currentTimeMillis,
+    private val discoveryRefreshMs: Long = DISCOVERY_TTL_MS,
+    private val discoveryRetryMs: Long = DISCOVERY_RETRY_MS,
 ) {
     private val cacheFile = File(cacheDir, CACHE_FILE_NAME)
     private val cacheLoaded = CompletableDeferred<Unit>()
@@ -105,16 +109,21 @@ class BetterPostersRepository(
     private val transientMisses = ConcurrentHashMap<String, Long>()
     private val failedImageUrls = ConcurrentHashMap<String, Long>()
 
-    private data class InFlight(val deferred: Deferred<String?>, val waiters: AtomicInteger = AtomicInteger(0))
-    private val inFlight = ConcurrentHashMap<String, InFlight>()
+    private class InFlight(val deferred: Deferred<String?>, var waiters: Int = 1)
+    private val inFlightLock = Any()
+    private val inFlight = HashMap<String, InFlight>()
 
     @Volatile private var activeAddon: StremioAddon? = null
     @Volatile private var cachedPosterFingerprint: String? = null
     @Volatile private var lastDiscoveryAt: Long = 0L
+    @Volatile private var lastDiscoveryFailed: Boolean = false
     @Volatile private var lastProviderSig: String = ""
     @Volatile private var latestProviders: List<ProviderEntity> = emptyList()
     @Volatile private var latestStandaloneAddons: List<StremioAddon> = emptyList()
     @Volatile private var saveJob: Job? = null
+    private val periodicLock = Any()
+    private var periodicDiscoveryJob: Job? = null
+    private var periodicIntervalMs: Long? = null
 
     private val _state = MutableStateFlow(BetterPostersState())
     val state: StateFlow<BetterPostersState> = _state.asStateFlow()
@@ -143,18 +152,19 @@ class BetterPostersRepository(
                     lastProviderSig = sig
                     discover(providers, standalone, force = true)
                 }
+                updatePeriodicDiscovery(providers, source)
             }
         }
     }
 
     /** Refreshes Stremio add-on discovery (e.g. when opening Settings › Appearance or after Stremio config changes). */
     suspend fun refresh(force: Boolean = false) {
-        if (!force && now() - lastDiscoveryAt < DISCOVERY_TTL_MS && activeAddon != null) return
+        if (!force && !isDiscoveryStale()) return
         val providers = runCatching { providerDao.all() }.getOrElse { latestProviders }
         val standalone = runCatching { addonRepo.enabledNow() }.getOrElse { latestStandaloneAddons }
         latestProviders = providers
         latestStandaloneAddons = standalone
-        discover(providers, standalone, force = true)
+        discover(providers, standalone, force = force)
     }
 
     /**
@@ -187,8 +197,8 @@ class BetterPostersRepository(
         val currentState = _state.value
         if (currentState.source != PosterSource.BETTER_POSTERS) return null
 
-        // Periodically refresh discovery if stale and a Stremio account is linked.
-        if (now() - lastDiscoveryAt > DISCOVERY_TTL_MS && hasConnectedStremio(latestProviders)) {
+        // Refresh discovery if stale and a Stremio account is linked (including after NOT_INSTALLED or prior failure).
+        if (isDiscoveryStale() && hasConnectedStremio(latestProviders)) {
             discover(latestProviders, latestStandaloneAddons, force = false)
         }
 
@@ -218,28 +228,31 @@ class BetterPostersRepository(
         val expectedFingerprint = _state.value.configFingerprint ?: return null
         val flightKey = "$expectedFingerprint|$matchKey"
 
-        // Reference-counted request deduplication: shared across simultaneous callers (e.g. 4K/FHD/HD variants)
-        // and automatically cancelled if all callers leave composition during rapid scrolling.
-        while (true) {
+        // Thread-safe reference-counted deduplication: LAZY start ensures no duplicate network job runs
+        // before registration succeeds, and completed/cancelled entries are always evicted on completion or lookup.
+        val entry = synchronized(inFlightLock) {
             val existing = inFlight[flightKey]
-            if (existing != null && existing.deferred.isActive) {
-                if (existing.waiters.incrementAndGet() > 0) {
-                    return awaitAndRelease(flightKey, existing)
-                }
-            }
-            val created = InFlight(
-                deferred = scope.async(Dispatchers.IO) {
-                    resolveUncached(addon, expectedFingerprint, kind, parsed, matchKey)
-                },
-                waiters = AtomicInteger(1),
-            )
-            val prev = inFlight.putIfAbsent(flightKey, created)
-            if (prev == null) {
-                return awaitAndRelease(flightKey, created)
+            if (existing != null && existing.deferred.isActive && existing.waiters > 0) {
+                existing.waiters++
+                existing
             } else {
-                created.deferred.cancel()
+                if (existing != null) inFlight.remove(flightKey)
+                val deferred = scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                    resolveUncached(addon, expectedFingerprint, kind, parsed, matchKey)
+                }
+                val created = InFlight(deferred, waiters = 1)
+                inFlight[flightKey] = created
+                deferred.invokeOnCompletion {
+                    synchronized(inFlightLock) {
+                        if (inFlight[flightKey] === created) {
+                            inFlight.remove(flightKey)
+                        }
+                    }
+                }
+                created
             }
         }
+        return awaitAndRelease(flightKey, entry)
     }
 
     /** Records a poster image URL that failed to download/decode so callers fall back immediately. */
@@ -249,13 +262,27 @@ class BetterPostersRepository(
         pruneFailedImages()
     }
 
+    internal fun inFlightCount(): Int = synchronized(inFlightLock) { inFlight.size }
+
     private suspend fun awaitAndRelease(key: String, entry: InFlight): String? {
         try {
+            entry.deferred.start()
             return entry.deferred.await()
+        } catch (e: CancellationException) {
+            if (!coroutineContext.isActive) throw e
+            return null
         } finally {
-            if (entry.waiters.decrementAndGet() <= 0) {
-                inFlight.remove(key, entry)
-                if (entry.deferred.isActive) entry.deferred.cancel()
+            val shouldCancel = synchronized(inFlightLock) {
+                entry.waiters--
+                if (entry.waiters <= 0) {
+                    if (inFlight[key] === entry) inFlight.remove(key)
+                    true
+                } else {
+                    false
+                }
+            }
+            if (shouldCancel && entry.deferred.isActive) {
+                entry.deferred.cancel()
             }
         }
     }
@@ -391,10 +418,51 @@ class BetterPostersRepository(
         return poster?.takeIf { TitleMatcher.isValidPosterUrl(it) }
     }
 
+    private fun isDiscoveryStale(): Boolean {
+        if (lastDiscoveryAt == 0L) return true
+        val interval = if (lastDiscoveryFailed) discoveryRetryMs else discoveryRefreshMs
+        return now() - lastDiscoveryAt >= interval
+    }
+
+    /**
+     * Maintains a single lightweight periodic discovery timer whenever a Stremio account is connected
+     * and BetterPosters is the selected poster source, including when BetterPosters was not yet installed
+     * or a prior discovery attempt failed.
+     */
+    private fun updatePeriodicDiscovery(providers: List<ProviderEntity>, source: PosterSource) {
+        val desiredInterval = if (source == PosterSource.BETTER_POSTERS && hasConnectedStremio(providers)) {
+            (if (lastDiscoveryFailed) discoveryRetryMs else discoveryRefreshMs).coerceAtLeast(10L)
+        } else {
+            null
+        }
+        synchronized(periodicLock) {
+            if (desiredInterval == null) {
+                periodicDiscoveryJob?.cancel()
+                periodicDiscoveryJob = null
+                periodicIntervalMs = null
+                return
+            }
+            if (periodicDiscoveryJob?.isActive == true && periodicIntervalMs == desiredInterval) return
+            periodicDiscoveryJob?.cancel()
+            periodicIntervalMs = desiredInterval
+            periodicDiscoveryJob = scope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    val waitMs = (if (lastDiscoveryFailed) discoveryRetryMs else discoveryRefreshMs).coerceAtLeast(10L)
+                    delay(waitMs)
+                    val p = latestProviders
+                    val sa = latestStandaloneAddons
+                    if (_state.value.source == PosterSource.BETTER_POSTERS && hasConnectedStremio(p)) {
+                        discover(p, sa, force = false)
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun discover(providers: List<ProviderEntity>, standalone: List<StremioAddon>, force: Boolean) {
         discoveryMutex.withLock {
             cacheLoaded.await()
-            if (!force && now() - lastDiscoveryAt < DISCOVERY_TTL_MS && activeAddon != null) return
+            if (!force && !isDiscoveryStale()) return
 
             val stremioProviders = providers.filter {
                 it.type == ProviderType.STREMIO && it.enabled && !it.password.isNullOrBlank()
@@ -403,11 +471,13 @@ class BetterPostersRepository(
 
             if (stremioProviders.isEmpty()) {
                 lastDiscoveryAt = now()
+                lastDiscoveryFailed = false
                 if (standaloneHit != null) {
                     applyDiscoveredAddon(standaloneHit, BetterPostersStatus.DETECTED)
                 } else {
                     applyDiscoveredAddon(null, BetterPostersStatus.NOT_CONNECTED)
                 }
+                updatePeriodicDiscovery(providers, _state.value.source)
                 return
             }
 
@@ -439,6 +509,7 @@ class BetterPostersRepository(
             }
 
             lastDiscoveryAt = now()
+            lastDiscoveryFailed = found == null && !anyAccountSucceeded
             when {
                 found != null -> applyDiscoveredAddon(found, BetterPostersStatus.DETECTED)
                 anyAccountSucceeded -> applyDiscoveredAddon(null, BetterPostersStatus.NOT_INSTALLED)
@@ -448,6 +519,7 @@ class BetterPostersRepository(
                 }
                 else -> applyDiscoveredAddon(null, BetterPostersStatus.NOT_INSTALLED)
             }
+            updatePeriodicDiscovery(providers, _state.value.source)
         }
     }
 
@@ -483,8 +555,12 @@ class BetterPostersRepository(
     }
 
     private fun cancelAllInFlight() {
-        inFlight.values.forEach { it.deferred.cancel() }
-        inFlight.clear()
+        val toCancel = synchronized(inFlightLock) {
+            val values = inFlight.values.toList()
+            inFlight.clear()
+            values
+        }
+        toCancel.forEach { it.deferred.cancel() }
     }
 
     private fun canServe(addon: StremioAddon, kind: Kind, imdbId: String): Boolean {
@@ -615,6 +691,7 @@ class BetterPostersRepository(
         private const val SAVE_DEBOUNCE_MS = 1_500L
         private const val LOOKUP_TIMEOUT_MS = 5_000L
         private const val DISCOVERY_TTL_MS = 15L * 60 * 1000
+        private const val DISCOVERY_RETRY_MS = 2L * 60 * 1000
         private const val CINEMETA_CACHE_SECS = 6 * 3600
         private const val BETTER_POSTERS_CACHE_SECS = 3600
         private const val IMDB_POSITIVE_TTL_MS = 30L * 24 * 3600 * 1000

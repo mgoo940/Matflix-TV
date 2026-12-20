@@ -292,9 +292,20 @@ private fun heroArt(card: HomeCard, vod: VodViewModel): org.imdtv.iptvtv.ui.Hero
     is VodCard -> {
         LaunchedEffect(card.item.id) { vod.loadDetail(card.item) }
         val d = vod.details.collectAsState().value[card.item.detailKey]
-        val fallbackPoster = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(card.item, enabled = d?.backdrop == null)
-        val image = d?.backdrop ?: fallbackPoster
-        org.imdtv.iptvtv.ui.HeroArt("${card.key}/$image", image, null, null, null)
+        val bpRepo = org.imdtv.iptvtv.ui.vod.LocalBetterPosters.current
+        val onBpError: ((String) -> Unit)? = remember(bpRepo) { bpRepo?.let { r -> { url: String -> r.markImageFailed(url) } } }
+        val backdrop = d?.backdrop
+        val fallbackPoster = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(card.item, enabled = backdrop == null)
+        val image = backdrop ?: fallbackPoster
+        org.imdtv.iptvtv.ui.HeroArt(
+            key = "${card.key}/$image",
+            image = image,
+            channel = null,
+            name = null,
+            title = null,
+            fallbackImage = if (backdrop == null) card.item.poster else null,
+            onPrimaryImageError = if (backdrop == null) onBpError else null,
+        )
     }
     is ChannelCard -> org.imdtv.iptvtv.ui.HeroArt("${card.key}/${card.now?.start}", card.now?.icon, card.ch, card.ch.shownName(), card.now?.title)
     is ProgrammeCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, card.p.icon, card.ch, card.ch.shownName(), card.p.title)

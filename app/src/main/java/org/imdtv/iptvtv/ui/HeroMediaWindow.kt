@@ -75,7 +75,15 @@ val heroWindowHeight = 360.dp
  * What the hero window shows when nothing plays: [image] (a programme's picture, a title's backdrop or poster), else
  * [channel]'s logo on a blurred copy of itself, else [name] over [title]. [key] tells one target from another.
  */
-data class HeroArt(val key: String, val image: String?, val channel: ChannelEntity?, val name: String?, val title: String?)
+data class HeroArt(
+    val key: String,
+    val image: String?,
+    val channel: ChannelEntity?,
+    val name: String?,
+    val title: String?,
+    val fallbackImage: String? = null,
+    val onPrimaryImageError: ((String) -> Unit)? = null,
+)
 
 /**
  * The large window at the top right of Home and the TV guide (one component, one look): [art] when nothing plays, the
@@ -168,14 +176,40 @@ private val ART_CENTRE = BiasAlignment(.3f, -.25f)
 @Composable
 fun HeroArtView(art: HeroArt, logoSource: List<LogoKind>) {
     val context = LocalContext.current
-    var imageFailed by remember(art.image) { mutableStateOf(false) }
+    var primaryFailed by remember(art.image) { mutableStateOf(false) }
+    var fallbackFailed by remember(art.fallbackImage) { mutableStateOf(false) }
     val logos = remember(art.channel, logoSource) { art.channel?.let { shownLogos(it, logoSource) }.orEmpty() }
+    val hasPrimary = art.image != null && !primaryFailed
+    val hasFallback = art.fallbackImage != null && !fallbackFailed
+    val showFallbackLayer = hasFallback && (!hasPrimary || art.fallbackImage != art.image)
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(LocalTheme.current.colors.bg))) {
         when {
-            art.image != null && !imageFailed -> {
+            hasPrimary || hasFallback -> {
                 if (logos.isNotEmpty()) LogoArt(art.channel!!, logoSource, art.name, art.title)
-                AsyncImage(ImageRequest.Builder(context).data(art.image).crossfade(300).build(), null, Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop, onError = { imageFailed = true })
+                if (showFallbackLayer) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(art.fallbackImage).crossfade(300).build(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().testTag("heroArtFallback"),
+                        contentScale = ContentScale.Crop,
+                        onError = { fallbackFailed = true },
+                    )
+                }
+                if (hasPrimary) {
+                    val primaryUrl = art.image!!
+                    AsyncImage(
+                        model = ImageRequest.Builder(context).data(primaryUrl).crossfade(300).build(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().testTag("heroArtPrimary"),
+                        contentScale = ContentScale.Crop,
+                        onError = {
+                            primaryFailed = true
+                            if (primaryUrl != art.fallbackImage) {
+                                art.onPrimaryImageError?.invoke(primaryUrl)
+                            }
+                        },
+                    )
+                }
             }
             logos.isNotEmpty() -> LogoArt(art.channel!!, logoSource, art.name, art.title)
             art.name != null -> Names(art.name, art.title, Modifier.align(ART_CENTRE).fillMaxWidth(.6f), 22, 15)

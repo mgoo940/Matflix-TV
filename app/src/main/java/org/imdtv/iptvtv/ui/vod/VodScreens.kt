@@ -221,9 +221,23 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, settings: org.i
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
         // The hero window (Home's): the title's backdrop, else its poster, faded into the background left and below.
+        val bpRepo = LocalBetterPosters.current
+        val onBpError: ((String) -> Unit)? = remember(bpRepo) { bpRepo?.let { r -> { url: String -> r.markImageFailed(url) } } }
         val heroBackdrop = shownHero?.let { h -> details[h.detailKey]?.backdrop }
         val heroFallbackPoster = rememberPreferredPoster(shownHero, enabled = heroBackdrop == null)
-        val art = shownHero?.let { h -> (heroBackdrop ?: heroFallbackPoster).let { img -> org.imdtv.iptvtv.ui.HeroArt("vod/${h.id}/$img", img, null, null, null) } }
+        val art = shownHero?.let { h ->
+            (heroBackdrop ?: heroFallbackPoster).let { img ->
+                org.imdtv.iptvtv.ui.HeroArt(
+                    key = "vod/${h.id}/$img",
+                    image = img,
+                    channel = null,
+                    name = null,
+                    title = null,
+                    fallbackImage = if (heroBackdrop == null) h.poster else null,
+                    onPrimaryImageError = if (heroBackdrop == null) onBpError else null,
+                )
+            }
+        }
         org.imdtv.iptvtv.ui.HeroMediaWindow(art, settings.logoOrder, container.playerManager, video = false, modifier = Modifier.align(Alignment.TopEnd))
         // Home's and the TV guide's top bar: branding logo, the menu, the time on its own at the right.
         org.imdtv.iptvtv.ui.live.AppTopBar(settings, nav, pingMs)

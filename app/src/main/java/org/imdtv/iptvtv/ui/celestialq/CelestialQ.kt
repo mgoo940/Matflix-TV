@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -341,9 +342,16 @@ private fun QHome(live: LiveViewModel, vod: VodViewModel, nav: QNav, onOpen: (Vo
                 else -> null to null
             }
             val qHeroVod = h as? VodItem
+            val qBpRepo = org.imdtv.iptvtv.ui.vod.LocalBetterPosters.current
             val qHeroBackdrop = qHeroVod?.let { details[it.detailKey]?.backdrop }
             val qHeroFallback = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(qHeroVod, enabled = qHeroVod != null && qHeroBackdrop == null)
-            if (qHeroVod != null) Box { HomeBackdrop(qHeroBackdrop ?: qHeroFallback) }
+            if (qHeroVod != null) Box {
+                HomeBackdrop(
+                    url = qHeroBackdrop ?: qHeroFallback,
+                    fallbackUrl = if (qHeroBackdrop == null) qHeroVod.poster else null,
+                    onPrimaryError = if (qHeroBackdrop == null) ({ failedUrl -> qBpRepo?.markImageFailed(failedUrl) }) else null,
+                )
+            }
             Column(Modifier.padding(start = 20.dp, top = 40.dp).width(420.dp)) {
                 title?.let { Text(it, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 desc?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp)) }
@@ -411,11 +419,33 @@ private fun QRowTitle(text: String) =
 
 /** The reference's big picture top right, fading into the blue on its left and bottom. */
 @Composable
-private fun HomeBackdrop(url: String?) {
+internal fun HomeBackdrop(url: String?, fallbackUrl: String? = null, onPrimaryError: ((String) -> Unit)? = null) {
     val bg = LocalTheme.current.colors.bg
+    var primaryFailed by remember(url) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(520.dp, 300.dp)) {
-            if (url != null) coil.compose.AsyncImage(url, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (fallbackUrl != null && (url == null || url != fallbackUrl)) {
+                coil.compose.AsyncImage(
+                    model = fallbackUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().testTag("qHeroFallback"),
+                )
+            }
+            if (url != null && !primaryFailed) {
+                coil.compose.AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    onError = {
+                        primaryFailed = true
+                        if (url != fallbackUrl) {
+                            onPrimaryError?.invoke(url)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize().testTag("qHeroPrimary"),
+                )
+            }
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg.first(), .45f to bg.first().copy(alpha = .5f), 1f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent, 1f to bg.last())))
         }
