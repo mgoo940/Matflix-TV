@@ -216,6 +216,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val focused = MutableStateFlow<ChannelEntity?>(null)
+    /** Set during Last channel on start (Preview) so transient Row-0 focus or autoplay doesn't override the target channel. */
+    val startupChannelId = MutableStateFlow<Long?>(null)
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val guideUpdating: StateFlow<Boolean> = org.imdtv.iptvtv.work.EpgRefreshWorker.updating(app, visibleOnly = true).stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -235,6 +237,17 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The channel the guide's preview is playing, or null. */
     val previewing: ChannelEntity? get() = previewed.value?.takeIf { it.id == previewingId.value }
+
+    /** What's on now for [previewed], kept fresh even on screens without the guide grid (e.g. Home preview). */
+    val previewingProgramme: StateFlow<GuideProgramme?> = combine(
+        previewed, previewingId, now, c.db.epgDao().observeGuideVersion(), guideBump,
+    ) { ch, id, t, _, _ -> ch?.takeIf { it.id == id } to t }
+        .mapLatest { (ch, t) ->
+            if (ch == null) return@mapLatest null
+            guide.programmes(ch.providerId, listOf(ch), t - HALF_HOUR, t + HALF_HOUR)[ch.id]
+                ?.firstOrNull { it.start <= t && t < it.stop }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     var guidePos: GuidePos? = null
     /** Celestial Retro: the guide is open (else its category menu shows). Kept here so full screen and back returns to it. */
@@ -666,15 +679,29 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun startOn(ch: ChannelEntity) {
+    fun startOn(ch: ChannelEntity, fullScreen: Boolean = true, guideStartup: Boolean = false) {
         focused.value = ch
+        if (guideStartup) {
+            startupChannelId.value = ch.id
+            retroGuideOpen = true
+            qHome = false
+        }
         viewModelScope.launch {
             // Read before preview/watched save this channel's list over it.
             val saved = c.settings.settings.first().let { s -> s.lastLiveEntryKey?.takeIf { s.lastLiveChannelId == ch.id } }
             preview(ch, key = saved)
             watched(ch, saved)
+            pendingEntryKey = saved ?: ch.categoryId?.let { "c$it" }
             val entries = rail.filterNotNull().first { it.isNotEmpty() }.map { it.entry }
-            (entries.find { it.key == saved } ?: entries.find { it is RailEntry.Provider && it.category.id == ch.categoryId })?.let { select(it) }
+            val target = entries.find { it.key == saved } ?: entries.find { it is RailEntry.Provider && it.category.id == ch.categoryId }
+            if (target != null) {
+                pendingEntryKey = null
+                if (entry.value?.key != target.key) select(target)
+                if (guideStartup) jumps.tryEmit(ch)
+            } else if (guideStartup) {
+                pendingEntryKey = null
+                startupChannelId.value = null
+            }
         }
     }
 

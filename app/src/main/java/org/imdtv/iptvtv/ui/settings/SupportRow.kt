@@ -73,6 +73,7 @@ private fun VersionRow(first: Modifier) {
     val msgLatest = stringResource(R.string.set_b_latest)
     SettingRow(stringResource(R.string.set_b_version), result ?: if (u != null) stringResource(R.string.set_b_version_available, u.version) else stringResource(R.string.set_b_version_check),
         BuildConfig.VERSION_NAME, first, busy = checking) {
+        if (!org.imdtv.iptvtv.data.update.Updater.AUTO_UPDATES_ENABLED) return@SettingRow
         if (u != null) updater.prompt.value = true
         else if (!checking) scope.launch {
             checking = true
@@ -172,7 +173,7 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
                 val c = app.container
                 val providers = c.db.providerDao().all()
                 val (prev, cur) = LogCollector.read(ctx)
-                val header = "IMD TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
+                val header = "Matflix TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
                     // Guide layout reports (multi-line names, email 11 Dec) depend on these.
                     ctx.resources.configuration.let { "Screen: ${it.screenWidthDp}x${it.screenHeightDp} dp, ${it.densityDpi} dpi, font ${it.fontScale}\n" } +
                     "Theme: ${c.settings.settings.first().theme}\nPlaylists: ${providers.size} ${providers.map { it.type }}\n" +

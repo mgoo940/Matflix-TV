@@ -61,7 +61,7 @@ data class FoundBox(val name: String, val host: String, val port: Int)
 
 private const val TAG = "IptvSync"
 /** Android 14's advertiser wants names unique across service types, and a TV's own services already use its name. */
-private const val SERVICE_SUFFIX = " (IMD TV)"
+private const val SERVICE_SUFFIX = " (Matflix TV)"
 private val stateJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /**

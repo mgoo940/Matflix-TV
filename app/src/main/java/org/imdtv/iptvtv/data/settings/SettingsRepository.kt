@@ -23,7 +23,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val audioDelay = intPreferencesKey("audio_delay_ms")
     private val channelAudioDelays = stringPreferencesKey("channel_audio_delays")
     private val bufferSeconds = intPreferencesKey("buffer_seconds")
-    private val lastChannelOnStart = booleanPreferencesKey("last_channel_on_start")
+    private val oldLastChannelOnStart = booleanPreferencesKey("last_channel_on_start") // before 4-mode enum: true = FULL_SCREEN, false = OFF
+    private val lastChannelOnStartMode = stringPreferencesKey("last_channel_on_start_mode")
     private val confirmExit = booleanPreferencesKey("confirm_exit")
     private val zapLeftRight = booleanPreferencesKey("zap_left_right")
     private val dpadKeys = stringPreferencesKey("dpad_keys")
@@ -215,7 +216,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             audioDelayMs = this[audioDelay] ?: d.audioDelayMs,
             channelAudioDelays = this[channelAudioDelays] ?: d.channelAudioDelays,
             bufferSeconds = this[bufferSeconds] ?: d.bufferSeconds,
-            lastChannelOnStart = this[lastChannelOnStart] ?: d.lastChannelOnStart,
+            lastChannelOnStart = LastChannelOnStart.entries.find { it.name == this[lastChannelOnStartMode] }
+                ?: this[oldLastChannelOnStart]?.let { if (it) LastChannelOnStart.FULL_SCREEN else LastChannelOnStart.OFF }
+                ?: d.lastChannelOnStart,
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
             dpadKeys = this[dpadKeys] ?: d.dpadKeys,
@@ -364,7 +367,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[audioDelay] = s.audioDelayMs
         this[channelAudioDelays] = s.channelAudioDelays
         this[bufferSeconds] = s.bufferSeconds
-        this[lastChannelOnStart] = s.lastChannelOnStart
+        this[lastChannelOnStartMode] = s.lastChannelOnStart.name
+        this[oldLastChannelOnStart] = s.lastChannelOnStart == LastChannelOnStart.FULL_SCREEN
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight
         this[dpadKeys] = s.dpadKeys

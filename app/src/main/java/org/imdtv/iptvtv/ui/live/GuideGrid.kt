@@ -269,6 +269,7 @@ fun GuideGrid(
                         marked = { p -> GuideMark.of(ch.id, p.start, marks, seriesMarks, reminderMarks, ch.id in recordingOnChannel && p.start <= now && now < p.stop) },
                         modifier = (if (focusTarget) Modifier.focusRequester(state.rowFocus) else Modifier)
                             .onPreviewKeyEvent { e ->
+                                if (e.type == KeyEventType.KeyDown && vm.startupChannelId.value != null) vm.startupChannelId.value = null
                                 if (moving && move != null) return@onPreviewKeyEvent moveKey(e, move, i, state, vm)
                                 if (merging != null && e.key in OK_KEYS) return@onPreviewKeyEvent mergeKey(e, merging, ch, state, vm)
                                 if (state.railOpen) {
@@ -329,7 +330,12 @@ fun GuideGrid(
                                 }
                             })
                             .onLongOk { state.focusIndex = i; state.menu = if (past && ch.hasCatchUp) GuideMenu.PickDay(ch, style.windowMin) else GuideMenu.Channel(ch) },
-                        onFocused = { vm.focused.value = ch; state.focusIndex = i; if (past && !ch.hasCatchUp) vm.leavePast() },
+                        onFocused = {
+                            val pending = vm.startupChannelId.value
+                            if (pending != null && ch.id != pending) return@GuideRow
+                            if (pending == ch.id) vm.startupChannelId.value = null
+                            vm.focused.value = ch; state.focusIndex = i; if (past && !ch.hasCatchUp) vm.leavePast()
+                        },
                         onClick = {
                             if (tapDuringPick(ch, state, vm)) return@GuideRow
                             // A past programme highlighted (catch-up): OK plays it.

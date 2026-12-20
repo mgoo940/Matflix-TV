@@ -12,6 +12,7 @@ import org.imdtv.iptvtv.data.settings.DateFormat
 import org.imdtv.iptvtv.data.settings.AudioDecoder
 import org.imdtv.iptvtv.data.settings.GuideKind
 import org.imdtv.iptvtv.data.settings.HeaderSize
+import org.imdtv.iptvtv.data.settings.LastChannelOnStart
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.settings.PlayerClock
 import org.imdtv.iptvtv.data.settings.ThemeColour
@@ -154,7 +155,8 @@ data class BSettings(
     val themeColour: String = AppSettings().themeColour.name,
     val autoplayOnScroll: Boolean = AppSettings().autoplayOnScroll,
     val audioDecoder: String = AppSettings().audioDecoder.name,
-    val lastChannelOnStart: Boolean = AppSettings().lastChannelOnStart,
+    /** Legacy boolean (true = FULL_SCREEN, false = OFF); read only when [lastChannelOnStartMode] is absent. */
+    val lastChannelOnStart: Boolean = AppSettings().lastChannelOnStart == LastChannelOnStart.FULL_SCREEN,
     val confirmExit: Boolean = AppSettings().confirmExit,
     val startOnBoot: Boolean = AppSettings().startOnBoot,
     val epgUpdateIntervalHours: Int = AppSettings().epgUpdateIntervalHours,
@@ -295,6 +297,7 @@ data class BSettings(
     val mergeChannels: Boolean = AppSettings().mergeChannels,
     val mergeAcross: Boolean = AppSettings().mergeAcross,
     val mergeBy: String = AppSettings().mergeBy.name,
+    val lastChannelOnStartMode: String? = null,
 ) {
     fun toAppSettings(lastLiveChannelId: Long?): AppSettings {
         val d = AppSettings()
@@ -303,7 +306,8 @@ data class BSettings(
             themeColour = ThemeColour.entries.find { it.name == themeColour } ?: d.themeColour,
             autoplayOnScroll = autoplayOnScroll,
             audioDecoder = AudioDecoder.entries.find { it.name == audioDecoder } ?: d.audioDecoder,
-            lastChannelOnStart = lastChannelOnStart,
+            lastChannelOnStart = LastChannelOnStart.entries.find { it.name == lastChannelOnStartMode }
+                ?: if (lastChannelOnStart) LastChannelOnStart.FULL_SCREEN else LastChannelOnStart.OFF,
             confirmExit = confirmExit,
             zapLeftRight = zapLeftRight, dpadKeys = dpadKeys, backToFullScreen = backToFullScreen, backToCategories = backToCategories, showChannelNumbers = showChannelNumbers, clock24h = clock24h,
             playerClock = PlayerClock.entries.find { it.name == playerClockMode } ?: if (playerClock) PlayerClock.ALL else PlayerClock.OFF,
@@ -319,7 +323,7 @@ data class BSettings(
             titleSize = org.imdtv.iptvtv.data.settings.TitleSize.entries.find { it.name == titleSize } ?: org.imdtv.iptvtv.data.settings.TitleSize.LARGE,
             vodTitleSize = org.imdtv.iptvtv.data.settings.TitleSize.entries.find { it.name == vodTitleSize } ?: org.imdtv.iptvtv.data.settings.TitleSize.LARGE,
             epgTextSize = org.imdtv.iptvtv.data.settings.EpgTextSize.entries.find { it.name == epgTextSize } ?: org.imdtv.iptvtv.data.settings.EpgTextSize.MEDIUM,
-            guideDisplay = org.imdtv.iptvtv.data.settings.GuideChannelDisplay.entries.find { it.name == guideDisplay } ?: if (guideLogos) org.imdtv.iptvtv.data.settings.GuideChannelDisplay.LOGO else org.imdtv.iptvtv.data.settings.GuideChannelDisplay.NAME,
+            guideDisplay = org.imdtv.iptvtv.data.settings.GuideChannelDisplay.entries.find { it.name == guideDisplay } ?: if (guideLogos) org.imdtv.iptvtv.data.settings.GuideChannelDisplay.LOGO else d.guideDisplay,
             vodSort = org.imdtv.iptvtv.data.settings.VodSort.entries.find { it.name == vodSort } ?: org.imdtv.iptvtv.data.settings.VodSort.PLAYLIST,
             parentalOn = parentalOn && parentalPin != null, parentalPin = parentalPin, parentalWord = parentalWord,
             ageLimit = org.imdtv.iptvtv.data.parental.AgeLimit.entries.find { it.name == ageLimit } ?: org.imdtv.iptvtv.data.parental.AgeLimit.A12,
@@ -367,7 +371,7 @@ data class BSettings(
 
     companion object {
         fun of(s: AppSettings) = BSettings(
-            s.theme.name, s.themeColour.name, s.autoplayOnScroll, s.audioDecoder.name, s.lastChannelOnStart, s.confirmExit,
+            s.theme.name, s.themeColour.name, s.autoplayOnScroll, s.audioDecoder.name, s.lastChannelOnStart == LastChannelOnStart.FULL_SCREEN, s.confirmExit,
             s.startOnBoot, s.epgUpdateIntervalHours, s.epgUpdateOnStart, s.epgUpdateOnPlaylistChange, s.epgDaysToKeep,
             s.epgPastDays, s.matchTvLanguage, s.logoOrder.map { it.name }, s.guideOrder.map { it.name },
             s.borrowSiblingGuide, s.hideHeaderChannels, s.showDateTime, s.showPing, s.subtitlesOn, s.subtitleLanguage,
@@ -384,6 +388,7 @@ data class BSettings(
             keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours, serverUpdateHours = s.serverUpdateHours,
             sportsTab = s.sportsTab, vodTabs = s.vodTabs, vodAllOneList = s.vodAllOneList, spoilerFree = s.spoilerFree, okFullScreen = s.okFullScreen, sportsReminders = s.sportsReminders, matchFrameRate = s.matchFrameRate, homeLive = s.homeLive, homeVod = s.homeVod, nameGuideAuto = s.nameGuideAuto, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
+            lastChannelOnStartMode = s.lastChannelOnStart.name,
         )
     }
 }

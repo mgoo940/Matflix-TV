@@ -83,7 +83,7 @@ class AppContainer(context: Context) {
     val plexClientId: String by lazy {
         android.provider.Settings.Secure.getString(appContext.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "imd-tv"
     }
-    val plexAuth by lazy { org.imdtv.iptvtv.data.source.PlexAuth(http, json, plexClientId, "IMD TV") }
+    val plexAuth by lazy { org.imdtv.iptvtv.data.source.PlexAuth(http, json, plexClientId, "Matflix TV") }
     /** Jellyfin's Authorization header without the token; the same device id as Plex. */
     val jellyfinHeader by lazy { org.imdtv.iptvtv.data.source.jellyfinAuthHeader(android.os.Build.MODEL ?: "Android TV", plexClientId, org.imdtv.iptvtv.BuildConfig.VERSION_NAME) }
     val stremioAuth by lazy { org.imdtv.iptvtv.data.source.StremioAuth(http, json) }

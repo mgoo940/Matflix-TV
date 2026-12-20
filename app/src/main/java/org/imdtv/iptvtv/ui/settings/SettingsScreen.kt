@@ -300,8 +300,10 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.TOP_MENU -> TopMenuRows(vm, first)
                     SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD, ChannelPage.SUBTITLES), vm, rowsFocus, openers) { park(); page = it }
                     SettingsGroup.BEHAVIOUR -> {
-                        SwitchRow(stringResource(R.string.set_b_last_channel), stringResource(R.string.set_b_last_channel_expl), s.lastChannelOnStart, first) { on ->
-                            vm.update { it.copy(lastChannelOnStart = on) }
+                        ChoiceRow(stringResource(R.string.set_b_last_channel), stringResource(R.string.set_b_last_channel_expl),
+                            org.imdtv.iptvtv.data.settings.LastChannelOnStart.entries, s.lastChannelOnStart,
+                            { stringResource(it.labelRes) }, first, default = AppSettings().lastChannelOnStart) { mode ->
+                            vm.update { it.copy(lastChannelOnStart = mode) }
                         }
                         ChoiceRow(stringResource(R.string.set_b_back_guide), stringResource(R.string.set_b_back_guide_expl),
                             listOf(0, 1, 2), if (s.backToFullScreen) 2 else if (s.backToCategories) 1 else 0,

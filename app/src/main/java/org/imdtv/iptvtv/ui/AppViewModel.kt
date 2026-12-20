@@ -28,8 +28,10 @@ import org.imdtv.iptvtv.data.catalogue.parseStripList
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.settings.AppSettings
+import org.imdtv.iptvtv.data.settings.LastChannelOnStart
 import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.model.StreamFormat
+import org.imdtv.iptvtv.data.source.MatflixConfig
 import org.imdtv.iptvtv.data.source.XtreamAuthException
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.ui.vod.item
@@ -74,10 +76,18 @@ fun tabRoot(t: Tab): Screen = when (t) { Tab.HOME -> Screen.Home; Tab.LIVE -> Sc
 /** [t] is the tab showing, at its own screen with nothing over it: selecting it again changes nothing. */
 fun tabShowing(t: Tab, current: Tab, stack: List<Screen>): Boolean = t != Tab.SETTINGS && t == current && stack == listOf(tabRoot(t))
 
+/** The channel to resume on launch and whether it opens full screen or in the preview window. */
+data class StartChannel(val channel: ChannelEntity, val fullScreen: Boolean)
+
 /** The screens at launch; the Player's title is filled in once the channel has loaded. */
 fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean, homeAvailable: Boolean = true): List<Screen> = when {
     !hasProvider -> listOf(Screen.Setup())
-    s.lastChannelOnStart && s.lastLiveChannelId != null && lastChannelExists -> listOf(Screen.Live, Screen.Player("", live = true))
+    s.lastLiveChannelId != null && lastChannelExists -> when (s.lastChannelOnStart) {
+        LastChannelOnStart.FULL_SCREEN -> listOf(Screen.Live, Screen.Player("", live = true))
+        LastChannelOnStart.PREVIEW -> listOf(Screen.Live)
+        LastChannelOnStart.HOME_PREVIEW -> listOf(if (homeAvailable) Screen.Home else Screen.Live)
+        LastChannelOnStart.OFF -> listOf(tabRoot(startTab(s, homeAvailable)))
+    }
     else -> listOf(tabRoot(startTab(s, homeAvailable)))
 }
 
@@ -109,7 +119,7 @@ data class FormState(
     val busy: Boolean = false, val error: String? = null, val load: LoadState? = null, val result: org.imdtv.iptvtv.data.repo.SyncResult? = null,
     val countries: List<org.imdtv.iptvtv.data.db.CountryCount>? = null,
     val popular: List<org.imdtv.iptvtv.data.catalogue.PopularCountry>? = null, val favourites: Int = 0,
-    val job: FormJob = FormJob.ADD, val notice: String? = null, val name: String = "", val m3u: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
+    val job: FormJob = FormJob.ADD, val notice: String? = null, val name: String = "", val m3u: Boolean = false, val matflix: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
 )
 
 /** Navigation stack, provider setup form and the shared player. */
@@ -122,8 +132,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tab = MutableStateFlow(Tab.LIVE)
     val form = MutableStateFlow(FormState())
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
-    /** Set once at launch when the app opens full screen on the last channel; the activity hands it to LiveViewModel. */
-    val startChannel = MutableStateFlow<ChannelEntity?>(null)
+    /** Set once at launch when the app resumes the last channel (full screen or preview); the activity hands it to LiveViewModel. */
+    val startChannel = MutableStateFlow<StartChannel?>(null)
     private var hasProvider = false
 
     init {
@@ -150,15 +160,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val active = c.providerRepository.activeProviderId.first()
             hasProvider = active != null
             // A home screen card (#67): its channel plays, whatever Last channel on start says.
-            val s = c.settings.settings.first().let { if (link == org.imdtv.iptvtv.home.WatchNext.LIVE) it.copy(lastChannelOnStart = true) else it }
+            val s = c.settings.settings.first().let { if (link == org.imdtv.iptvtv.home.WatchNext.LIVE) it.copy(lastChannelOnStart = LastChannelOnStart.FULL_SCREEN) else it }
             // Must belong to the active playlist: the id may be left over from one since switched or deleted.
             val last = s.lastLiveChannelId?.let { c.db.channelDao().get(it) }?.takeIf { it.providerId == active }
             val start = startStack(hasProvider, s, last != null, homeAvailable = hasHome(s.theme))
-            if (start.size == 1 && start.single() !is Screen.Setup) tab.value = startTab(s, hasHome(s.theme))
+            if (start.size == 1 && start.single() !is Screen.Setup) {
+                tab.value = when (start.single()) {
+                    Screen.Home -> Tab.HOME
+                    Screen.Live -> Tab.LIVE
+                    else -> startTab(s, hasHome(s.theme))
+                }
+            }
             if (start.last() is Screen.Player && last != null) {
-                startChannel.value = last
+                startChannel.value = StartChannel(last, fullScreen = true)
                 stack.value = listOf(Screen.Live, Screen.Player(last.displayName(org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(last.providerId)?.nameStrip, s.removeNameSymbols)), live = true))
             } else {
+                if (hasProvider && last != null && (s.lastChannelOnStart == LastChannelOnStart.PREVIEW || s.lastChannelOnStart == LastChannelOnStart.HOME_PREVIEW)) {
+                    startChannel.value = StartChannel(last, fullScreen = false)
+                }
                 stack.value = start
             }
             val (kind, id) = org.imdtv.iptvtv.home.WatchNext.vodTarget(link) ?: return@launch
@@ -344,9 +363,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "",
              /** Dispatcharr: [username]/[password] are already the XC login it gave. */ xcReady: Boolean = false,
              /** Dispatcharr: the API key for recording on the server (blank keeps the saved one). */ dvrKey: String = "") {
-        val trimmed = url.trim().trimEnd('/')
+        val isMatflixXtream = type == ProviderType.XTREAM
+        val trimmed = if (isMatflixXtream) MatflixConfig.XTREAM_SERVER_URL else url.trim().trimEnd('/')
+        val effectiveName = if (isMatflixXtream) MatflixConfig.XTREAM_PLAYLIST_NAME else name.trim()
+        val effectiveAgent = if (isMatflixXtream) "" else userAgent
         if (Uri.parse(trimmed).host.isNullOrEmpty()) {
             form.value = FormState(error = str(R.string.set_b_enter_full_url))
+            return
+        }
+        if (isMatflixXtream && (username.trim().isEmpty() || password.isEmpty())) {
+            form.value = FormState(error = str(R.string.set_b_enter_user_pass))
             return
         }
         if (type == ProviderType.STALKER && !org.imdtv.iptvtv.data.source.isValidMac(username)) {
@@ -357,7 +383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Editing with the password left blank and the same username keeps the saved one.
         if (type == ProviderType.DISPATCHARR && !xcReady) {
             val keep = editing != null && password.isEmpty() && (username.trim().isEmpty() || username.trim() == editing.username)
-            if (keep) return save(type, trimmed, editing!!.username.orEmpty(), editing.password.orEmpty(), epgUrls, userAgent, editing, name, xcReady = true, dvrKey = dvrKey)
+            if (keep) return save(type, trimmed, editing!!.username.orEmpty(), editing.password.orEmpty(), epgUrls, effectiveAgent, editing, effectiveName, xcReady = true, dvrKey = dvrKey)
             // Signed in with an API key: it is kept for recording on the server too (unless another was typed for that).
             val key = dvrKey.trim().ifEmpty { password.trim().takeIf { org.imdtv.iptvtv.data.source.DispatcharrAuth.looksLikeApiKey(it) }.orEmpty() }
             form.value = FormState(busy = true, notice = str(R.string.set_b_dp_signing_in))
@@ -365,7 +391,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val address = c.dispatcharr.base(trimmed) ?: trimmed
                     val xc = c.dispatcharr.xcLogin(address, username, password)
-                    save(type, address, xc.username, xc.password, epgUrls, userAgent, editing, name, xcReady = true, dvrKey = key)
+                    save(type, address, xc.username, xc.password, epgUrls, effectiveAgent, editing, effectiveName, xcReady = true, dvrKey = key)
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     android.util.Log.w("AppViewModel", "Dispatcharr sign-in failed: $e")
@@ -376,20 +402,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val login = username.trim().ifEmpty { null }?.let { if (type == ProviderType.STALKER) it.uppercase() else it }
         val pass = password.ifEmpty { null }
-        val agent = userAgent.trim().ifEmpty { null }
+        val agent = effectiveAgent.trim().ifEmpty { null }
         if (editing != null) {
-            saveEdit(editing, editing.copy(name = name.trim().ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent,
+            saveEdit(editing, editing.copy(name = effectiveName.ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent,
                 dvrKey = dvrKey.trim().ifEmpty { editing.dvrKey }))
             return
         }
         val entity = ProviderEntity(
-            name = name.trim().ifEmpty { Uri.parse(trimmed).host!! }, type = type, url = trimmed,
+            name = effectiveName.ifEmpty { Uri.parse(trimmed).host!! }, type = type, url = trimmed,
             username = login, password = pass,
             userAgent = agent, streamFormat = StreamFormat.TS, dvrKey = dvrKey.trim().takeIf { type == ProviderType.DISPATCHARR }.orEmpty(),
             epgOverrideUrls = epgUrls.split('\n', ',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
             lastSync = null,
         )
-        startImport(FormState(busy = true, load = LoadState.of(), name = entity.name, m3u = type == ProviderType.M3U)) { show ->
+        startImport(FormState(busy = true, load = LoadState.of(), name = entity.name, m3u = type == ProviderType.M3U, matflix = isMatflixXtream || MatflixConfig.isMatflixServer(trimmed))) { show ->
             var id: Long? = null
             try {
                 id = withContext(NonCancellable) { c.providerRepository.add(entity) } // cancelled inside, it would be added with no id to undo
@@ -479,7 +505,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (job == FormJob.FOLLOW) c.sync.setRole(org.imdtv.iptvtv.data.sync.SyncRole.OFF)
             }
             try {
-                val (notice, error) = work({ p -> show { it.copy(name = p.name, m3u = p.type == ProviderType.M3U.name, load = LoadState.of()) } }, { s ->
+                val (notice, error) = work({ p -> show { it.copy(name = p.name, m3u = p.type == ProviderType.M3U.name, matflix = p.type == ProviderType.XTREAM.name && MatflixConfig.isMatflixServer(p.url), load = LoadState.of()) } }, { s ->
                     if (s is org.imdtv.iptvtv.data.repo.SyncStage.Loaded) counts.merge(s.kind, s.items ?: 0, Int::plus)
                     show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) }
                 })
@@ -528,7 +554,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val guide = settings.value.epgUpdateOnPlaylistChange
-        startImport(FormState(busy = true, load = LoadState.of(), job = FormJob.EDIT, name = new.name, m3u = new.type == ProviderType.M3U, guide = guide)) { show ->
+        startImport(FormState(busy = true, load = LoadState.of(), job = FormJob.EDIT, name = new.name, m3u = new.type == ProviderType.M3U, matflix = new.type == ProviderType.XTREAM || MatflixConfig.isMatflixServer(new.url), guide = guide)) { show ->
             c.providerRepository.update(new)
             try {
                 val r = c.providerRepository.syncNow(new.id, onStage = { s -> show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) } })

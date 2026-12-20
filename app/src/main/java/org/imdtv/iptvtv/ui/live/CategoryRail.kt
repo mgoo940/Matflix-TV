@@ -153,19 +153,20 @@ internal fun Rail(
                 else if (e.railSide(Key.DirectionLeft, sides)) { leftArmed[0] = false; onClose(); true } else false
             },
     ) {
+        railKeys.Anchor()
         if (!docked && !inColumn) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.live_categories_header), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalTheme.current.colors.muted, letterSpacing = 2.sp,
                 modifier = Modifier.weight(1f))
             AppLogo(Modifier.size(60.dp))
         }
-        if (move == null && org.imdtv.iptvtv.ui.LocalRailHoldJump.current) Text(stringResource(if (org.imdtv.iptvtv.ui.LocalRailHoldSides.current) R.string.live_rail_jump_hint_sides else R.string.live_rail_jump_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
+        if (move == null && org.imdtv.iptvtv.ui.LocalRailHoldJump.current && org.imdtv.iptvtv.ui.LocalRailHoldSides.current) Text(stringResource(R.string.live_rail_jump_hint_sides), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(bottom = 8.dp))
         if (move != null) Text(stringResource(R.string.live_rail_move_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(bottom = 8.dp))
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (activeTitle != null) item(key = ACTIVE_HEADER_KEY) {
                 Box((if (shownItems.isEmpty()) Modifier.focusRequester(focus) else Modifier).then(track(ACTIVE_HEADER_KEY))) {
-                    SectionRowBox(activeTitle, activeTrailing, true, false, onActiveHeader, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus)
+                    SectionRowBox(activeTitle, activeTrailing, true, false, onActiveHeader, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus, highlighted = railKeys.scrollingKey == ACTIVE_HEADER_KEY)
                 }
             }
             itemsIndexed(shownItems, key = { _, c -> c.entry.key }) { j, rc ->
@@ -173,7 +174,7 @@ internal fun Rail(
                 val isMoving = rc.entry.key == movingKey
                 FocusBox(
                     onClick = { if (move != null) onMoveEnd(false) else onPick(rc.entry) }, // touch: a tap drops a move
-                    onFocused = { if (move == null) { onHighlight(rc.entry); onFocusPick?.invoke(rc.entry) } },
+                    onFocused = { if (move == null && !railKeys.isScrolling) { onHighlight(rc.entry); onFocusPick?.invoke(rc.entry) } },
                     modifier = (if (i == start) Modifier.focusRequester(focus) else Modifier)
                         .then(if (isMoving) Modifier.focusRequester(moveFocus).onSwipe(horizontal = false) { _, dy -> onMove(dy) } else Modifier)
                         .then(if (rc.entry.key == focusKey) Modifier.focusRequester(keyFocus) else Modifier)
@@ -182,22 +183,23 @@ internal fun Rail(
                         .then(if (rc.entry != RailEntry.Recent && rc.entry != RailEntry.CatchUp) Modifier.onLongOk { onLongPress(rc.entry) } else Modifier)
                         .onPreviewKeyEvent { e -> if (e.railSide(Key.DirectionRight, sides)) { onPick(rc.entry); true } else false },
                 ) { f ->
+                    val active = f || railKeys.scrollingKey == rc.entry.key
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp))
-                            .background(if (isMoving) Color(0xFFE5A00D) else if (f) LocalTheme.current.colors.focus else Color.Transparent)
+                            .background(if (isMoving) Color(0xFFE5A00D) else if (active) LocalTheme.current.colors.focus else Color.Transparent)
                             .padding(horizontal = 11.dp, vertical = 8.dp),
                     ) {
-                        val fg = if (f || isMoving) LocalTheme.current.colors.onFocus else Color.White
+                        val fg = if (active || isMoving) LocalTheme.current.colors.onFocus else Color.White
                         Text((if (isMoving) "↕ " else "") + rc.entry.titleText(), fontSize = 14.sp, color = fg, maxLines = 1,
                             fontWeight = if (docked && rc.entry.key == selectedKey) FontWeight.SemiBold else null,
                             overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
-                        Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
+                        Text(rc.count.toString(), fontSize = 11.sp, color = if (active || isMoving) fg else LocalTheme.current.colors.muted)
                     }
                 }
             }
-            if (move == null) otherPlaylistItems(others, expanded, onToggle, onPickOther, track) { title, trailing, header, nested, onClick ->
-                SectionRowBox(title, trailing, header, nested, onClick, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus)
+            if (move == null) otherPlaylistItems(others, expanded, onToggle, onPickOther, track, railKeys.scrollingKey) { title, trailing, header, nested, highlighted, onClick ->
+                SectionRowBox(title, trailing, header, nested, onClick, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus, highlighted = highlighted)
             }
         }
     }
@@ -332,20 +334,21 @@ internal fun Modifier.backOpensRail(vm: LiveViewModel, state: GuideState): Modif
 
 /** A playlist header or nested category row in a rail's playlist sections; Right acts like OK, as on the other rows. */
 @Composable
-internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nested: Boolean, onClick: () -> Unit, focusBg: Color, focusFg: Color) {
+internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nested: Boolean, onClick: () -> Unit, focusBg: Color, focusFg: Color, highlighted: Boolean = false) {
     val sides = org.imdtv.iptvtv.ui.LocalRailHoldSides.current
     FocusBox(onClick = onClick, modifier = Modifier.padding(top = if (header) 10.dp else 0.dp)
         .onPreviewKeyEvent { e -> if (e.railSide(Key.DirectionRight, sides)) { onClick(); true } else false }) { f ->
+        val active = f || highlighted
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) focusBg else Color.Transparent)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (active) focusBg else Color.Transparent)
                 .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val fg = if (f) focusFg else Color.White
+            val fg = if (active) focusFg else Color.White
             Text(title, fontSize = 14.sp, fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal, color = fg, maxLines = 1,
                 overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(RAIL_MARQUEE_TIMES) else Modifier))
-            Text(trailing, fontSize = if (header) 14.sp else 11.sp, color = if (f) fg else LocalTheme.current.colors.muted)
+            Text(trailing, fontSize = if (header) 14.sp else 11.sp, color = if (active) fg else LocalTheme.current.colors.muted)
         }
     }
 }

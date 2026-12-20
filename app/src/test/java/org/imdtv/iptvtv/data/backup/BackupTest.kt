@@ -479,4 +479,16 @@ class BackupTest {
         c.backup.mirror(a.backup.syncSnapshot()) {}
         assertEquals(3, c.db.providerDao().all().size)
     }
+
+    @Test fun lastChannelOnStartModeRoundTripsAndLegacyBooleanRestores() {
+        for (mode in org.imdtv.iptvtv.data.settings.LastChannelOnStart.entries) {
+            val s = org.imdtv.iptvtv.data.settings.AppSettings(lastChannelOnStart = mode)
+            val back = decodeBackup(encodeBackup(Backup(playlists = emptyList(), settings = BSettings.of(s)))).settings.toAppSettings(null)
+            assertEquals(mode, back.lastChannelOnStart)
+        }
+        val legacyOn = decodeBackup("""{"version": 1, "playlists": [], "settings": {"lastChannelOnStart": true}}""").settings.toAppSettings(null)
+        val legacyOff = decodeBackup("""{"version": 1, "playlists": [], "settings": {"lastChannelOnStart": false}}""").settings.toAppSettings(null)
+        assertEquals(org.imdtv.iptvtv.data.settings.LastChannelOnStart.FULL_SCREEN, legacyOn.lastChannelOnStart)
+        assertEquals(org.imdtv.iptvtv.data.settings.LastChannelOnStart.OFF, legacyOff.lastChannelOnStart)
+    }
 }

@@ -28,7 +28,7 @@ object CrashReport {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             if (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() < STARTUP_MS) runCatching {
-                f.writeText("IMD TV ${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
+                f.writeText("Matflix TV ${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
                     "${Build.MANUFACTURER} ${Build.MODEL}\nThread: ${t.name}\n\n${e.stackTraceToString()}")
             }
             previous?.uncaughtException(t, e)
@@ -43,7 +43,7 @@ object CrashReport {
         val copy = Button(a).apply {
             setText(org.imdtv.iptvtv.R.string.crash_copy)
             setOnClickListener {
-                (a.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IMD TV crash", text))
+                (a.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Matflix TV crash", text))
             }
         }
         val open = Button(a).apply {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -28,6 +30,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
@@ -60,6 +63,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.ProviderType
+import org.imdtv.iptvtv.data.source.MatflixConfig
 
 /** Add a playlist, or edit [editId]'s URL, login and user agent (its EPG sources are managed in Settings). */
 @Composable
@@ -74,7 +78,7 @@ fun ProviderFormScreen(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setting
 private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.settings.SettingsViewModel, editing: ProviderEntity?) {
     val state by vm.form.collectAsState()
     var type by rememberSaveable { mutableStateOf(editing?.type ?: ProviderType.XTREAM) }
-    var url by rememberSaveable { mutableStateOf(editing?.url.orEmpty()) }
+    var url by rememberSaveable { mutableStateOf(if (editing?.type == ProviderType.XTREAM) MatflixConfig.XTREAM_SERVER_URL else editing?.url.orEmpty()) }
     var user by rememberSaveable { mutableStateOf(editing?.username.orEmpty()) }
     // Dispatcharr saves the XC password, not what was typed: editing, the box starts blank and blank keeps the login.
     var pass by rememberSaveable { mutableStateOf(if (editing?.type == ProviderType.DISPATCHARR) "" else editing?.password.orEmpty().substringBefore('\n')) }
@@ -106,7 +110,6 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             org.imdtv.iptvtv.data.support.PhoneField(key, if (secret && edit) "$label ($keep)" else label, value, secret, t.map { it.name }.toSet())
         val x = ProviderType.XTREAM; val m = ProviderType.M3U; val st = ProviderType.STALKER; val d = ProviderType.DISPATCHARR
         val fields = listOf(
-            f("xurl", stringResource(R.string.set_b_server_url), url.takeIf { type == x }.orEmpty(), false, x),
             f("durl", stringResource(R.string.set_b_server_url), url.takeIf { type == d }.orEmpty(), false, d),
             f("murl", stringResource(R.string.set_b_playlist_url), url.takeIf { type == m }.orEmpty(), edit, m), // an M3U address often holds the login
             f("surl", stringResource(R.string.set_b_portal_url), url.takeIf { type == st }.orEmpty(), false, st),
@@ -121,8 +124,8 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             f("deviceId2", stringResource(R.string.set_b_device_id2), "", true, st),
             f("model", stringResource(R.string.set_b_stb_model), model, false, st),
         ) + (if (edit) emptyList() else listOf(f("epg", stringResource(R.string.set_b_epg_urls), epg, false, m))) + listOf(
-            f("agent", stringResource(R.string.set_b_user_agent), agent, false),
-            f("name", stringResource(R.string.set_b_name_optional), name, false),
+            f("agent", stringResource(R.string.set_b_user_agent), agent, false, m, st, d),
+            f("name", stringResource(R.string.set_b_name_optional), name, false, m, st, d),
         )
         org.imdtv.iptvtv.ui.settings.PhoneFormQr(if (edit) "editplaylist" else "addplaylist",
             if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name),
@@ -133,14 +136,23 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
                 fun secret(k: String, old: String) = get(k).ifEmpty { if (edit) old else "" }
                 if (!edit) type = FORM_TYPES.find { it.name == form["type"] } ?: type
                 when (type) {
-                    ProviderType.XTREAM -> { url = get("xurl"); user = get("user"); pass = secret("pass", pass) }
-                    ProviderType.DISPATCHARR -> { url = get("durl"); user = get("duser"); pass = secret("dpass", pass); dvrKey = secret("dkey", dvrKey) }
-                    ProviderType.M3U -> { url = secret("murl", url); epg = get("epg") }
+                    ProviderType.XTREAM -> {
+                        url = MatflixConfig.XTREAM_SERVER_URL
+                        user = get("user")
+                        pass = secret("pass", pass)
+                        agent = ""
+                        name = MatflixConfig.XTREAM_PLAYLIST_NAME
+                        if (user.isNotBlank() && pass.isNotBlank()) {
+                            vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", editing, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                            return@PhoneFormQr
+                        }
+                    }
+                    ProviderType.DISPATCHARR -> { url = get("durl"); user = get("duser"); pass = secret("dpass", pass); dvrKey = secret("dkey", dvrKey); agent = get("agent"); name = get("name") }
+                    ProviderType.M3U -> { url = secret("murl", url); epg = get("epg"); agent = get("agent"); name = get("name") }
                     ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> Unit // added under Media servers, never by this form
                     ProviderType.STALKER -> { url = get("surl"); user = secret("mac", user); pass = secret("serial", pass)
-                        deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
+                        deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model"); agent = get("agent"); name = get("name") }
                 }
-                agent = get("agent"); name = get("name")
                 if (page == SetupPage.WELCOME) { toSave = true; page = SetupPage.FORM } else runCatching { save.requestFocus() } // one OK on Save from here
             }, mod)
     }
@@ -174,62 +186,111 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             return
         }
     }
+    val isMatflixXtream = type == ProviderType.XTREAM
+    val usernameFocus = remember { FocusRequester() }
     if (firstRun) BackHandler { toSave = false; page = SetupPage.WELCOME; vm.clearError() }
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (toSave) save else start).requestFocus() } }
-    // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
-    // Scrolls only when the Name box is open on the tallest (Stalker) form.
-    Column(Modifier.verticalScroll(scroll).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(end = LOGO_ROOM))
-        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FORM_TYPES.forEach { t ->
-                        org.imdtv.iptvtv.ui.FocusBox({ type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { f ->
-                            Text(typeName(t), fontSize = 15.sp, fontWeight = if (t == type) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                                color = if (f) Color.Black else if (t == type) Color.White else LocalTheme.current.colors.muted,
-                                modifier = Modifier.background(if (f) Color.White else if (t == type) Color(0x33FFFFFF) else Color(0x14FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 8.dp))
-                        }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        val initial = when {
+            toSave -> save
+            isMatflixXtream -> usernameFocus
+            else -> start
+        }
+        runCatching { initial.requestFocus() }
+    }
+    val formColumn: @Composable () -> Unit = {
+        Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(if (isMatflixXtream) 14.dp else 8.dp)) {
+            if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FORM_TYPES.forEach { t ->
+                    org.imdtv.iptvtv.ui.FocusBox({ type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { f ->
+                        Text(typeName(t), fontSize = 15.sp, fontWeight = if (t == type) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                            color = if (f) Color.Black else if (t == type) Color.White else LocalTheme.current.colors.muted,
+                            modifier = Modifier.background(if (f) Color.White else if (t == type) Color(0x33FFFFFF) else Color(0x14FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 8.dp))
                     }
                 }
+            }
+            if (!isMatflixXtream) {
                 FormField(stringResource(when (type) { ProviderType.XTREAM, ProviderType.DISPATCHARR -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
                     url, KeyboardType.Uri, modifier = if (editing != null) Modifier.focusRequester(start) else Modifier) { url = it }
-                if (type == ProviderType.STALKER) {
-                    FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
-                    FormField(stringResource(R.string.set_b_serial_optional), pass, KeyboardType.Password) { pass = it }
-                    FormField(stringResource(R.string.set_b_device_id), deviceId, KeyboardType.Password) { deviceId = it }
-                    FormField(stringResource(R.string.set_b_device_id2), deviceId2, KeyboardType.Password) { deviceId2 = it }
-                    FormField(stringResource(R.string.set_b_stb_model), model, KeyboardType.Password) { model = it }
-                } else if (type.xtream) {
-                    // The password keyboard has the number row many providers' usernames need.
-                    FormField(stringResource(R.string.set_b_username), user, KeyboardType.Password) { user = it }
-                    FormField(stringResource(when {
+            }
+            if (type == ProviderType.STALKER) {
+                FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
+                FormField(stringResource(R.string.set_b_serial_optional), pass, KeyboardType.Password) { pass = it }
+                FormField(stringResource(R.string.set_b_device_id), deviceId, KeyboardType.Password) { deviceId = it }
+                FormField(stringResource(R.string.set_b_device_id2), deviceId2, KeyboardType.Password) { deviceId2 = it }
+                FormField(stringResource(R.string.set_b_stb_model), model, KeyboardType.Password) { model = it }
+            } else if (type.xtream) {
+                // The password keyboard has the number row many providers' usernames need.
+                FormField(
+                    stringResource(R.string.set_b_username),
+                    user,
+                    KeyboardType.Password,
+                    modifier = (if (isMatflixXtream) Modifier.focusRequester(usernameFocus) else Modifier).testTag("xtream_username_input"),
+                ) { user = it }
+                FormField(
+                    stringResource(when {
                         type == ProviderType.XTREAM -> R.string.set_b_password
                         editing != null -> R.string.set_b_dp_password_keep
                         else -> R.string.set_b_dp_password_or_key
-                    }), pass, KeyboardType.Password, secret = true) { pass = it }
-                    if (type == ProviderType.DISPATCHARR)
-                        FormField(stringResource(if (editing?.dvrKey.isNullOrBlank()) R.string.set_b_dp_dvr_key else R.string.set_b_dp_dvr_key_keep), dvrKey, KeyboardType.Password, secret = true) { dvrKey = it }
-                } else if (editing == null) {
-                    FormField(stringResource(R.string.set_b_epg_urls), epg, KeyboardType.Uri) { epg = it }
-                }
+                    }),
+                    pass,
+                    KeyboardType.Password,
+                    secret = true,
+                    modifier = Modifier.testTag("xtream_password_input"),
+                ) { pass = it }
+                if (type == ProviderType.DISPATCHARR)
+                    FormField(stringResource(if (editing?.dvrKey.isNullOrBlank()) R.string.set_b_dp_dvr_key else R.string.set_b_dp_dvr_key_keep), dvrKey, KeyboardType.Password, secret = true) { dvrKey = it }
+            } else if (editing == null) {
+                FormField(stringResource(R.string.set_b_epg_urls), epg, KeyboardType.Uri) { epg = it }
+            }
+            if (!isMatflixXtream) {
                 FormField(stringResource(R.string.set_b_user_agent), agent) { agent = it }
                 org.imdtv.iptvtv.ui.settings.EditRow(stringResource(R.string.set_b_name_optional), stringResource(R.string.set_b_name_expl),
                     // Down goes to Save: the nearest-below search picked "Refresh guide now".
                     modifier = Modifier.focusProperties { down = save },
                     value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
-                FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save)) {
+            }
+            FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save).testTag("provider_save_button")) {
+                if (isMatflixXtream) {
+                    vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", editing, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                } else {
                     val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
                     vm.save(type, url, user, secret, epg, agent, editing, name, dvrKey = dvrKey)
                 }
-                // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
-                state.error?.let {
-                    Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
-                    FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
+            }
+            // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
+            state.error?.let {
+                Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
+                FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
+            }
+        }
+    }
+    if (isMatflixXtream) {
+        // Simplified Matflix TV Xtream login: centre the remaining fields and QR panel for a balanced layout.
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp)) {
+            Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(end = LOGO_ROOM))
+            Row(
+                Modifier.weight(1f).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                formColumn()
+                Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    phoneForm(Modifier.fillMaxWidth())
                 }
             }
-            Column(Modifier.width(240.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                phoneForm(Modifier.fillMaxWidth())
+        }
+    } else {
+        // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
+        // Scrolls only when the Name box is open on the tallest (Stalker) form.
+        Column(Modifier.verticalScroll(scroll).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(end = LOGO_ROOM))
+            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                formColumn()
+                Column(Modifier.width(240.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    phoneForm(Modifier.fillMaxWidth())
+                }
             }
         }
     }

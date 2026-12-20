@@ -626,39 +626,43 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
             .then(if (inColumn) Modifier else Modifier.keepsFocus()) // as the Live panel: Up on the first row doesn't reach the top menu with the panel open
             .onPreviewKeyEvent { e -> if (railKeys.onKey(e)) true else if (e.type == KeyEventType.KeyDown && e.key == Key.Back || e.railSide(Key.DirectionLeft, sides)) { onClose(); true } else false },
     ) {
+        railKeys.Anchor()
         if (!inColumn) Text(stringResource(R.string.vod_categories_header), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalTheme.current.colors.muted, letterSpacing = 2.sp, modifier = Modifier.padding(bottom = 12.dp))
-        if (others.isNotEmpty() && org.imdtv.iptvtv.ui.LocalRailHoldJump.current) Text(stringResource(if (org.imdtv.iptvtv.ui.LocalRailHoldSides.current) R.string.live_rail_jump_hint_sides else R.string.live_rail_jump_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 8.dp))
+        if (others.isNotEmpty() && org.imdtv.iptvtv.ui.LocalRailHoldJump.current && org.imdtv.iptvtv.ui.LocalRailHoldSides.current) Text(stringResource(R.string.live_rail_jump_hint_sides), fontSize = 11.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 8.dp))
         @Composable
         fun CatRow(rc: RailCategory?, nested: Boolean) {
+            val rowKey = key(rc)
             // Right picks, as on the Live rail; unhandled it moved focus behind the rail and left the rail open.
-            FocusBox(onClick = { onPick(rc?.category) }, modifier = (if (key(rc) == selectedKey) Modifier.focusRequester(focus) else Modifier).then(railKeys.track(key(rc)))
+            FocusBox(onClick = { onPick(rc?.category) }, modifier = (if (rowKey == selectedKey) Modifier.focusRequester(focus) else Modifier).then(railKeys.track(rowKey))
                 .then(rc?.category?.takeIf { it.id != VodViewModel.CONTINUE_ID }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
                 .onPreviewKeyEvent { e -> if (e.railSide(Key.DirectionRight, sides)) { onPick(rc?.category); true } else false }) { f ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) Color.White else Color.Transparent)
+                val active = f || railKeys.scrollingKey == rowKey
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (active) Color.White else Color.Transparent)
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
-                    val fg = if (f) Color.Black else Color.White
+                    val fg = if (active) Color.Black else Color.White
                     Text(rc?.category?.name?.ifEmpty { stringResource(R.string.vod_uncategorised) } ?: stringResource(R.string.vod_all), fontSize = 14.sp, color = fg, maxLines = 1,
                         overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(3) else Modifier)) // bounded, as the Live rail (#36)
-                    rc?.let { Text(it.count.toString(), fontSize = 11.sp, color = if (f) fg else LocalTheme.current.colors.muted) }
+                    rc?.let { Text(it.count.toString(), fontSize = 11.sp, color = if (active) fg else LocalTheme.current.colors.muted) }
                 }
             }
         }
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             items(lead, key = ::key) { CatRow(it, nested = false) }
             if (activeTitle != null) item(key = "pa") {
-                Box(railKeys.track("pa")) { SectionRowBox(activeTitle, if (open) "⌃" else "⌄", true, false, { open = !open }, Color.White, Color.Black) }
+                Box(railKeys.track("pa")) { SectionRowBox(activeTitle, if (open) "⌃" else "⌄", true, false, { open = !open }, Color.White, Color.Black, highlighted = railKeys.scrollingKey == "pa") }
             }
             items(shownOwn, key = ::key) { CatRow(it, nested = activeTitle != null) }
-            otherPlaylistItems(others, expanded, onToggle, onPickOther, railKeys::track) { title, trailing, header, nested, onClick ->
-                SectionRowBox(title, trailing, header, nested, onClick, Color.White, Color.Black)
+            otherPlaylistItems(others, expanded, onToggle, onPickOther, railKeys::track, railKeys.scrollingKey) { title, trailing, header, nested, highlighted, onClick ->
+                SectionRowBox(title, trailing, header, nested, onClick, Color.White, Color.Black, highlighted = highlighted)
             }
             items(addonItems, key = { it.key }) { item ->
                 val p = item.pick
+                val isScrollHit = railKeys.scrollingKey == item.key
                 if (p == null && item.header) Box(railKeys.track(item.key)) {
-                    SectionRowBox(item.title ?: stringResource(item.titleRes), if (item.open) "⌃" else "⌄", true, false, { onToggleAddon(item.toggle!!) }, Color.White, Color.Black)
-                } else if (p == null) AddonToggleRow(item.title ?: stringResource(item.titleRes), item.open, item.depth, railKeys.track(item.key)) { onToggleAddon(item.toggle!!) }
-                else AddonRailRow(item, p, item.key == selectedKey, focus, railKeys.track(item.key), onPreviewAddon, onPickAddon)
+                    SectionRowBox(item.title ?: stringResource(item.titleRes), if (item.open) "⌃" else "⌄", true, false, { onToggleAddon(item.toggle!!) }, Color.White, Color.Black, highlighted = isScrollHit)
+                } else if (p == null) AddonToggleRow(item.title ?: stringResource(item.titleRes), item.open, item.depth, railKeys.track(item.key), highlighted = isScrollHit) { onToggleAddon(item.toggle!!) }
+                else AddonRailRow(item, p, item.key == selectedKey, focus, railKeys.track(item.key), onPreviewAddon, onPickAddon, highlighted = isScrollHit, scrolling = railKeys.isScrolling)
             }
         }
     }
@@ -704,15 +708,16 @@ private fun addonRailItems(groups: List<AddonGroup>, expanded: Set<String>): Lis
  */
 @Composable
 private fun AddonRailRow(item: AddonRailItem, pick: AddonPick, selected: Boolean, focus: FocusRequester, track: Modifier,
-                         onPreview: (AddonPick) -> Unit, onPick: (AddonPick) -> Unit) {
+                         onPreview: (AddonPick) -> Unit, onPick: (AddonPick) -> Unit, highlighted: Boolean = false, scrolling: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
-    if (focused) LaunchedEffect(pick.encode()) { delay(PANEL_PREVIEW_MS); onPreview(pick) }
+    if (focused && !scrolling) LaunchedEffect(pick.encode()) { delay(PANEL_PREVIEW_MS); onPreview(pick) }
     FocusBox(onClick = { onPick(pick) }, onFocused = { focused = true }, modifier = (if (selected) Modifier.focusRequester(focus) else Modifier).then(track)
         .onFocusChanged { if (!it.isFocused) focused = false }
         .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onPick(pick); true } else false }) { f ->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) Color.White else Color.Transparent)
+        val active = f || highlighted
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (active) Color.White else Color.Transparent)
             .padding(start = (11 + 14 * item.depth).dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
-            Text(item.title.orEmpty(), fontSize = 14.sp, color = if (f) Color.Black else Color.White, maxLines = 1,
+            Text(item.title.orEmpty(), fontSize = 14.sp, color = if (active) Color.Black else Color.White, maxLines = 1,
                 overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.weight(1f).then(if (f) Modifier.marquee(3) else Modifier))
         }
     }
@@ -720,11 +725,12 @@ private fun AddonRailRow(item: AddonRailItem, pick: AddonPick, selected: Boolean
 
 /** A catalog's Genres (or a catalog that only lists by genre): OK or Right opens or closes its list; indented under its catalog. */
 @Composable
-private fun AddonToggleRow(title: String, open: Boolean, depth: Int, track: Modifier, onToggle: () -> Unit) {
+private fun AddonToggleRow(title: String, open: Boolean, depth: Int, track: Modifier, highlighted: Boolean = false, onToggle: () -> Unit) {
     FocusBox(onClick = onToggle, modifier = track.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onToggle(); true } else false }) { f ->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) Color.White else Color.Transparent)
+        val active = f || highlighted
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (active) Color.White else Color.Transparent)
             .padding(start = (11 + 14 * depth).dp, end = 11.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val fg = if (f) Color.Black else Color.White
+            val fg = if (active) Color.Black else Color.White
             Text(title, fontSize = 14.sp, color = fg.copy(alpha = if (depth > 1) .8f else 1f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(if (open) "⌃" else "⌄", fontSize = 14.sp, color = fg)
         }

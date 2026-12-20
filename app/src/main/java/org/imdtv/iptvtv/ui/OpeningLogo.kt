@@ -91,29 +91,36 @@ internal fun openingFrame(ms: Float): OpeningFrame {
 @Composable
 private fun OpeningLogo(opening: Opening) {
     val context = LocalContext.current
-    var layers by remember { mutableStateOf<List<ImageBitmap>?>(null) }
-    val ms = remember { Animatable(0f) }
+    var logo by remember { mutableStateOf<ImageBitmap?>(null) }
+    val progress = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        layers = withContext(Dispatchers.IO) {
-            listOf(R.drawable.opening_box, R.drawable.opening_stand, R.drawable.opening_tv, R.drawable.opening_imd).mapNotNull {
-                BitmapFactory.decodeResource(context.resources, it, BitmapFactory.Options().apply { inScaled = false })?.asImageBitmap()
-            }
+        logo = withContext(Dispatchers.IO) {
+            BitmapFactory.decodeResource(context.resources, R.drawable.ic_launcher_matflix_foreground, BitmapFactory.Options().apply { inScaled = false })?.asImageBitmap()
         }
         // Never keep anyone out of the app over a picture.
-        if (layers?.size == 4) ms.animateTo(OPENING_MS.toFloat(), tween(OPENING_MS, easing = LinearEasing))
+        if (logo != null) progress.animateTo(1f, tween(1_500, easing = out))
         opening.end()
     }
     LaunchedEffect(opening.phase) {
         if (opening.phase != Opening.Phase.COVERING) return@LaunchedEffect
-        ms.snapTo(OPENING_MS.toFloat())
+        progress.snapTo(1f)
         withFrameNanos { }; withFrameNanos { } // the screens' first, slow frames
         fade.animateTo(0f, tween(250))
         opening.phase = Opening.Phase.GONE
     }
     Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }) {
-        drawRect(Brush.linearGradient(0f to Color(0xFF0A1753), .55f to Color(0xFF1A39A6), 1f to Color(0xFF3459CA), end = Offset(size.width, size.height)))
-        layers?.takeIf { it.size == 4 }?.let { drawOpening(it, openingFrame(ms.value)) }
+        drawRect(Color(0xFF01041D))
+        logo?.let { img ->
+            val p = progress.value
+            val alpha = (p / 0.45f).coerceIn(0f, 1f)
+            val scale = 0.88f + 0.12f * p
+            val side = minOf(size.width * 0.38f, size.height * 0.56f) * scale
+            val dst = IntSize(side.roundToInt(), side.roundToInt())
+            val left = ((size.width - dst.width) / 2f).roundToInt()
+            val top = ((size.height - dst.height) / 2f).roundToInt()
+            drawImage(img, dstOffset = IntOffset(left, top), dstSize = dst, alpha = alpha, filterQuality = FilterQuality.High)
+        }
     }
 }
 

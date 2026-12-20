@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Adding a playlist (welcome, loading, favourites) and Settings › Open-source logos. -->
-    <string name="pl_welcome">Welcome to IMD TV</string>
+    <string name="pl_welcome">Welcome to Matflix TV</string>
     <string name="pl_welcome_expl">Add your playlist to start watching. Scan the code with your phone, or enter the details with the remote.</string>
     <string name="pl_enter_remote">Enter with the remote</string>
     <string name="pl_loading_title">Loading your playlist</string>
@@ -9,7 +9,12 @@
     <string name="pl_loading_expl">Large playlists can take a few minutes. The TV guide loads in the background afterwards.</string>
     <string name="pl_continue_background">Continue in the background</string>
     <string name="pl_connect">Connecting to your provider</string>
+    <string name="pl_connect_matflix">Connecting to Matflix TV servers</string>
     <string name="pl_download">Downloading the playlist</string>
+    <string name="pl_vpn_title">VPN Recommended</string>
+    <string name="pl_vpn_body_1">For the best streaming experience, we strongly recommend using a VPN while watching Matflix TV.</string>
+    <string name="pl_vpn_body_2">Some Internet Service Providers (ISPs) may block or throttle live TV streams, particularly during major live sporting events.</string>
+    <string name="pl_vpn_body_3">Using a VPN helps protect your privacy and reduces buffering or connection interruptions.</string>
     <string name="pl_channels">Loading channels</string>
     <string name="pl_movies">Loading movies</string>
     <string name="pl_series">Loading series</string>

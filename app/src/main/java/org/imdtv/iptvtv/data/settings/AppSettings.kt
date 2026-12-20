@@ -178,11 +178,19 @@ fun Map<String, Int>.encodeChannelDelays() = entries.joinToString("\n") { "${it.
 /** Settings › Movies & Series › Sort by: one order for every movie and series list (issue #11). */
 enum class VodSort(@StringRes val labelRes: Int) { PLAYLIST(R.string.set_b_vod_sort_playlist), AZ(R.string.set_b_vod_sort_az), ADDED(R.string.set_b_vod_sort_added) }
 
+/** Settings › App behaviour › Last channel on start. */
+enum class LastChannelOnStart(@StringRes val labelRes: Int) {
+    OFF(R.string.set_b_last_channel_off),
+    FULL_SCREEN(R.string.set_b_last_channel_full_screen),
+    PREVIEW(R.string.set_b_last_channel_preview),
+    HOME_PREVIEW(R.string.set_b_last_channel_home_preview),
+}
+
 data class AppSettings(
     val theme: ThemeId = ThemeId.CELESTIAL_GLASS,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,
-    val lastChannelOnStart: Boolean = true,
+    val lastChannelOnStart: LastChannelOnStart = LastChannelOnStart.FULL_SCREEN,
     val confirmExit: Boolean = true,
     val startOnBoot: Boolean = false,
     val epgUpdateIntervalHours: Int = 12,
@@ -358,7 +366,7 @@ data class AppSettings(
     /** Appearance › Live TV › Channel logo background: the grey box behind the TV guide header's logo. */
     val guideLogoBackground: Boolean = true,
     val logoSize: LogoSize = LogoSize.MEDIUM,
-    val guideDisplay: GuideChannelDisplay = GuideChannelDisplay.NAME,
+    val guideDisplay: GuideChannelDisplay = GuideChannelDisplay.BOTH,
     val vodSort: VodSort = VodSort.PLAYLIST,
     /** Parental controls (App behaviour); [parentalPin] and [parentalWord] are hashes (Pin.hash), never the PIN itself. */
     val parentalOn: Boolean = false,
@@ -481,7 +489,7 @@ data class AppSettings(
             previewFade = d.previewFade, themeLooks = emptyMap(), multiLineGuide = d.multiLineGuide, wideGuideNames = d.wideGuideNames, markPlaying = d.markPlaying, showDateTime = d.showDateTime,
             showDate = d.showDate, datePlace = d.datePlace, clockFollowsDevice = d.clockFollowsDevice, dimTopMenu = d.dimTopMenu, menuDim = d.menuDim,
             heroProgress = d.heroProgress, clock24h = d.clock24h, playerClock = d.playerClock, epgTextSize = d.epgTextSize, cardCorners = d.cardCorners, guideLogoBackground = d.guideLogoBackground,
-            logoSize = d.logoSize, showLiveIndicator = d.showLiveIndicator, heroLogoScale = d.heroLogoScale, heroTitleScale = d.heroTitleScale, brandLogoScale = d.brandLogoScale, playlistInPlayer = d.playlistInPlayer, playlistInGuide = d.playlistInGuide, railDocked = d.railDocked, autoHideMenu = d.autoHideMenu, customColours = d.customColours, clock12Colon = d.clock12Colon, dateFormat = d.dateFormat)
+            logoSize = d.logoSize, guideDisplay = d.guideDisplay, showLiveIndicator = d.showLiveIndicator, heroLogoScale = d.heroLogoScale, heroTitleScale = d.heroTitleScale, brandLogoScale = d.brandLogoScale, playlistInPlayer = d.playlistInPlayer, playlistInGuide = d.playlistInGuide, railDocked = d.railDocked, autoHideMenu = d.autoHideMenu, customColours = d.customColours, clock12Colon = d.clock12Colon, dateFormat = d.dateFormat)
     }
 
     fun clamped() = copy(

@@ -167,4 +167,11 @@ class PlaylistFlowTest {
         rule.mainClock.advanceTimeBy(200)
         focusedOn("Skip"); back(); assertEquals(1, left)
     }
+
+    @Test fun matflixLoadingShowsDedicatedMessageAndVpnCard() {
+        loading(adding.copy(matflix = true, name = "Matflix TV")) {}
+        rule.onNodeWithText("Connecting to Matflix TV servers").assertIsDisplayed()
+        rule.onNodeWithText("VPN Recommended").assertIsDisplayed()
+        focusedOn("Cancel")
+    }
 }

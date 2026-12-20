@@ -1,14 +1,18 @@
 package org.imdtv.iptvtv.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,9 +46,14 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -153,15 +162,19 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
         MenuItem(stringResource(R.string.pl_yes_cancel), Modifier) { asking = false; onLeave() }
     }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(500); value = System.currentTimeMillis() } }
-    Column(Modifier.fillMaxSize().padding(EDGE).padding(top = 36.dp)) {
-        val finding = state.result != null // the playlist is added
+    val finding = state.result != null // the playlist is added
+    val showVpnNotice = state.matflix && !finding
+    Column(Modifier.fillMaxSize().padding(EDGE).padding(top = if (showVpnNotice) 4.dp else 36.dp)) {
         Heading(when {
             finding || state.job == FormJob.ADD -> stringResource(R.string.pl_loading_title)
             state.job == FormJob.EDIT -> stringResource(R.string.pl_updating_title, state.name)
             state.job == FormJob.RESTORE -> stringResource(R.string.pl_restoring_title, state.name)
             else -> stringResource(R.string.pl_copying_title, state.name)
         }.trim(), if (finding) state.name else stringResource(R.string.pl_loading_expl))
-        Column(Modifier.padding(vertical = 26.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.padding(vertical = if (showVpnNotice) 14.dp else 26.dp).width(560.dp),
+            verticalArrangement = Arrangement.spacedBy(if (showVpnNotice) 8.dp else 14.dp),
+        ) {
             load.steps.forEach { s ->
                 val value = when {
                     s.count != null -> count(s.count)
@@ -171,7 +184,11 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
                     else -> ((now - s.startedAt) / 1000).coerceAtLeast(0).let { "%d:%02d".format(it / 60, it % 60) }
                 }
                 LoadLine(stringResource(when (s.row) {
-                    LoadRow.CONNECT -> if (state.m3u) R.string.pl_download else R.string.pl_connect // an M3U comes whole, before anything in it is known
+                    LoadRow.CONNECT -> when {
+                        state.m3u -> R.string.pl_download // an M3U comes whole, before anything in it is known
+                        state.matflix -> R.string.pl_connect_matflix
+                        else -> R.string.pl_connect
+                    }
                     LoadRow.CHANNELS -> R.string.pl_channels
                     LoadRow.MOVIES -> R.string.pl_movies
                     LoadRow.SERIES -> R.string.pl_series
@@ -181,6 +198,67 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
             if (state.guide && !finding) LoadLine(stringResource(R.string.pl_guide), stringResource(R.string.pl_background), running = false, done = false)
         }
         PillButton(stringResource(when { finding -> R.string.set_b_skip; state.job == FormJob.EDIT -> R.string.pl_continue_background; else -> R.string.set_b_cancel }), Modifier.focusRequester(first), leave)
+        if (showVpnNotice) {
+            Spacer(Modifier.weight(1f, fill = true))
+            VpnRecommendedCard(Modifier.padding(top = 12.dp))
+        }
+    }
+}
+
+/** Non-focusable, non-interactive advisory card shown in the lower area while connecting to and loading Matflix TV. */
+@Composable
+private fun VpnRecommendedCard(modifier: Modifier = Modifier) {
+    val c = LocalTheme.current.colors
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .testTag("vpn_recommended_card")
+            .fillMaxWidth()
+            .widthIn(max = 840.dp)
+            .height(IntrinsicSize.Min)
+            .clip(shape)
+            .background(Color(0x660B111C))
+            .border(1.dp, Color(0x2EFFFFFF), shape)
+            .focusProperties { canFocus = false },
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(c.accent))
+        Column(
+            Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShieldIcon(c.accent, Modifier.size(20.dp))
+                Text(stringResource(R.string.pl_vpn_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            Text(stringResource(R.string.pl_vpn_body_1), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = Color(0xEBFFFFFF))
+            Text(stringResource(R.string.pl_vpn_body_2), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = Color(0xEBFFFFFF))
+            Text(stringResource(R.string.pl_vpn_body_3), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = Color(0xEBFFFFFF))
+        }
+    }
+}
+
+@Composable
+private fun ShieldIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val shield = Path().apply {
+            moveTo(w * 0.50f, h * 0.08f)
+            lineTo(w * 0.88f, h * 0.22f)
+            lineTo(w * 0.88f, h * 0.50f)
+            cubicTo(w * 0.88f, h * 0.74f, w * 0.69f, h * 0.88f, w * 0.50f, h * 0.94f)
+            cubicTo(w * 0.31f, h * 0.88f, w * 0.12f, h * 0.74f, w * 0.12f, h * 0.50f)
+            lineTo(w * 0.12f, h * 0.22f)
+            close()
+        }
+        drawPath(shield, color = color.copy(alpha = 0.22f))
+        drawPath(shield, color = color, style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val check = Path().apply {
+            moveTo(w * 0.33f, h * 0.52f)
+            lineTo(w * 0.45f, h * 0.64f)
+            lineTo(w * 0.68f, h * 0.39f)
+        }
+        drawPath(check, color = color, style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

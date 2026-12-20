@@ -85,14 +85,16 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     val entry by vm.entry.collectAsState()
     val channels by vm.channels.collectAsState()
     val focused by vm.focused.collectAsState()
+    val previewingId by vm.previewingId.collectAsState()
     val autoplay = vm.settings.collectAsState().value.autoplayOnScroll
     // Back from full screen: restore the exact scroll position, else start on the watched row. Either way the
     // first frame is already in place instead of showing the top of the list and then jumping.
     val saved = remember { vm.guidePos?.takeIf { it.channelId == focused?.id } }
-    val startRow = remember { Timeline.rowFor(vm.listing.value.takeIf { it.first == entry?.key }?.second.orEmpty().map { it.id }, focused?.id) }
+    val startRow = remember { Timeline.rowFor(vm.listing.value.takeIf { it.first == entry?.key }?.second.orEmpty().map { it.id }, vm.startupChannelId.value ?: focused?.id) }
     val list = rememberLazyListState(saved?.index ?: startRow, saved?.offset ?: 0)
-    // Coming back from full screen the stream is still playing: show it straight away.
-    val state = remember { GuideState(vm, startRow, list, vm.player.player.currentMediaItem != null, previews).also { it.restored = saved != null } }
+    // Coming back from full screen or starting in guide preview: show the playing stream straight away.
+    val state = remember { GuideState(vm, startRow, list, vm.player.player.currentMediaItem != null || vm.previewingId.value != null, previews).also { it.restored = saved != null } }
+    LaunchedEffect(previewingId) { if (previewingId != null) state.previewing = true }
 
     LaunchedEffect(channels) {
         if (!state.refocusOnChange) return@LaunchedEffect
@@ -112,25 +114,33 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     LaunchedEffect(focused?.id, autoplay) {
         if (!autoplay || !previews) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
+        if (vm.startupChannelId.value != null && ch.id != vm.startupChannelId.value) return@LaunchedEffect
         delay(700)
         vm.preview(ch, ask = false)
         state.previewing = true
     }
-    // A number typed on the remote: focus that channel's row (once its category's list is showing); the autoplay effect above previews it.
+    // A number typed on the remote (or guide preview startup): focus that channel's row once its category's list is showing.
     LaunchedEffect(Unit) {
         vm.jumps.collectLatest { ch ->
-            val ids = vm.listing.first { l -> l.first == vm.entry.value?.key && l.second.any { it.id == ch.id } }.second.map { it.id }
-            state.heldFocus = null
-            state.focusIndex = ids.indexOf(ch.id)
-            list.scrollToItem(state.focusIndex)
-            state.refocus()
+            val listed = vm.listing.first { l -> l.first != null && l.first == vm.entry.value?.key }.second
+            val idx = listed.indexOfFirst { it.id == ch.id }
+            if (idx >= 0) {
+                state.heldFocus = null
+                state.focusIndex = idx
+                list.scrollToItem(idx)
+                state.refocus()
+                if (vm.startupChannelId.value == ch.id) vm.startupChannelId.value = null
+            } else if (vm.startupChannelId.value == ch.id) {
+                vm.startupChannelId.value = null
+            }
         }
     }
     // Re-entering from full screen recreates this state, so start on the channel being watched, not the top row.
     LaunchedEffect(entry?.key) {
         val ids = vm.listing.first { it.first == entry?.key }.second.map { it.id } // not the previous entry's list
+        val targetId = vm.startupChannelId.value ?: vm.focused.value?.id
         // Previewed from the category panel, or picked there: its first channel.
-        state.focusIndex = if (state.railOpen || state.atTop) 0 else Timeline.rowFor(ids, vm.focused.value?.id)
+        state.focusIndex = if (state.railOpen || state.atTop) 0 else Timeline.rowFor(ids, targetId)
         state.atTop = false
         if (state.restored) state.restored = false else list.scrollToItem(state.focusIndex)
         // Panel open (previewing while the highlight moves): the grid updates behind it and takes no focus.

@@ -99,7 +99,8 @@ class MainActivity : ComponentActivity() {
             hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         } }
         CatalogueSyncWorker.runOnLaunch(this)
-        lifecycleScope.launch { (application as IptvApp).container.updater.checkWhatsNew() }
+        // Automatic update / release-notes checks temporarily disabled.
+        // lifecycleScope.launch { (application as IptvApp).container.updater.checkWhatsNew() }
         // Audio decoder (spec §4.4): the player rebuilds when idle, else from the next stream.
         lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.audioDecoder }.distinctUntilChanged()
@@ -205,7 +206,12 @@ class MainActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle(null)
                 val pingMs = lastPing.takeIf { settings.showPing }
                 val startChannel by app.startChannel.collectAsState()
-                LaunchedEffect(startChannel) { startChannel?.let { live.startOn(it); app.startChannel.value = null } }
+                LaunchedEffect(startChannel) {
+                    startChannel?.let {
+                        live.startOn(it.channel, fullScreen = it.fullScreen, guideStartup = !it.fullScreen && app.stack.value.last() == Screen.Live)
+                        app.startChannel.value = null
+                    }
+                }
                 val menuFocus = remember { FocusRequester() }
                 var menuFocused by remember { mutableStateOf(false) }
                 var exitHint by remember { mutableStateOf(false) }
@@ -636,9 +642,8 @@ class MainActivity : ComponentActivity() {
         (application as IptvApp).container.inFront = true
         if (crashScreen) return
         applyClock() // the TV's 12/24-hour setting may have changed meanwhile
-        // TV boxes keep the app alive for days: check on every return to it, at most once an hour.
-        // Not in the JVM UI tests (Robolectric): a newer release on GitHub would open its prompt over the screen under test.
-        if (android.os.Build.FINGERPRINT != "robolectric") lifecycleScope.launch { (application as IptvApp).container.updater.check() }
+        // Automatic update checks temporarily disabled.
+        // if (android.os.Build.FINGERPRINT != "robolectric") lifecycleScope.launch { (application as IptvApp).container.updater.check() }
         (application as IptvApp).container.sync.onForeground()
         org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }

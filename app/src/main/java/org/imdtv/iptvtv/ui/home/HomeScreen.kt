@@ -53,6 +53,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -151,7 +156,13 @@ fun HomeScreen(
     // The hero: the card focused, once the highlight rests; before that, the card focus goes to (below).
     var focusedCard by remember { mutableStateOf<HomeCard?>(null) }
     var heroCard by remember { mutableStateOf<HomeCard?>(null) }
+    var initialFocusKey by remember { mutableStateOf<String?>(null) }
+    var userBrowsed by remember { mutableStateOf(false) }
     LaunchedEffect(focusedCard) { val f = focusedCard ?: return@LaunchedEffect; delay(HERO_SETTLE_MS); heroCard = f }
+    val playingId by live.previewingId.collectAsState()
+    val playingCh = remember(playingId) { live.previewing }
+    val playingProgramme by live.previewingProgramme.collectAsState()
+    val playingHeroCard = remember(playingCh, playingProgramme) { playingCh?.let { ChannelCard("playing:${it.id}", it, playingProgramme) } }
     val lead by home.lead.collectAsState()
     val leadCard = (lead as? HomeLead.Card)?.card
     // Where focus goes into the rows (opening Home, Down from the top menu, Back to the top): the card left last if it's
@@ -162,7 +173,7 @@ fun HomeScreen(
     // The entry card on screen (its requester attached): by key, as one card's leaving may come after the next one's arriving.
     var placedKey by remember { mutableStateOf<String?>(null) }
     val entryPlaced = entry != null && placedKey == entry
-    val shownHero = heroCard ?: home.cardByKey(entry) ?: leadCard
+    val shownHero = if (playingHeroCard != null && !userBrowsed) playingHeroCard else (heroCard ?: home.cardByKey(entry) ?: leadCard)
     var focusedRow by remember { mutableStateOf(-1) }
     var rowsHaveFocus by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<VodCard?>(null) }
@@ -192,16 +203,24 @@ fun HomeScreen(
 
     val strip by live.strip.collectAsState()
     CompositionLocalProvider(LocalStrip provides strip) {
-    Box(Modifier.fillMaxSize().screenBackground()) {
+    Box(
+        Modifier.fillMaxSize().screenBackground().onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && playingCh != null && (e.key == Key.MediaPlay || e.key == Key.MediaPlayPause)) {
+                onResumeFullScreen()
+                true
+            } else false
+        },
+    ) {
         // Hero picture: right side, one at a time at screen size, fading into the theme colour left and below.
-        // A live channel playing (back from full screen, or carried over from the guide): its video in the picture's
-        // place, on the one player (attached here as the guide's preview is). Movies and shows stop on Back, as in Movies.
-        val playingId by live.previewingId.collectAsState()
-        val playingCh = remember(playingId) { live.previewing }
+        // A live channel playing (back from full screen, or carried over from the guide / Home preview on start): its video
+        // in the picture's place, on the one player (attached here as the guide's preview is). Movies and shows stop on Back, as in Movies.
         // The shared hero window (as the TV guide's): the hero's picture, or the live channel playing on the one player.
         val heroArt = shownHero?.let { heroArt(it, vod) }
+        val playingName = playingCh?.shownName()
+        val nowPlayingText = playingName?.let { n -> listOfNotNull(n, playingProgramme?.title).joinToString(" · ") }
         org.imdtv.iptvtv.ui.HeroMediaWindow(heroArt, settings.logoOrder, live.player, video = playingCh != null,
-            modifier = Modifier.align(Alignment.TopEnd), showArt = settings.homeHeroImage, nowPlaying = playingCh?.shownName())
+            modifier = Modifier.align(Alignment.TopEnd), showArt = settings.homeHeroImage, nowPlaying = nowPlayingText,
+            liveBadge = settings.showLiveIndicator)
         org.imdtv.iptvtv.ui.live.AppTopBar(settings, nav, pingMs)
         // Never taller than the room above the rows (a big logo with a long title mustn't run into the first row's title).
         val heroModifier = Modifier.padding(start = screenStartPadding, top = HERO_TOP).width(500.dp)
@@ -226,7 +245,11 @@ fun HomeScreen(
                     CompositionLocalProvider(LocalBringIntoViewSpec provides defaultSpec) {
                         HomeRowView(spec, cards, rowState(spec.key), settings.logoOrder, entry, entryFocus, { key, on -> if (on) placedKey = key else if (placedKey == key) placedKey = null },
                             rowMemory[spec.key],
-                            onFocused = { card -> focusedCard = card; focusedRow = i; home.lastFocusKey = card.key; rowMemory[spec.key] = card.key },
+                            onFocused = { card ->
+                                if (initialFocusKey == null) initialFocusKey = card.key
+                                else if (initialFocusKey != card.key) userBrowsed = true
+                                focusedCard = card; focusedRow = i; home.lastFocusKey = card.key; rowMemory[spec.key] = card.key
+                            },
                             onClick = { card ->
                                 when (card) {
                                     is VodCard -> if (!card.continueRow) onOpen(card.item) else if (card.item.kind == Kind.MOVIE) {

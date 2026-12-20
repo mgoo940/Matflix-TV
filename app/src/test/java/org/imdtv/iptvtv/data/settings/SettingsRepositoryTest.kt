@@ -29,7 +29,7 @@ class SettingsRepositoryTest {
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
     @Test fun updateRoundTripsEveryField() = runTest {
-        val s = AppSettings(ThemeId.CELESTIAL_GLASS, true, AudioDecoder.HARDWARE, false, false, true, 24, true, false, 14, 0, 42L, true)
+        val s = AppSettings(ThemeId.CELESTIAL_GLASS, true, AudioDecoder.HARDWARE, LastChannelOnStart.PREVIEW, false, true, 24, true, false, 14, 0, 42L, true)
             .copy(logoSize = LogoSize.LARGE, multiPip = true, timeshiftMinutes = 30, subtitlesOn = true, subAuto = "ALWAYS", subtitleLanguage = "fr", zapLeftRight = true, backToFullScreen = true, showChannelNumbers = false, themeDark = true, clock24h = false, playerClock = PlayerClock.LIVE, liveSubtitlesOn = true, headerSize = HeaderSize.SMALL, previewFade = false, topMenu = listOf(org.imdtv.iptvtv.data.settings.TopMenuEntry("SETTINGS", "Setup", true), org.imdtv.iptvtv.data.settings.TopMenuEntry("LIVE")), brandLogoScale = 1.5f, showLiveIndicator = false, brandLogoPath = "/data/brand_logo/logo_1.png", brandLogoUrl = "https://e.com/l.png", heroLogoScale = 1.5f, heroTitleScale = .75f, vodTwoRows = true,
                 showDate = false, themeLooks = mapOf("CELESTIAL_GLASS" to "TEAL;true;7;MEDIUM;false"), guidesOff = setOf("https://g/ie1.xml.gz"), wideGuideNames = true, dpadKeys = "LEFT=GUIDE")
         repo.update { s }
@@ -230,5 +230,24 @@ class SettingsRepositoryTest {
             assertEquals(null, it.subtitleLanguage); assertEquals("ALWAYS", it.subAuto); assertEquals(150, it.subSize)
             assertEquals("YELLOW", it.subColor); assertEquals("LATO", it.subFont); assertEquals(-300, it.subDelayMs)
         }
+    }
+
+    @Test fun lastChannelOnStartMigratesLegacyBooleanAndRoundTripsModes() = runTest {
+        assertEquals(LastChannelOnStart.FULL_SCREEN, repo.settings.first().lastChannelOnStart)
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("last_channel_on_start")] = false }
+        assertEquals(LastChannelOnStart.OFF, SettingsRepository(prefs).settings.first().lastChannelOnStart)
+        prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("last_channel_on_start")] = true }
+        assertEquals(LastChannelOnStart.FULL_SCREEN, SettingsRepository(prefs).settings.first().lastChannelOnStart)
+        for (mode in LastChannelOnStart.entries) {
+            repo.update { it.copy(lastChannelOnStart = mode) }
+            assertEquals(mode, SettingsRepository(prefs).settings.first().lastChannelOnStart)
+        }
+    }
+
+    @Test fun guideDisplayDefaultsToBothAndPreservesSavedChoice() = runTest {
+        assertEquals(GuideChannelDisplay.BOTH, repo.settings.first().guideDisplay)
+        repo.update { it.copy(guideDisplay = GuideChannelDisplay.NAME) }
+        assertEquals(GuideChannelDisplay.NAME, SettingsRepository(prefs).settings.first().guideDisplay)
+        assertEquals(GuideChannelDisplay.BOTH, repo.settings.first().resetAppearance().guideDisplay)
     }
 }
