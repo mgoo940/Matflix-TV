@@ -59,6 +59,9 @@ data class ProgrammeCard(override val key: String, val ch: ChannelEntity, val p:
 
 data class RecordingCard(override val key: String, val r: RecordingEntity) : HomeCard
 
+/** Navigation tile opening the Live TV guide (first item in On now, not counted toward [org.imdtv.iptvtv.data.settings.AppSettings.homeRowItems]). */
+data object GuideTileCard : HomeCard { override val key: String = "on/guide" }
+
 /** [HomeViewModel.lead]: the rows still loading, the first card, or every row empty. */
 sealed interface HomeLead {
     data object Loading : HomeLead
@@ -135,7 +138,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         HomeRow.RECENT_CHANNELS -> combine(active.flatMapLatest { c.db.recentDao().observe(it) }, limit, minute) { chs, n, t -> Triple(chs.take(minOf(n, 10)), t, 0) }
             .mapLatest { (chs, t, _) -> withNow(chs, t).map { (ch, p) -> ChannelCard("rc/${ch.id}", ch, p) } }
         HomeRow.ON_NOW -> combine(liveSet(), minute) { chs, t -> chs to t }
-            .mapLatest { (chs, t) -> withNow(chs, t).map { (ch, p) -> ChannelCard("on/${ch.id}", ch, p) } }
+            .mapLatest { (chs, t) -> listOf(GuideTileCard) + withNow(chs, t).map { (ch, p) -> ChannelCard("on/${ch.id}", ch, p) } }
         HomeRow.COMING_UP -> combine(liveSet(), c.db.reminderDao().observeAll(), c.db.recordingDao().observeAll(), minute, limit) { chs, rem, recs, t, n -> ComingUpIn(chs, rem, recs, t, n) }
             .mapLatest { comingUp(it.chs, it.reminders, it.recs, it.t, it.n) }
         // Scheduled (and recording) first, soonest first; then what was recorded, newest first.

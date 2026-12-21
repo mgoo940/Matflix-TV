@@ -488,7 +488,9 @@ class BackupTest {
         }
         val legacyOn = decodeBackup("""{"version": 1, "playlists": [], "settings": {"lastChannelOnStart": true}}""").settings.toAppSettings(null)
         val legacyOff = decodeBackup("""{"version": 1, "playlists": [], "settings": {"lastChannelOnStart": false}}""").settings.toAppSettings(null)
+        val missingBoth = decodeBackup("""{"version": 1, "playlists": [], "settings": {}}""").settings.toAppSettings(null)
         assertEquals(org.imdtv.iptvtv.data.settings.LastChannelOnStart.FULL_SCREEN, legacyOn.lastChannelOnStart)
         assertEquals(org.imdtv.iptvtv.data.settings.LastChannelOnStart.OFF, legacyOff.lastChannelOnStart)
+        assertEquals(org.imdtv.iptvtv.data.settings.LastChannelOnStart.HOME_PREVIEW, missingBoth.lastChannelOnStart)
     }
 }

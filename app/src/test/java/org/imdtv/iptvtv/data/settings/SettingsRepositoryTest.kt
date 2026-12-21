@@ -233,7 +233,7 @@ class SettingsRepositoryTest {
     }
 
     @Test fun lastChannelOnStartMigratesLegacyBooleanAndRoundTripsModes() = runTest {
-        assertEquals(LastChannelOnStart.FULL_SCREEN, repo.settings.first().lastChannelOnStart)
+        assertEquals(LastChannelOnStart.HOME_PREVIEW, repo.settings.first().lastChannelOnStart)
         prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("last_channel_on_start")] = false }
         assertEquals(LastChannelOnStart.OFF, SettingsRepository(prefs).settings.first().lastChannelOnStart)
         prefs.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("last_channel_on_start")] = true }

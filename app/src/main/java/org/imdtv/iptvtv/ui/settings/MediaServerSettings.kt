@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -256,11 +257,15 @@ class SmbAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, scop
 }
 
 /** Link code (link.stremio.com, or its QR) or email + password → the account's add-on catalogs. */
-class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, scope, "Stremio"), PasswordSignIn, AddressFirst {
+class StremioAddFlow(
+    c: AppContainer,
+    scope: CoroutineScope,
+    private val authOverride: org.imdtv.iptvtv.data.source.StremioAuth? = null,
+) : ServerAddFlow(c, scope, "Stremio"), PasswordSignIn, AddressFirst {
     override val usePasswordRes = R.string.set_b_stremio_use_password
     override val userRes = R.string.set_b_email
     override val signInExplRes = R.string.set_b_stremio_sign_in_expl
-    private val auth get() = c.stremioAuth
+    private val auth get() = authOverride ?: c.stremioAuth
     override val addressRes = R.string.set_b_stremio_addon
     override val addressExplRes = R.string.set_b_stremio_addon_expl
     override val addressStart = "https://"
@@ -286,6 +291,7 @@ class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, 
     }
 
     override fun start() = launchStep {
+        step.value = ServerStep.Working(R.string.set_b_jf_connecting)
         var key: String? = null
         while (key == null) { // a new code every 10 minutes
             val l = auth.createLink()
@@ -367,6 +373,127 @@ fun MediaServerPage(vm: SettingsViewModel, type: ProviderType, modifier: Modifie
     }
 }
 
+/** Shared title & explanation strings for an active [ServerStep], reused by Settings and onboarding. */
+@Composable
+fun serverStepHeader(flow: ServerAddFlow, step: ServerStep): Pair<String, String> = when (step) {
+    is ServerStep.Code -> stringResource(R.string.set_b_plex_code, step.code) to stringResource(step.expl)
+    is ServerStep.Working -> stringResource(step.text) to ""
+    is ServerStep.Servers -> stringResource(R.string.set_b_plex_pick_server) to ""
+    ServerStep.Address -> (flow as AddressFirst).let { stringResource(it.addressRes) to stringResource(it.addressExplRes) }
+    is ServerStep.Addons -> stringResource(R.string.set_b_stremio_addons) to (step.error ?: step.names.joinToString())
+    is ServerStep.SignIn -> stringResource(R.string.set_b_jf_sign_in_title, step.name) to (step.error ?: stringResource((flow as PasswordSignIn).signInExplRes))
+    is ServerStep.Libraries -> stringResource(R.string.set_b_plex_pick_libraries, step.name) to ""
+    is ServerStep.Adding -> stringResource(R.string.set_b_plex_adding) to step.progress
+    is ServerStep.Done -> stringResource(R.string.set_b_plex_added) to step.text
+    is ServerStep.Failed -> stringResource(R.string.set_b_plex_failed_title) to step.text
+}
+
+/** Shared step-specific controls (QR code, password sign-in, library toggles, add action) reused by Settings and onboarding. */
+@Composable
+fun ServerFlowStepBody(
+    flow: ServerAddFlow,
+    step: ServerStep,
+    scope: CoroutineScope,
+    stay: (() -> Unit) -> Unit,
+    firstFocus: FocusRequester? = null,
+    qrModifier: Modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+) {
+    fun firstMod(extra: Modifier = Modifier): Modifier =
+        if (firstFocus != null) extra.focusRequester(firstFocus) else extra
+
+    if (step is ServerStep.Code && step.qr != null) {
+        androidx.compose.foundation.Image(
+            qrImage(step.qr),
+            contentDescription = step.qr,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+            modifier = qrModifier
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .padding(10.dp)
+                .size(150.dp)
+                .testTag("stremio_qr_image"),
+        )
+    }
+    when (step) {
+        is ServerStep.Servers -> step.list.forEachIndexed { idx, srv ->
+            SettingRow(srv.name, "", null, if (idx == 0) firstMod() else Modifier) { stay { (flow as PlexAddFlow).pick(srv) } }
+        }
+        // Save closes the box (focus back on its row) first; a frame later focus goes to the top row before the box's row goes.
+        ServerStep.Address -> EditRow(
+            stringResource(if (flow is StremioAddFlow) flow.addressRes else R.string.set_b_jf_address_row),
+            "",
+            null,
+            (flow as AddressFirst).addressStart,
+            modifier = firstMod(),
+            saveLabel = stringResource(R.string.set_b_jf_connect),
+        ) { typed ->
+            scope.launch { withFrameNanos { }; stay { (flow as AddressFirst).connect(typed) } }
+        }
+        is ServerStep.Addons -> {
+            EditRow(
+                stringResource(R.string.set_b_stremio_addon_another),
+                "",
+                null,
+                (flow as AddressFirst).addressStart,
+                modifier = firstMod(),
+                saveLabel = stringResource(R.string.set_b_jf_connect),
+            ) { typed ->
+                scope.launch { withFrameNanos { }; stay { flow.connect(typed) } }
+            }
+            if (step.names.isNotEmpty()) SettingRow(stringResource(R.string.set_b_stremio_addons_done), "", null) { stay { (flow as StremioAddFlow).addonsDone() } }
+        }
+        is ServerStep.Code -> if (flow is PasswordSignIn) {
+            SettingRow(
+                stringResource(flow.usePasswordRes),
+                "",
+                null,
+                firstMod(Modifier.testTag("stremio_use_password_row")),
+            ) { stay { flow.usePassword() } }
+        }
+        is ServerStep.SignIn -> {
+            val jf = flow as PasswordSignIn
+            EditRow(
+                stringResource(jf.userRes),
+                "",
+                step.user.ifEmpty { null },
+                step.user,
+                modifier = firstMod(Modifier.testTag("stremio_email_row")),
+            ) { jf.setUser(it) }
+            EditRow(
+                stringResource(R.string.set_b_password),
+                "",
+                if (step.password.isEmpty()) null else "••••",
+                "",
+                modifier = Modifier.testTag("stremio_password_row"),
+                secret = true,
+            ) { jf.setPassword(it) }
+            SettingRow(
+                stringResource(R.string.set_b_jf_sign_in),
+                "",
+                null,
+                Modifier.testTag("stremio_sign_in_row"),
+            ) { stay { jf.signIn() } }
+        }
+        is ServerStep.Libraries -> {
+            step.libs.forEachIndexed { idx, (key, title, kind) ->
+                SwitchRow(
+                    title,
+                    stringResource(if (kind == Kind.MOVIE) R.string.set_a_kind_movies else R.string.set_a_kind_series),
+                    key !in step.skip,
+                    modifier = (if (idx == 0) firstMod() else Modifier).testTag("stremio_library_row_$key"),
+                ) { flow.toggle(key) }
+            }
+            SettingRow(
+                stringResource(R.string.set_b_plex_add_server),
+                stringResource(R.string.set_b_plex_add_server_expl),
+                null,
+                (if (step.libs.isEmpty()) firstMod() else Modifier).testTag("stremio_add_server_row"),
+            ) { stay { flow.add() } }
+        }
+        else -> Unit
+    }
+}
+
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: String, addExpl: String) {
@@ -383,57 +510,16 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
     val s = step
     // Add pressed: the focused row became the step's text; hand focus to the bottom row once it's there.
     androidx.compose.runtime.LaunchedEffect(s != null) { if (s != null && addFocused) { withFrameNanos { }; runCatching { bottom.requestFocus() } } }
-    val (title, expl) = when (s) {
-        null -> addTitle to addExpl
-        is ServerStep.Code -> stringResource(R.string.set_b_plex_code, s.code) to stringResource(s.expl)
-        is ServerStep.Working -> stringResource(s.text) to ""
-        is ServerStep.Servers -> stringResource(R.string.set_b_plex_pick_server) to ""
-        ServerStep.Address -> (flow as AddressFirst).let { stringResource(it.addressRes) to stringResource(it.addressExplRes) }
-        is ServerStep.Addons -> stringResource(R.string.set_b_stremio_addons) to (s.error ?: s.names.joinToString())
-        is ServerStep.SignIn -> stringResource(R.string.set_b_jf_sign_in_title, s.name) to (s.error ?: stringResource((flow as PasswordSignIn).signInExplRes))
-        is ServerStep.Libraries -> stringResource(R.string.set_b_plex_pick_libraries, s.name) to ""
-        is ServerStep.Adding -> stringResource(R.string.set_b_plex_adding) to s.progress
-        is ServerStep.Done -> stringResource(R.string.set_b_plex_added) to s.text
-        is ServerStep.Failed -> stringResource(R.string.set_b_plex_failed_title) to s.text
-    }
+    val (title, expl) = if (s == null) addTitle to addExpl else serverStepHeader(flow, s)
     // Entering these rows (opening the page, Up from a server below) lands on the Add row, or in a step on the bottom row.
     androidx.compose.foundation.layout.Column(Modifier.focusRequester(top).focusProperties { enter = { if (flow.step.value == null) addRow else bottom } }.focusGroup(),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-    // Read live, not from composition: close() focuses it in the same call that clears the step. Stays focusable only while it still holds focus (the hand-off above).
-    SettingRow(title, expl, null, Modifier.focusRequester(addRow).onFocusChanged { addFocused = it.isFocused }.focusProperties { canFocus = flow.step.value == null || addFocused },
-        busy = s is ServerStep.Working || s is ServerStep.Adding, info = s != null) { if (s == null) flow.start() }
-    if (s is ServerStep.Code && s.qr != null) androidx.compose.foundation.Image(qrImage(s.qr), contentDescription = s.qr,
-        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-        modifier = Modifier.padding(start = 16.dp, top = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp).size(150.dp))
-    when (s) {
-        is ServerStep.Servers -> s.list.forEach { srv -> SettingRow(srv.name, "", null) { stay { (flow as PlexAddFlow).pick(srv) } } }
-        // Save closes the box (focus back on its row) first; a frame later focus goes to the top row before the box's row goes.
-        ServerStep.Address -> EditRow(stringResource(if (flow is StremioAddFlow) flow.addressRes else R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
-            scope.launch { withFrameNanos { }; stay { (flow as AddressFirst).connect(typed) } }
-        }
-        is ServerStep.Addons -> {
-            EditRow(stringResource(R.string.set_b_stremio_addon_another), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
-                scope.launch { withFrameNanos { }; stay { flow.connect(typed) } }
-            }
-            if (s.names.isNotEmpty()) SettingRow(stringResource(R.string.set_b_stremio_addons_done), "", null) { stay { (flow as StremioAddFlow).addonsDone() } }
-        }
-        is ServerStep.Code -> if (flow is PasswordSignIn) SettingRow(stringResource(flow.usePasswordRes), "", null) { stay { flow.usePassword() } }
-        is ServerStep.SignIn -> {
-            val jf = flow as PasswordSignIn
-            EditRow(stringResource(jf.userRes), "", s.user.ifEmpty { null }, s.user) { jf.setUser(it) }
-            EditRow(stringResource(R.string.set_b_password), "", if (s.password.isEmpty()) null else "••••", "", secret = true) { jf.setPassword(it) }
-            SettingRow(stringResource(R.string.set_b_jf_sign_in), "", null) { stay { jf.signIn() } }
-        }
-        is ServerStep.Libraries -> {
-            s.libs.forEach { (key, title, kind) ->
-                SwitchRow(title, stringResource(if (kind == Kind.MOVIE) R.string.set_a_kind_movies else R.string.set_a_kind_series), key !in s.skip) { flow.toggle(key) }
-            }
-            SettingRow(stringResource(R.string.set_b_plex_add_server), stringResource(R.string.set_b_plex_add_server_expl), null) { stay { flow.add() } }
-        }
-        else -> Unit
-    }
-    // Greyed while adding: a half-added server can't be cancelled, but the row holds focus until Done.
-    if (s != null) SettingRow(stringResource(if (s is ServerStep.Done || s is ServerStep.Failed) R.string.set_b_ok else R.string.live_cancel), "", null,
-        Modifier.padding(top = 4.dp).focusRequester(bottom), enabled = s !is ServerStep.Adding) { close() }
+        // Read live, not from composition: close() focuses it in the same call that clears the step. Stays focusable only while it still holds focus (the hand-off above).
+        SettingRow(title, expl, null, Modifier.focusRequester(addRow).onFocusChanged { addFocused = it.isFocused }.focusProperties { canFocus = flow.step.value == null || addFocused },
+            busy = s is ServerStep.Working || s is ServerStep.Adding, info = s != null) { if (s == null) flow.start() }
+        if (s != null) ServerFlowStepBody(flow, s, scope, ::stay)
+        // Greyed while adding: a half-added server can't be cancelled, but the row holds focus until Done.
+        if (s != null) SettingRow(stringResource(if (s is ServerStep.Done || s is ServerStep.Failed) R.string.set_b_ok else R.string.live_cancel), "", null,
+            Modifier.padding(top = 4.dp).focusRequester(bottom), enabled = s !is ServerStep.Adding) { close() }
     }
 }

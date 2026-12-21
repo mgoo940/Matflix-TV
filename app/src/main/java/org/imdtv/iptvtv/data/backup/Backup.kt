@@ -157,7 +157,7 @@ data class BSettings(
     val autoplayOnScroll: Boolean = AppSettings().autoplayOnScroll,
     val audioDecoder: String = AppSettings().audioDecoder.name,
     /** Legacy boolean (true = FULL_SCREEN, false = OFF); read only when [lastChannelOnStartMode] is absent. */
-    val lastChannelOnStart: Boolean = AppSettings().lastChannelOnStart == LastChannelOnStart.FULL_SCREEN,
+    val lastChannelOnStart: Boolean? = null,
     val confirmExit: Boolean = AppSettings().confirmExit,
     val startOnBoot: Boolean = AppSettings().startOnBoot,
     val epgUpdateIntervalHours: Int = AppSettings().epgUpdateIntervalHours,
@@ -309,7 +309,8 @@ data class BSettings(
             autoplayOnScroll = autoplayOnScroll,
             audioDecoder = AudioDecoder.entries.find { it.name == audioDecoder } ?: d.audioDecoder,
             lastChannelOnStart = LastChannelOnStart.entries.find { it.name == lastChannelOnStartMode }
-                ?: if (lastChannelOnStart) LastChannelOnStart.FULL_SCREEN else LastChannelOnStart.OFF,
+                ?: lastChannelOnStart?.let { if (it) LastChannelOnStart.FULL_SCREEN else LastChannelOnStart.OFF }
+                ?: d.lastChannelOnStart,
             confirmExit = confirmExit,
             zapLeftRight = zapLeftRight, dpadKeys = dpadKeys, backToFullScreen = backToFullScreen, backToCategories = backToCategories, showChannelNumbers = showChannelNumbers, clock24h = clock24h,
             playerClock = PlayerClock.entries.find { it.name == playerClockMode } ?: if (playerClock) PlayerClock.ALL else PlayerClock.OFF,

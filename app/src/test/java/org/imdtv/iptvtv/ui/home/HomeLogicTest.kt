@@ -21,8 +21,20 @@ import org.junit.Test
 
 class HomeLogicTest {
     @Test fun rowsOrderOnOffAndNewOnes() {
-        assertEquals(HomeRow.entries.toList(), HomeRows.shown(emptyList()))
-        // Saved order and on/off kept, an unknown id dropped; a row new to the app (here Sport on now) goes in its default place.
+        val expectedDefault = listOf(
+            HomeRow.ON_NOW,
+            HomeRow.CONTINUE,
+            HomeRow.RECENT_CHANNELS,
+            HomeRow.COMING_UP,
+            HomeRow.RECORDINGS,
+            HomeRow.FAVOURITE_CHANNELS,
+            HomeRow.NEW_MOVIES,
+            HomeRow.NEW_SERIES,
+            HomeRow.ADDON_CATALOGS,
+            HomeRow.SPORT_ON_NOW,
+        )
+        assertEquals(expectedDefault, HomeRows.shown(emptyList()))
+        // Saved order and on/off kept (never overwritten by new default order), unknown id dropped; new rows go in their default place.
         val saved = listOf(HomeRowEntry("NEW_MOVIES"), HomeRowEntry("GONE")) + HomeRow.entries.filter { it != HomeRow.NEW_MOVIES && it != HomeRow.SPORT_ON_NOW }
             .map { HomeRowEntry(it.name, on = it != HomeRow.CONTINUE) }
         val n = HomeRows.normalized(saved)
@@ -31,10 +43,13 @@ class HomeLogicTest {
         assertEquals("SPORT_ON_NOW", n.last().id)
         assertFalse(HomeRow.CONTINUE in HomeRows.shown(saved))
         assertEquals(HomeRow.NEW_MOVIES, HomeRows.shown(saved).first())
+        // Existing custom layout with old order (CONTINUE first) is preserved untouched.
+        val legacyCustom = listOf(HomeRowEntry("CONTINUE"), HomeRowEntry("RECENT_CHANNELS"), HomeRowEntry("ON_NOW"))
+        assertEquals(listOf(HomeRow.CONTINUE, HomeRow.RECENT_CHANNELS, HomeRow.ON_NOW), HomeRows.shown(legacyCustom).take(3))
         // Move: one place at a time, never past the ends.
         val list = HomeRows.normalized(emptyList())
-        assertEquals("RECENT_CHANNELS", HomeRows.move(list, "RECENT_CHANNELS", -1).first().id)
-        assertEquals(list, HomeRows.move(list, "CONTINUE", -1))
+        assertEquals("CONTINUE", HomeRows.move(list, "CONTINUE", -1).first().id)
+        assertEquals(list, HomeRows.move(list, "ON_NOW", -1))
         assertEquals(list, HomeRows.decode(HomeRows.encode(list)))
     }
 

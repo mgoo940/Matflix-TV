@@ -120,8 +120,25 @@ data class FormState(
     val busy: Boolean = false, val error: String? = null, val connectionFailure: Boolean = false, val load: LoadState? = null, val result: org.imdtv.iptvtv.data.repo.SyncResult? = null,
     val countries: List<org.imdtv.iptvtv.data.db.CountryCount>? = null,
     val popular: List<org.imdtv.iptvtv.data.catalogue.PopularCountry>? = null, val favourites: Int = 0,
+    val stremioEligible: Boolean = false, val stremioOffer: Boolean = false,
     val job: FormJob = FormJob.ADD, val notice: String? = null, val name: String = "", val m3u: Boolean = false, val matflix: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
 )
+
+/** True when a real Stremio account (not standalone add-ons by URL) is already linked and enabled. */
+internal fun hasLinkedStremioAccount(providers: List<ProviderEntity>): Boolean = providers.any {
+    it.type == ProviderType.STREMIO &&
+        it.enabled &&
+        it.url != org.imdtv.iptvtv.ui.settings.STREMIO_ADDONS_URL &&
+        !it.password.isNullOrBlank() &&
+        !it.password.startsWith(org.imdtv.iptvtv.data.source.STREMIO_ADDONS)
+}
+
+/** Optional Stremio linking runs only during initial setup when adding a playlist and no Stremio account is linked yet. */
+internal fun shouldOfferOnboardingStremio(
+    job: FormJob,
+    isInitialSetup: Boolean,
+    hasLinkedStremio: Boolean,
+): Boolean = job == FormJob.ADD && isInitialSetup && !hasLinkedStremio
 
 internal sealed interface XtreamServerResolution {
     data class Valid(val url: String) : XtreamServerResolution
@@ -478,7 +495,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.providerRepository.setActive(id)
                 hasProvider = true
                 EpgRefreshWorker.runNow(getApplication())
-                show { it.copy(busy = false, load = null, result = r, countries = countries, providerId = id) }
+                val stremioEligible = shouldOfferOnboardingStremio(FormJob.ADD, isInitialSetup(), hasLinkedStremioAccount(c.db.providerDao().all()))
+                show { it.copy(busy = false, load = null, result = r, countries = countries, providerId = id, stremioEligible = stremioEligible) }
                 if (countries.size < 2) chooseCountries(null)
             } catch (e: Exception) {
                 // Cancelled or failed: don't leave a half-added provider behind; the user will retry with corrected details.
@@ -511,7 +529,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         importRun++
         importJob?.cancel()
         // Already added, looking for well-known channels: only that is skipped.
-        form.value = if (form.value.result != null) form.value.copy(busy = false, load = null) else FormState(job = form.value.job)
+        form.value = if (form.value.result != null) form.value.copy(busy = false, load = null, stremioOffer = form.value.stremioEligible) else FormState(job = form.value.job)
     }
 
     /** The new playlist's countries to show (null = as they are), [matchTv] = also the "Match TV language" setting, for categories added later; then its well-known channels. Only changed ones are written, so a category hidden by a rule stays hidden. */
@@ -529,7 +547,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             val popular = if (s.result?.channels == 0) emptyList() else popularIn(id)
-            show { it.copy(busy = false, load = null, popular = popular.ifEmpty { null }) }
+            val eligible = shouldOfferOnboardingStremio(s.job, isInitialSetup(), hasLinkedStremioAccount(c.db.providerDao().all()))
+            show {
+                it.copy(
+                    busy = false,
+                    load = null,
+                    popular = popular.ifEmpty { null },
+                    stremioEligible = eligible,
+                    stremioOffer = popular.isEmpty() && eligible,
+                )
+            }
         }
     }
 
@@ -594,12 +621,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The favourites picked for a new playlist, in the order shown (Favourites lists the newest first). */
     fun pickFavourites(channels: List<Long>) {
-        val p = form.value.providerId ?: return
-        form.value = form.value.copy(popular = null, favourites = channels.size)
+        val current = form.value
+        val p = current.providerId ?: return
+        form.value = current.copy(popular = null, favourites = channels.size, stremioOffer = current.stremioEligible)
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             c.db.favouriteDao().addAll(channels.mapIndexed { i, id -> org.imdtv.iptvtv.data.db.FavouriteEntity(p, org.imdtv.iptvtv.data.model.Kind.LIVE, id, now - i) })
         }
+    }
+
+    private fun isInitialSetup(): Boolean = stack.value.size == 1 && stack.value.single() == Screen.Setup(null)
+
+    /** Skips the optional Stremio step and proceeds to the setup completion summary. */
+    fun skipStremioOnboarding() {
+        form.update { it.copy(stremioOffer = false, stremioEligible = false) }
+    }
+
+    /** Completes onboarding immediately after linking Stremio, preserving the primary IPTV playlist as active. */
+    fun completeStremioOnboarding() {
+        val primaryId = form.value.providerId
+        if (primaryId != null) {
+            viewModelScope.launch { c.providerRepository.setActive(primaryId) }
+        }
+        done()
     }
 
     /** Saves the edit and re-syncs with it; if the playlist no longer loads, the old details are put back. A new name alone needs no sync. */

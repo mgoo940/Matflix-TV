@@ -196,7 +196,7 @@ data class AppSettings(
     val theme: ThemeId = ThemeId.CELESTIAL_GLASS,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,
-    val lastChannelOnStart: LastChannelOnStart = LastChannelOnStart.FULL_SCREEN,
+    val lastChannelOnStart: LastChannelOnStart = LastChannelOnStart.HOME_PREVIEW,
     val confirmExit: Boolean = true,
     val startOnBoot: Boolean = false,
     val epgUpdateIntervalHours: Int = 12,

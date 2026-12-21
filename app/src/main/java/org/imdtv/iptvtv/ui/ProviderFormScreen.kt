@@ -164,7 +164,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             }, mod)
     }
     val scroll = rememberScrollState()
-    val flow = state.busy || state.countries != null || state.popular != null || state.result != null
+    val flow = state.busy || state.countries != null || state.popular != null || state.stremioOffer || state.result != null
     // Every page but Welcome, which has its own; not over a form scrolled under it.
     if (flow || when (page) { SetupPage.WELCOME -> false; SetupPage.FORM -> scroll.value == 0; else -> true }) SetupLogo()
     when {
@@ -175,6 +175,14 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
         }
         state.countries != null -> { CountriesScreen(state, vm::chooseCountries); return }
         state.popular != null -> { FavouritesScreen(state, vm::pickFavourites); return }
+        state.stremioOffer -> {
+            OnboardingStremioScreen(
+                flow = settingsVm.stremio,
+                onLinked = vm::completeStremioOnboarding,
+                onSkip = vm::skipStremioOnboarding,
+            )
+            return
+        }
         state.result != null -> {
             if (state.job == FormJob.RESTORE) LaunchedEffect(Unit) { settingsVm.cancelRestore() } // its logins are done with
             PlaylistDoneScreen(state, onFinish = { if (state.job != FormJob.EDIT) vm.done() else vm.back() }, onBack = if (firstRun) vm::done else null)

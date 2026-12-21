@@ -124,22 +124,30 @@ class HomeScreenTest {
         val t0 = System.currentTimeMillis()
         while (System.currentTimeMillis() - t0 < 60_000 && appVm0.stack.value.firstOrNull() is org.imdtv.iptvtv.ui.Screen.Loading) { runCatching { rule.waitUntil(250) { false } }; Thread.sleep(20) }
         rule.runOnUiThread { appVm0.selectTab(org.imdtv.iptvtv.ui.Tab.HOME) }
-        waitFor(90_000) { has("Continue watching") }
-        // First visit: focus on the first card and the hero filled, with no key pressed.
-        waitFor(20_000) { focused().contains("card_cw/") }
-        waitFor(20_000) { has("Film 2") && runCatching { bounds("homeHeroTitle") }.isSuccess }
+        waitFor(90_000) { has("On now") && has("Continue watching") }
+        // First visit: focus on the first card (TV Guide – View all tile in On now) and the hero filled, with no key pressed.
+        waitFor(20_000) { focused().contains("card_on/guide") }
+        assertTrue(has("TV Guide"))
+        assertTrue(has("View all"))
+        waitFor(20_000) { loaded("cw/") && runCatching { bounds("homeHeroTitle") }.isSuccess }
+        // Default row order: On now is first, Continue watching is second.
+        assertTrue(bounds("rowTitle_ON_NOW").top < bounds("rowTitle_CONTINUE").top)
         // One start line: the branding logo's left edge = the hero's, the row titles' and each row's first card's.
         val start = bounds("topLogo").left
-        for (tag in listOf("homeHeroTitle", "rowTitle_CONTINUE", "rowTitle_RECENT_CHANNELS")) assertEquals(tag, start.value, bounds(tag).left.value, .6f)
+        for (tag in listOf("homeHeroTitle", "rowTitle_ON_NOW", "rowTitle_CONTINUE")) assertEquals(tag, start.value, bounds(tag).left.value, .6f)
+        assertEquals(start.value, bounds("card_on/guide").left.value, .6f)
         assertEquals(start.value, bounds("card_cw/1/MOVIE/2").left.value, .6f)
-        waitFor(20_000) { loaded("rc/") }
-        assertEquals(start.value, bounds("card_rc/3").left.value, .6f)
         assertEquals(24f, start.value, .6f)
         // Home is the first top menu item.
         assertTrue(tagLeft("menu_HOME") < tagLeft("menu_SEARCH"))
-        waitFor(30_000) { has("Recent channels") }
-        // Focus on Continue watching's first card: the newest left part-way (Film 2: 80m left).
-        waitFor(20_000) { focused().contains("card_cw/") }
+        // Along On now (TV Guide tile + 8 live channel cards), the focused card comes to rest on the start line.
+        press(Key.DirectionRight, 3)
+        waitFor(20_000) { focused().contains("card_on/3") }
+        waitFor(20_000) { kotlin.math.abs(bounds("card_on/3").left.value - 24f) < 1f }
+        Thread.sleep(500); rule.waitForIdle()
+        screenshot("home-rows")
+        // Down: the second row (Continue watching: Film 2 with 80m left, then Addon Film).
+        downTo("cw/")
         assertTrue(focused(), focused().contains("Film 2"))
         assertTrue(has("1h 20m left"))
         // The hero follows the card once the highlight rests.
@@ -153,63 +161,52 @@ class HomeScreenTest {
         // Closed as Back closes it (a key sent to a dialog's window doesn't reach its Back handling here).
         rule.runOnUiThread { vod.cancelStreams() }
         waitFor(20_000) { rule.onAllNodes(isRoot()).fetchSemanticsNodes().size == 1 && focused().contains("Addon Film") }
-        // Down: the next row (Recent channels: what's on now there).
+        // Down: the third row (Recent channels), then Coming up, Favourite channels (empty Recordings hidden), Recently added movies.
         downTo("rc/")
-        // Rows below load as they come into view (On now), in the default order; empty ones are hidden (no recordings).
-        downTo("on/")
-        // Along a row (On now: 8 cards), the focused card comes to rest on the start line.
-        press(Key.DirectionRight, 2)
-        waitFor(20_000) { focused().contains("card_on/4") }
-        waitFor(20_000) { kotlin.math.abs(bounds("card_on/4").left.value - 24f) < 1f }
-        Thread.sleep(1500); rule.waitForIdle() // the hero settles and the row's scroll ends
-        screenshot("home-rows")
+        assertTrue(has("Recent channels"))
         downTo("up/") // Coming up
         assertTrue(runCatching { bounds("rowTitle_RECORDINGS") }.isFailure) // the row, not the menu's Recordings item
         downTo("fav/") // Favourite channels (no recordings row in between)
         downTo("nm/") // Recently added movies
         press(Key.DirectionUp, 4)
-        waitFor(20_000) { focused().contains("card_rc/") }
-        // Back: back to the top row's first card; again: the top menu (the app's usual Back).
+        waitFor(20_000) { focused().contains("card_cw/") }
+        // Back: back to the top row's first card (TV Guide tile); again: the top menu (the app's usual Back).
         back()
-        waitFor(20_000) { focused().contains("card_cw/1/MOVIE/2") }
+        waitFor(20_000) { focused().contains("card_on/guide") }
         // Up from the top row: the Home tab. OK on it while on Home doesn't reload it: it goes back down into the rows.
         press(Key.DirectionUp)
         waitFor(20_000) { focused().contains("menu_HOME") }
         val app = androidx.lifecycle.ViewModelProvider(rule.activity)[org.imdtv.iptvtv.ui.AppViewModel::class.java]
         val stack = app.stack.value
         press(Key.DirectionCenter)
-        waitFor(20_000) { focused().contains("card_cw/1/MOVIE/2") }
+        waitFor(20_000) { focused().contains("card_on/guide") }
         assertTrue("Home reloaded: $stack -> ${app.stack.value}", stack === app.stack.value)
         assertEquals(listOf(org.imdtv.iptvtv.ui.Screen.Home), app.stack.value)
         // Down from the menu: back into the rows too, on the top row's first card.
         press(Key.DirectionUp)
         waitFor(20_000) { focused().contains("menu_HOME") }
         press(Key.DirectionDown)
-        waitFor(20_000) { focused().contains("card_cw/1/MOVIE/2") }
-        // Along a row, the focused card rests on the start line.
-        press(Key.DirectionRight)
-        waitFor(20_000) { focused().contains("Addon Film") }
-        // To the TV guide and back through the menu: focus stays on the menu, the hero shows the card left; Down goes to it.
-        press(Key.DirectionUp); press(Key.DirectionRight, 2) // Home → Search → Live
-        waitFor(20_000) { focused().contains("menu_LIVE") }
+        waitFor(20_000) { focused().contains("card_on/guide") }
+        // Selecting the TV Guide tile without active playback opens the Live TV guide cleanly.
         press(Key.DirectionCenter)
-        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Live) }
+        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Live) && app.tab.value == org.imdtv.iptvtv.ui.Tab.LIVE }
         // The guide's hero window (Home's, shared) shows the highlighted channel's art once focus rests: here its names
         // (no picture or logo in this playlist), so "Show 1.1" is there three times: header, grid cell and window.
         waitFor(20_000) { rule.onAllNodes(SemanticsMatcher("t") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Show 1.1" } == true }, true).fetchSemanticsNodes().size >= 3 }
         screenshot("guide")
+        // Return to Home through the top menu: focus stays on the menu; Down returns to the remembered card (card_on/guide).
         press(Key.DirectionUp)
         waitFor(20_000) { focused().contains("menu_") }
         while (!focused().contains("menu_HOME")) press(Key.DirectionLeft)
         press(Key.DirectionCenter)
-        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Home) && has("Addon Film") }
+        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Home) && has("TV Guide") }
         Thread.sleep(500); rule.waitForIdle()
         assertTrue(focused(), focused().contains("menu_HOME"))
         waitFor(20_000) { runCatching { bounds("homeHeroTitle") }.isSuccess }
         press(Key.DirectionDown)
-        waitFor(20_000) { focused().contains("Addon Film") }
+        waitFor(20_000) { focused().contains("card_on/guide") }
 
-        // A live channel playing (as after Back from full screen): its video in the hero window, without a Now playing overlay.
+        // A live channel playing (as after Back from full screen or HOME_PREVIEW startup): its video in the hero window, without a Now playing overlay.
         val live = androidx.lifecycle.ViewModelProvider(rule.activity)[org.imdtv.iptvtv.ui.live.LiveViewModel::class.java]
         val ch3 = runBlocking { ApplicationProvider.getApplicationContext<IptvApp>().container.db.channelDao().get(3)!! }
         rule.runOnUiThread { live.preview(ch3) }
@@ -217,9 +214,26 @@ class HomeScreenTest {
         waitFor(20_000) { runCatching { bounds("heroVideo") }.isSuccess }
         assertTrue(runCatching { bounds("heroNowPlaying") }.isFailure)
         org.junit.Assert.assertFalse(has(rule.activity.getString(org.imdtv.iptvtv.R.string.home_now_playing, "Channel 3")))
-        // Browsing rows leaves it playing; OK on its card (Recent channels) goes full screen on the same stream, no restart.
         waitFor(20_000) { live.player.playingUrl.value != null }
         val url = live.player.playingUrl.value
+        // Focusing the TV Guide tile while live video plays must NOT stop playback or change the stream.
+        press(Key.DirectionRight)
+        waitFor(20_000) { focused().contains("card_on/1") }
+        press(Key.DirectionLeft)
+        waitFor(20_000) { focused().contains("card_on/guide") }
+        assertEquals(3L, live.previewingId.value)
+        assertEquals(url, live.player.playingUrl.value)
+        // Selecting TV Guide – View all while a live stream plays opens the guide preview seamlessly (no fullscreen, no restart).
+        press(Key.DirectionCenter)
+        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Live) && app.tab.value == org.imdtv.iptvtv.ui.Tab.LIVE }
+        assertEquals(3L, live.previewingId.value)
+        assertEquals(url, live.player.playingUrl.value)
+        waitFor(20_000) { runCatching { bounds("heroVideo") }.isSuccess }
+        // Return to Home: live video still plays without restart; OK on its card (Recent channels) goes full screen on the same stream.
+        rule.runOnUiThread { app.selectTab(org.imdtv.iptvtv.ui.Tab.HOME) }
+        waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Home) && runCatching { bounds("heroVideo") }.isSuccess }
+        assertEquals(url, live.player.playingUrl.value)
+        downTo("cw/")
         downTo("rc/")
         while (!focused().contains("card_rc/3")) press(Key.DirectionLeft)
         press(Key.DirectionCenter)

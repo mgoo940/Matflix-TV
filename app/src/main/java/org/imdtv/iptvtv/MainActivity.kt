@@ -472,6 +472,16 @@ class MainActivity : ComponentActivity() {
                             onPlay = { url, item, episode, startMs, title -> vod.play(url, item, episode, startMs, title) { app.playFullScreen(title, live = false) } },
                             // Tuned from Home: the channel plays full screen; the playlist in use and the guide's data stay as they are.
                             onChannel = searchChannel, onRecording = app::playRecording, onResumeFullScreen = guideToFull,
+                            onOpenGuide = {
+                                live.previewing?.let { playing ->
+                                    if (live.focused.value?.id != playing.id) {
+                                        live.focused.value = playing
+                                        if (live.channels.value.none { it.id == playing.id }) live.showInGuide(playing)
+                                    }
+                                }
+                                if (themeId == ThemeId.CELESTIAL_Q) live.qHome = false
+                                selectTab(Tab.LIVE)
+                            },
                             openedFromMenu = { openedFromMenu[0].also { openedFromMenu[0] = false } }, focusMenu = { runCatching { menuFocus.requestFocus() } })
                         Screen.Recordings -> when {
                             themeId == ThemeId.CELESTIAL_RETRO -> retroMenu(Tab.RECORDINGS)

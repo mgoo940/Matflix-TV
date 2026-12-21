@@ -8,9 +8,9 @@ import org.imdtv.iptvtv.R
 
 /** The Home screen's rows, in their default order. [name] is the stable id saved in the settings: never rename one. */
 enum class HomeRow(@StringRes val labelRes: Int) {
+    ON_NOW(R.string.home_row_on_now),
     CONTINUE(R.string.home_row_continue),
     RECENT_CHANNELS(R.string.home_row_recent),
-    ON_NOW(R.string.home_row_on_now),
     COMING_UP(R.string.home_row_coming_up),
     RECORDINGS(R.string.home_row_recordings),
     FAVOURITE_CHANNELS(R.string.home_row_favourites),

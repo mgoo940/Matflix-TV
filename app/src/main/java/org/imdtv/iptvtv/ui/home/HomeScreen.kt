@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -132,6 +137,7 @@ fun HomeScreen(
     onPlay: (url: String, item: VodItem, episode: String, startMs: Long, title: String) -> Unit,
     onChannel: (ChannelEntity) -> Unit, onRecording: (RecordingEntity) -> Unit,
     /** The channel playing in the window, full screen again as it is (no restart). */ onResumeFullScreen: () -> Unit = {},
+    /** Opens the Live TV guide (same navigation path as selecting Live in the top menu). */ onOpenGuide: () -> Unit = {},
     /** Home was opened from the top menu (read once per opening): focus goes back to the menu, not to a card. */
     openedFromMenu: () -> Boolean = { false }, focusMenu: () -> Unit = {},
 ) {
@@ -269,6 +275,7 @@ fun HomeScreen(
                                         else if (card.ch.id == playingId) onResumeFullScreen() else onChannel(card.ch)
                                     // Not recorded yet: OK offers to cancel it.
                                     is RecordingCard -> if (card.r.status == org.imdtv.iptvtv.recording.RecStatus.SCHEDULED) recMenu = card.r else onRecording(card.r)
+                                    GuideTileCard -> onOpenGuide()
                                 }
                             },
                             onLong = { card -> if (card is VodCard && card.continueRow) menuFor = card })
@@ -314,6 +321,7 @@ private fun heroArt(card: HomeCard, vod: VodViewModel): org.imdtv.iptvtv.ui.Hero
     is ChannelCard -> org.imdtv.iptvtv.ui.HeroArt("${card.key}/${card.now?.start}", card.now?.icon, card.ch, card.ch.shownName(), card.now?.title)
     is ProgrammeCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, card.p.icon, card.ch, card.ch.shownName(), card.p.title)
     is RecordingCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, null, null, card.r.channelName, card.r.title) // a logo isn't a picture to crop
+    GuideTileCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, null, null, stringResource(R.string.home_tv_guide_title), stringResource(R.string.home_tv_guide_view_all))
 }
 
 /** Logo → title → description (2 lines) → meta line with outlined badges, as the guide's header. */
@@ -326,7 +334,7 @@ private fun HomeHero(card: HomeCard, vod: VodViewModel, live: LiveViewModel, tit
     val badges = when (card) {
         is VodCard -> listOfNotNull(details[card.item.detailKey]?.height?.let { h -> if (h >= 2000) "UHD" else if (h >= 700) "HD" else "SD" })
         is ChannelCard, is ProgrammeCard -> listOf("LIVE").takeIf { card is ChannelCard || (card as ProgrammeCard).p.start <= now }.orEmpty()
-        is RecordingCard -> emptyList()
+        is RecordingCard, GuideTileCard -> emptyList()
     }
     val ch = when (card) { is ChannelCard -> card.ch; is ProgrammeCard -> card.ch; else -> null }
     val logos = live.logoSource.collectAsState().value
@@ -352,6 +360,7 @@ private fun heroText(card: HomeCard, details: Map<Pair<org.imdtv.iptvtv.data.mod
         stringResource(R.string.home_rec_scheduled).takeIf { card.r.status == org.imdtv.iptvtv.recording.RecStatus.SCHEDULED },
         org.imdtv.iptvtv.ui.dayDate(card.r.actualStart ?: card.r.scheduledStart) + if (card.r.status == org.imdtv.iptvtv.recording.RecStatus.SCHEDULED) " " + clockTime(card.r.programmeStart ?: card.r.scheduledStart) else "",
         hm((card.r.actualEnd ?: card.r.scheduledEnd) - (card.r.actualStart ?: card.r.scheduledStart))).joinToString("  ·  "))
+    GuideTileCard -> Triple(stringResource(R.string.home_tv_guide_title), stringResource(R.string.home_tv_guide_desc), stringResource(R.string.home_tv_guide_view_all))
 }
 
 /** "1h 15m", "27m". */
@@ -376,6 +385,7 @@ private fun cardInfo(card: HomeCard): String? = when (card) {
     is RecordingCard -> if (card.r.status == org.imdtv.iptvtv.recording.RecStatus.SCHEDULED)
         listOfNotNull("● " + org.imdtv.iptvtv.ui.dayDate(card.r.scheduledStart), clockTime(card.r.programmeStart ?: card.r.scheduledStart), card.r.channelName).joinToString("  ")
         else listOfNotNull(card.r.channelName, org.imdtv.iptvtv.ui.dayDate(card.r.actualStart ?: card.r.scheduledStart)).joinToString("  ")
+    GuideTileCard -> stringResource(R.string.home_tv_guide_view_all)
 }
 
 /** A row's title. */
@@ -453,15 +463,115 @@ private fun CardView(card: HomeCard, poster: Boolean, logoOrder: List<org.imdtv.
                     .size(w, h).clip(CardShape).background(colors.vodCard),
                 contentAlignment = Alignment.Center,
             ) {
-                CardPicture(card, poster, logoOrder, w, h)
+                if (card is GuideTileCard) GuideTileContent(focused = f) else CardPicture(card, poster, logoOrder, w, h)
                 cardProgress(card)?.let { ProgressBar(it, Modifier.align(Alignment.BottomCenter)) }
                 if (f) Box(Modifier.fillMaxSize().border(2.dp, colors.focus, CardShape))
             }
-            if (!poster) {
-                Text(cardTitle(card), fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
-                cardInfo(card)?.let { Text(it, fontSize = 12.sp, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp)) }
-            } else Text(cardTitle(card), fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            if (card !is GuideTileCard) {
+                if (!poster) {
+                    Text(cardTitle(card), fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
+                    cardInfo(card)?.let { Text(it, fontSize = 12.sp, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp)) }
+                } else Text(cardTitle(card), fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            }
         }
+    }
+}
+
+/** Dedicated On now navigation tile: EPG grid icon, "TV Guide", "View all", and a subtle right arrow. */
+@Composable
+private fun GuideTileContent(focused: Boolean) {
+    val colors = LocalTheme.current.colors
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.linearGradient(listOf(colors.focus.copy(alpha = if (focused) .24f else .14f), Color(0x0DFFFFFF)))),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                Modifier.size(38.dp, 28.dp).clip(RoundedCornerShape(6.dp))
+                    .background(if (focused) colors.focus.copy(alpha = .28f) else Color(0x22FFFFFF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                TvGuideGridIcon(tint = Color.White, modifier = Modifier.size(22.dp, 16.dp))
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.home_tv_guide_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        stringResource(R.string.home_tv_guide_view_all),
+                        fontSize = 12.sp,
+                        color = if (focused) Color.White.copy(alpha = .85f) else colors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                GuideArrowIcon(
+                    tint = Color.White.copy(alpha = if (focused) .95f else .65f),
+                    modifier = Modifier.padding(start = 8.dp).size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Crisp TV programme grid / EPG icon drawn cleanly for any TV display density. */
+@Composable
+private fun TvGuideGridIcon(tint: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.6.dp.toPx()
+        val r = CornerRadius(2.5.dp.toPx())
+        drawRoundRect(tint.copy(alpha = .92f), Offset.Zero, size, r, style = Stroke(stroke))
+        val padX = size.width * .14f
+        val padY = size.height * .22f
+        val rowGap = (size.height - padY * 2f) / 3f
+        val barH = (rowGap * .48f).coerceAtLeast(1.5.dp.toPx())
+        val leftW = (size.width - padX * 2f) * .28f
+        val colGap = size.width * .07f
+        val rightX = padX + leftW + colGap
+        val rightW = size.width - padX - rightX
+        val rightSplits = floatArrayOf(.58f, .38f, .72f)
+        for (i in 0 until 3) {
+            val y = padY + i * rowGap + (rowGap - barH) / 2f
+            val br = CornerRadius(barH / 2f)
+            drawRoundRect(tint.copy(alpha = .9f), Offset(padX, y), Size(leftW, barH), br)
+            val firstW = (rightW - colGap) * rightSplits[i]
+            drawRoundRect(tint.copy(alpha = .78f), Offset(rightX, y), Size(firstW, barH), br)
+            val secondX = rightX + firstW + colGap
+            val secondW = (rightX + rightW - secondX).coerceAtLeast(0f)
+            if (secondW > barH) drawRoundRect(tint.copy(alpha = .45f), Offset(secondX, y), Size(secondW, barH), br)
+        }
+    }
+}
+
+/** Subtle right-facing navigation arrow indicating opening the full TV Guide. */
+@Composable
+private fun GuideArrowIcon(tint: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val stroke = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val midY = size.height / 2f
+        val startX = size.width * .14f
+        val tipX = size.width * .84f
+        val headX = size.width * .54f
+        drawLine(tint, Offset(startX, midY), Offset(tipX, midY), strokeWidth = stroke.width, cap = StrokeCap.Round)
+        val chevron = Path().apply {
+            moveTo(headX, size.height * .22f)
+            lineTo(tipX, midY)
+            lineTo(headX, size.height * .78f)
+        }
+        drawPath(chevron, tint, style = stroke)
     }
 }
 
@@ -471,6 +581,7 @@ private fun cardTitle(card: HomeCard): String = when (card) {
     is ChannelCard -> if (card.logoOnly) card.ch.shownName() else card.now?.title ?: card.ch.shownName()
     is ProgrammeCard -> card.p.title
     is RecordingCard -> card.r.title
+    GuideTileCard -> stringResource(R.string.home_tv_guide_title)
 }
 
 /** The card's picture at its own size (Coil decodes to the card's size and drops it when the card scrolls away). */
@@ -489,6 +600,7 @@ private fun CardPicture(card: HomeCard, poster: Boolean, logoOrder: List<org.imd
             if (ch != null) AsyncImage(ch, null, contentScale = ContentScale.Fit, modifier = Modifier.size(w * .5f, h * .5f))
             else Text(card.r.channelName, fontSize = 13.sp, color = muted)
         }
+        GuideTileCard -> Unit
     }
 }
 
@@ -513,6 +625,7 @@ private fun cardProgress(card: HomeCard): Float? {
             val len = (card.r.actualEnd ?: card.r.scheduledEnd) - (card.r.actualStart ?: card.r.scheduledStart)
             if (len > 0) (pos.toFloat() / len).coerceIn(0f, 1f) else null
         }
+        GuideTileCard -> null
     }
 }
 

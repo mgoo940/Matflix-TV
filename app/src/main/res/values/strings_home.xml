@@ -47,4 +47,7 @@
     <string name="set_h_logo_size_expl">The channel logo at the top left of Home (the TV guide has its own, in Appearance)</string>
     <string name="set_h_logo_reset">Reset logo size</string>
     <string name="set_h_logo_reset_expl">Back to the default size</string>
+    <string name="home_tv_guide_title">TV Guide</string>
+    <string name="home_tv_guide_view_all">View all</string>
+    <string name="home_tv_guide_desc">Browse all live channels and programmes</string>
 </resources>

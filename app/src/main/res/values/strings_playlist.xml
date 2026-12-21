@@ -72,4 +72,17 @@
     <string name="pl_cancel_expl">What has loaded so far is removed.</string>
     <string name="pl_keep_loading">Keep loading</string>
     <string name="pl_yes_cancel">Yes, cancel</string>
+    <string name="pl_stremio_title">Link your Stremio account</string>
+    <string name="pl_stremio_optional">Optional</string>
+    <string name="pl_stremio_expl">Connect your Stremio account now or set it up any time later in Settings › Media servers › Stremio.</string>
+    <string name="pl_stremio_benefit_addons_title">Add-ons &amp; catalogues</string>
+    <string name="pl_stremio_benefit_addons_body">Access your existing Stremio add-ons and catalogues.</string>
+    <string name="pl_stremio_benefit_posters_title">BetterPosters artwork</string>
+    <string name="pl_stremio_benefit_posters_body">Enhanced movie and series artwork through BetterPosters, when available in your linked account.</string>
+    <string name="pl_stremio_benefit_signin_title">Quick account linking</string>
+    <string name="pl_stremio_benefit_signin_body">Easy account linking using your phone or email and password.</string>
+    <string name="pl_stremio_link_action">Link Stremio account</string>
+    <string name="pl_stremio_skip_action">Skip for now</string>
+    <string name="pl_stremio_retry_action">Try again</string>
+    <string name="pl_stremio_not_required">A Stremio account is not required to use Matflix TV.</string>
 </resources>

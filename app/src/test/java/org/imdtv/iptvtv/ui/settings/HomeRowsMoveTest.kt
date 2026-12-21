@@ -65,32 +65,37 @@ class HomeRowsMoveTest {
         val vm = SettingsViewModel(app)
         rule.setContent { SettingsScreen(vm, {}, {}, {}, {}, initialGroup = SettingsGroup.HOME) }
         settle()
-        val recent = rule.activity.getString(HomeRow.RECENT_CHANNELS.labelRes)
-        // Move on the second row (Recent channels).
+        assertEquals(listOf("ON_NOW", "CONTINUE", "RECENT_CHANNELS"), order().take(3))
+        val cont = rule.activity.getString(HomeRow.CONTINUE.labelRes)
+        // Move on the second row (Continue watching).
         rule.onAllNodesWithText(rule.activity.getString(org.imdtv.iptvtv.R.string.set_h_move))[1].performSemanticsAction(SemanticsActions.RequestFocus)
         settle()
         press(Key.DirectionCenter); settle()
-        assertTrue("focus: ${focused()}", focused().contains(recent))
+        assertTrue("focus: ${focused()}", focused().contains(cont))
         // Up: it moves first, saved at once; focus stays on it.
         press(Key.DirectionUp); settle()
-        assertEquals("RECENT_CHANNELS", order().first())
-        assertTrue("focus: ${focused()}", focused().contains(recent))
+        assertEquals("CONTINUE", order().first())
+        assertTrue("focus: ${focused()}", focused().contains(cont))
         press(Key.DirectionUp); settle() // already first: stays
-        assertEquals("RECENT_CHANNELS", order().first())
+        assertEquals("CONTINUE", order().first())
         press(Key.DirectionDown, 2); settle()
-        assertEquals(listOf("CONTINUE", "ON_NOW", "RECENT_CHANNELS"), order().take(3))
+        assertEquals(listOf("ON_NOW", "RECENT_CHANNELS", "CONTINUE"), order().take(3))
         // OK drops it where it is.
         press(Key.DirectionCenter); settle()
-        assertEquals(listOf("CONTINUE", "ON_NOW", "RECENT_CHANNELS"), order().take(3))
-        assertTrue("focus: ${focused()}", focused().contains(recent))
+        assertEquals(listOf("ON_NOW", "RECENT_CHANNELS", "CONTINUE"), order().take(3))
+        assertTrue("focus: ${focused()}", focused().contains(cont))
         // Pick it up again and move it, then Back: back where it was.
         press(Key.DirectionRight); settle() // its Move
         press(Key.DirectionCenter); settle()
         press(Key.DirectionUp, 2); settle()
-        assertEquals("RECENT_CHANNELS", order().first())
+        assertEquals("CONTINUE", order().first())
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; settle()
-        assertEquals(listOf("CONTINUE", "ON_NOW", "RECENT_CHANNELS"), order().take(3))
-        assertTrue("focus: ${focused()}", focused().contains(recent))
+        assertEquals(listOf("ON_NOW", "RECENT_CHANNELS", "CONTINUE"), order().take(3))
+        assertTrue("focus: ${focused()}", focused().contains(cont))
+        // Reset Home layout restores the new default order (On now, Continue watching, Recent channels).
+        vm.update { it.copy(homeRows = emptyList()) }
+        settle()
+        assertEquals(listOf("ON_NOW", "CONTINUE", "RECENT_CHANNELS"), order().take(3))
     }
 
     @Test fun longOkOnMoveStaysInTheRows() {
@@ -106,10 +111,10 @@ class HomeRowsMoveTest {
             rule.activity.dispatchKeyEvent(android.view.KeyEvent(t, t + 300, android.view.KeyEvent.ACTION_UP, c, 0))
         }
         settle()
-        val cont = rule.activity.getString(HomeRow.CONTINUE.labelRes)
-        assertTrue("focus left the rows: ${focused()}", focused().contains(cont))
+        val onNow = rule.activity.getString(HomeRow.ON_NOW.labelRes)
+        assertTrue("focus left the rows: ${focused()}", focused().contains(onNow))
         press(Key.DirectionDown); settle()
-        assertEquals(listOf("RECENT_CHANNELS", "CONTINUE"), order().take(2))
+        assertEquals(listOf("CONTINUE", "ON_NOW"), order().take(2))
     }
 
     /** The focused row is inside the window (not scrolled out of sight). */
