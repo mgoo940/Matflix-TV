@@ -221,7 +221,7 @@ fun HomeScreen(
         // A live channel playing (back from full screen, or carried over from the guide / Home preview on start): its video
         // in the picture's place, on the one player (attached here as the guide's preview is). Movies and shows stop on Back, as in Movies.
         // The shared hero window (as the TV guide's): the hero's picture, or the live channel playing on the one player.
-        val heroArt = shownHero?.let { heroArt(it, vod) }
+        val heroArt = shownHero?.let { heroArt(it, vod) } ?: org.imdtv.iptvtv.ui.HeroArt.brandedPlaceholder()
         org.imdtv.iptvtv.ui.HeroMediaWindow(
             heroArt,
             settings.logoOrder,
@@ -309,19 +309,20 @@ private fun heroArt(card: HomeCard, vod: VodViewModel): org.imdtv.iptvtv.ui.Hero
         val fallbackPoster = org.imdtv.iptvtv.ui.vod.rememberPreferredPoster(card.item, enabled = backdrop == null)
         val image = backdrop ?: fallbackPoster
         org.imdtv.iptvtv.ui.HeroArt(
-            key = "${card.key}/$image",
+            key = if (image != null || (backdrop == null && card.item.poster != null)) "${card.key}/$image" else org.imdtv.iptvtv.ui.HeroArt.BRANDED_PLACEHOLDER_KEY,
             image = image,
             channel = null,
             name = null,
             title = null,
             fallbackImage = if (backdrop == null) card.item.poster else null,
             onPrimaryImageError = if (backdrop == null) onBpError else null,
+            brandedPlaceholder = true,
         )
     }
     is ChannelCard -> org.imdtv.iptvtv.ui.HeroArt("${card.key}/${card.now?.start}", card.now?.icon, card.ch, card.ch.shownName(), card.now?.title)
     is ProgrammeCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, card.p.icon, card.ch, card.ch.shownName(), card.p.title)
     is RecordingCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, null, null, card.r.channelName, card.r.title) // a logo isn't a picture to crop
-    GuideTileCard -> org.imdtv.iptvtv.ui.HeroArt(card.key, null, null, stringResource(R.string.home_tv_guide_title), stringResource(R.string.home_tv_guide_view_all))
+    GuideTileCard -> org.imdtv.iptvtv.ui.HeroArt.brandedPlaceholder()
 }
 
 /** Logo → title → description (2 lines) → meta line with outlined badges, as the guide's header. */

@@ -1,13 +1,17 @@
 package org.imdtv.iptvtv.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.ui.layout.findRootCoordinates
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,15 +39,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,7 +92,26 @@ data class HeroArt(
     val title: String?,
     val fallbackImage: String? = null,
     val onPrimaryImageError: ((String) -> Unit)? = null,
-)
+    /** When true and no relevant image, channel logo, or title fallback is available, renders the Matflix TV branded placeholder. */
+    val brandedPlaceholder: Boolean = false,
+) {
+    /** True when this target represents the branded idle placeholder with no media image, channel, or fallback text. */
+    val isBrandedOnly: Boolean
+        get() = brandedPlaceholder && image == null && fallbackImage == null && channel == null && name == null
+
+    companion object {
+        const val BRANDED_PLACEHOLDER_KEY = "hero/branded_placeholder"
+
+        fun brandedPlaceholder() = HeroArt(
+            key = BRANDED_PLACEHOLDER_KEY,
+            image = null,
+            channel = null,
+            name = null,
+            title = null,
+            brandedPlaceholder = true,
+        )
+    }
+}
 
 /**
  * The large window at the top right of Home and the TV guide (one component, one look): [art] when nothing plays, the
@@ -117,10 +145,15 @@ fun HeroMediaWindow(
         var shown by remember { mutableStateOf(art) }
         LaunchedEffect(art?.key) { if (art?.key != shown?.key) { if (settleMs > 0) delay(settleMs); shown = art } }
         val artAlpha by animateFloatAsState(if (video) 0f else 1f, tween(400), label = "heroArt")
+        val fadeOverlayAlpha by animateFloatAsState(
+            targetValue = if (!video && fadeInto == ScreenBackground.HOME && shown?.isBrandedOnly == true) 0f else 1f,
+            animationSpec = tween(350),
+            label = "heroFadeOverlay",
+        )
         if (showArt && artAlpha > 0f) Crossfade(shown, Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha }, animationSpec = tween(350), label = "heroArtTarget") { a ->
             if (a != null) HeroArtView(a, logoSource)
         }
-        HeroFade(Modifier.fillMaxSize(), fadeInto)
+        if (fadeOverlayAlpha > 0f) HeroFade(Modifier.fillMaxSize().graphicsLayer { alpha = fadeOverlayAlpha }, fadeInto)
         if (liveBadge && video) Row(
             Modifier.align(Alignment.TopEnd).padding(top = 86.dp, end = screenStartPadding).clip(RoundedCornerShape(10.dp))
                 .background(Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
@@ -182,6 +215,11 @@ fun HeroArtView(art: HeroArt, logoSource: List<LogoKind>) {
     val hasPrimary = art.image != null && !primaryFailed
     val hasFallback = art.fallbackImage != null && !fallbackFailed
     val showFallbackLayer = hasFallback && (!hasPrimary || art.fallbackImage != art.image)
+    val showBranded = !hasPrimary && !hasFallback && logos.isEmpty() && art.name == null && art.brandedPlaceholder
+    if (showBranded) {
+        BrandedHeroPlaceholder(Modifier.fillMaxSize())
+        return
+    }
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(LocalTheme.current.colors.bg))) {
         when {
             hasPrimary || hasFallback -> {
@@ -214,6 +252,79 @@ fun HeroArtView(art: HeroArt, logoSource: List<LogoKind>) {
             logos.isNotEmpty() -> LogoArt(art.channel!!, logoSource, art.name, art.title)
             art.name != null -> Names(art.name, art.title, Modifier.align(ART_CENTRE).fillMaxWidth(.6f), 22, 15)
         }
+    }
+}
+
+/** Optical center of the unobstructed upper-right preview region (clear of left hero text, top bar, and bottom rows). */
+private const val BRANDED_BIAS_X = 0.34f
+private const val BRANDED_BIAS_Y = -0.18f
+
+/**
+ * Premium Matflix TV branded preview placeholder for Home when no channel or media is actively previewed:
+ * displays the high-resolution Matflix TV logo centred in the preview area over a subtle blue ambient glow
+ * that blends seamlessly into the Home background with no borders or extra text.
+ */
+@Composable
+fun BrandedHeroPlaceholder(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val colors = LocalTheme.current.colors
+    val logoBitmap = remember(context) {
+        BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.logo,
+            BitmapFactory.Options().apply { inScaled = false },
+        )?.asImageBitmap()
+    }
+    val logoPainter = remember(logoBitmap) {
+        logoBitmap?.let { BitmapPainter(it, filterQuality = FilterQuality.High) }
+    }
+    BoxWithConstraints(
+        modifier
+            .background(colors.vodBg)
+            .testTag("heroBrandedPlaceholder"),
+    ) {
+        val logoSize = minOf(maxWidth * 0.32f, maxHeight * 0.54f)
+        val logoPx = with(LocalDensity.current) { logoSize.toPx() }
+        Canvas(Modifier.fillMaxSize()) {
+            val centerX = size.width / 2f + BRANDED_BIAS_X * (size.width - logoPx) / 2f
+            val centerY = size.height / 2f + BRANDED_BIAS_Y * (size.height - logoPx) / 2f
+            val center = Offset(centerX, centerY)
+            val outerRadius = maxOf(size.width * 0.44f, logoPx * 1.45f)
+            val innerRadius = maxOf(size.height * 0.34f, logoPx * 0.85f)
+            // Soft outer Celestial Glass blue halo that fades completely to transparent before the window edges.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.0f to Color(0xFF1D62E8).copy(alpha = 0.26f),
+                    0.48f to Color(0xFF14389E).copy(alpha = 0.13f),
+                    1.0f to Color.Transparent,
+                    center = center,
+                    radius = outerRadius,
+                ),
+                radius = outerRadius,
+                center = center,
+            )
+            // Subtle inner cyan-blue ambient glow directly behind the Matflix TV mark.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.0f to Color(0xFF28B5FF).copy(alpha = 0.18f),
+                    0.52f to Color(0xFF1A6AF0).copy(alpha = 0.07f),
+                    1.0f to Color.Transparent,
+                    center = center,
+                    radius = innerRadius,
+                ),
+                radius = innerRadius,
+                center = center,
+            )
+        }
+        Image(
+            painter = logoPainter ?: painterResource(R.drawable.logo),
+            contentDescription = stringResource(R.string.app_name),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(BiasAlignment(BRANDED_BIAS_X, BRANDED_BIAS_Y))
+                .size(logoSize)
+                .testTag("heroBrandedLogo"),
+        )
     }
 }
 

@@ -109,6 +109,19 @@ fun startsOnHome(s: AppSettings) = when (s.startScreen) {
 /** The themes with the top menu that has Home (Glass, Plus); Retro has its own menus. */
 fun hasHome(theme: org.imdtv.iptvtv.data.settings.ThemeId) = theme != org.imdtv.iptvtv.data.settings.ThemeId.CELESTIAL_RETRO
 
+/** Destination after completing setup: Home directly after first-time setup (when supported by theme), without keeping Setup on the back stack. */
+internal fun setupCompleteDestination(
+    isFirstSetup: Boolean,
+    settings: AppSettings,
+    homeAvailable: Boolean = hasHome(settings.theme),
+): Pair<Tab, List<Screen>> {
+    val destTab = when {
+        isFirstSetup -> if (homeAvailable) Tab.HOME else Tab.LIVE
+        else -> startTab(settings, homeAvailable)
+    }
+    return destTab to listOf(tabRoot(destTab))
+}
+
 /** What the loading screen is for. */
 enum class FormJob { ADD, EDIT, RESTORE, FOLLOW }
 
@@ -619,12 +632,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         android.util.Log.w("AppViewModel", "Popular channels failed", e); emptyList()
     }
 
+    private var pendingFavouritesJob: Job? = null
+    private var finishingSetup = false
+
     /** The favourites picked for a new playlist, in the order shown (Favourites lists the newest first). */
     fun pickFavourites(channels: List<Long>) {
         val current = form.value
         val p = current.providerId ?: return
         form.value = current.copy(popular = null, favourites = channels.size, stremioOffer = current.stremioEligible)
-        viewModelScope.launch {
+        pendingFavouritesJob = viewModelScope.launch {
             val now = System.currentTimeMillis()
             c.db.favouriteDao().addAll(channels.mapIndexed { i, id -> org.imdtv.iptvtv.data.db.FavouriteEntity(p, org.imdtv.iptvtv.data.model.Kind.LIVE, id, now - i) })
         }
@@ -639,11 +655,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Completes onboarding immediately after linking Stremio, preserving the primary IPTV playlist as active. */
     fun completeStremioOnboarding() {
-        val primaryId = form.value.providerId
-        if (primaryId != null) {
-            viewModelScope.launch { c.providerRepository.setActive(primaryId) }
-        }
-        done()
+        finishSetup(primaryProviderId = form.value.providerId)
     }
 
     /** Saves the edit and re-syncs with it; if the playlist no longer loads, the old details are put back. A new name alone needs no sync. */
@@ -774,7 +786,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun done() { importRun++; form.value = FormState(); tab.value = Tab.LIVE; stack.value = listOf(Screen.Live) }
+    fun done() = finishSetup(primaryProviderId = null)
+
+    private fun finishSetup(primaryProviderId: Long? = null) {
+        if (finishingSetup) return
+        finishingSetup = true
+        val persistJob = pendingFavouritesJob
+        val targetProviderId = primaryProviderId ?: form.value.providerId
+        val firstSetup = stack.value.size == 1 && stack.value.single() is Screen.Setup
+        importRun++
+        viewModelScope.launch {
+            try {
+                // Ensure all setup favourites, preferences, and active playlist state are saved before entering the app.
+                persistJob?.join()
+                if (targetProviderId != null) {
+                    c.providerRepository.setActive(targetProviderId)
+                }
+                startChannel.value = null
+                player.stop()
+                form.value = FormState()
+                val currentSettings = c.settings.settings.first()
+                val (destTab, destStack) = setupCompleteDestination(
+                    isFirstSetup = firstSetup,
+                    settings = currentSettings,
+                    homeAvailable = hasHome(currentSettings.theme),
+                )
+                tab.value = destTab
+                stack.value = destStack
+            } finally {
+                finishingSetup = false
+            }
+        }
+    }
 
 }
 

@@ -129,7 +129,8 @@ class HomeScreenTest {
         waitFor(20_000) { focused().contains("card_on/guide") }
         assertTrue(has("TV Guide"))
         assertTrue(has("View all"))
-        waitFor(20_000) { loaded("cw/") && runCatching { bounds("homeHeroTitle") }.isSuccess }
+        waitFor(20_000) { loaded("cw/") && runCatching { bounds("homeHeroTitle") }.isSuccess && runCatching { bounds("heroBrandedPlaceholder") }.isSuccess }
+        assertTrue(runCatching { bounds("heroBrandedLogo") }.isSuccess)
         // Default row order: On now is first, Continue watching is second.
         assertTrue(bounds("rowTitle_ON_NOW").top < bounds("rowTitle_CONTINUE").top)
         // One start line: the branding logo's left edge = the hero's, the row titles' and each row's first card's.
