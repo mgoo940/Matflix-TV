@@ -78,7 +78,13 @@ fun ProviderFormScreen(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setting
 private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.settings.SettingsViewModel, editing: ProviderEntity?) {
     val state by vm.form.collectAsState()
     var type by rememberSaveable { mutableStateOf(editing?.type ?: ProviderType.XTREAM) }
-    var url by rememberSaveable { mutableStateOf(if (editing?.type == ProviderType.XTREAM) MatflixConfig.XTREAM_SERVER_URL else editing?.url.orEmpty()) }
+    var url by rememberSaveable { mutableStateOf(if (editing?.type == ProviderType.XTREAM) "" else editing?.url.orEmpty()) }
+    var xtreamServerUrl by rememberSaveable { mutableStateOf(editing?.takeIf { it.type == ProviderType.XTREAM }?.url?.ifBlank { MatflixConfig.XTREAM_SERVER_URL } ?: MatflixConfig.XTREAM_SERVER_URL) }
+    var showAltServerField by rememberSaveable { mutableStateOf(false) }
+    var confirmedAltServerUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingAltServerConfirm by remember { mutableStateOf<String?>(null) }
+    var altServerValidationError by remember { mutableStateOf<String?>(null) }
+    var focusServerField by remember { mutableStateOf(false) }
     var user by rememberSaveable { mutableStateOf(editing?.username.orEmpty()) }
     // Dispatcharr saves the XC password, not what was typed: editing, the box starts blank and blank keeps the login.
     var pass by rememberSaveable { mutableStateOf(if (editing?.type == ProviderType.DISPATCHARR) "" else editing?.password.orEmpty().substringBefore('\n')) }
@@ -137,13 +143,14 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
                 if (!edit) type = FORM_TYPES.find { it.name == form["type"] } ?: type
                 when (type) {
                     ProviderType.XTREAM -> {
-                        url = MatflixConfig.XTREAM_SERVER_URL
+                        val effectiveUrl = editing?.url?.ifBlank { MatflixConfig.XTREAM_SERVER_URL } ?: MatflixConfig.XTREAM_SERVER_URL
+                        xtreamServerUrl = effectiveUrl
                         user = get("user")
                         pass = secret("pass", pass)
                         agent = ""
                         name = MatflixConfig.XTREAM_PLAYLIST_NAME
                         if (user.isNotBlank() && pass.isNotBlank()) {
-                            vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", editing, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                            vm.save(ProviderType.XTREAM, effectiveUrl, user, pass, "", "", editing, MatflixConfig.XTREAM_PLAYLIST_NAME)
                             return@PhoneFormQr
                         }
                     }
@@ -187,7 +194,92 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
         }
     }
     val isMatflixXtream = type == ProviderType.XTREAM
+    val isNewMatflixXtream = isMatflixXtream && editing == null
     val usernameFocus = remember { FocusRequester() }
+    val serverUrlFocus = remember { FocusRequester() }
+    val invalidAltUrlMessage = stringResource(R.string.set_b_alt_server_invalid)
+    val submitMatflixXtream: (String?) -> Unit = { confirmedOverride ->
+        if (!state.busy) {
+            if (editing != null) {
+                vm.save(
+                    ProviderType.XTREAM,
+                    editing.url.ifBlank { MatflixConfig.XTREAM_SERVER_URL },
+                    user,
+                    pass,
+                    "",
+                    "",
+                    editing,
+                    MatflixConfig.XTREAM_PLAYLIST_NAME,
+                )
+            } else if (!showAltServerField) {
+                altServerValidationError = null
+                vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", null, MatflixConfig.XTREAM_PLAYLIST_NAME)
+            } else {
+                val normalized = MatflixConfig.normalizeUrl(xtreamServerUrl)
+                if (normalized == null || MatflixConfig.isMatflixServer(normalized)) {
+                    altServerValidationError = null
+                    xtreamServerUrl = MatflixConfig.XTREAM_SERVER_URL
+                    vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", null, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                } else {
+                    val validAlt = MatflixConfig.validateAlternativeServerUrl(normalized)
+                    if (validAlt == null) {
+                        altServerValidationError = invalidAltUrlMessage
+                    } else if (user.trim().isEmpty() || pass.isEmpty()) {
+                        altServerValidationError = null
+                        vm.save(ProviderType.XTREAM, validAlt, user, pass, "", "", null, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                    } else if (confirmedOverride == validAlt || confirmedAltServerUrl == validAlt) {
+                        altServerValidationError = null
+                        xtreamServerUrl = validAlt
+                        confirmedAltServerUrl = validAlt
+                        vm.save(
+                            ProviderType.XTREAM,
+                            validAlt,
+                            user,
+                            pass,
+                            "",
+                            "",
+                            null,
+                            MatflixConfig.XTREAM_PLAYLIST_NAME,
+                            alternativeServerConfirmed = true,
+                        )
+                    } else {
+                        altServerValidationError = null
+                        pendingAltServerConfirm = validAlt
+                    }
+                }
+            }
+        }
+    }
+    if (isNewMatflixXtream && state.connectionFailure) {
+        MatflixConnectionFailureDialog(
+            onRetry = {
+                vm.clearError()
+                submitMatflixXtream(null)
+            },
+            onChangeServer = {
+                vm.clearError()
+                altServerValidationError = null
+                if (xtreamServerUrl.isBlank()) xtreamServerUrl = MatflixConfig.XTREAM_SERVER_URL
+                showAltServerField = true
+                focusServerField = true
+            },
+            onCancel = {
+                vm.clearError()
+            },
+        )
+    }
+    pendingAltServerConfirm?.let { candidateUrl ->
+        ConfirmAlternativeServerDialog(
+            serverUrl = candidateUrl,
+            onConfirm = {
+                pendingAltServerConfirm = null
+                submitMatflixXtream(candidateUrl)
+            },
+            onCancel = {
+                pendingAltServerConfirm = null
+            },
+        )
+    }
     if (firstRun) BackHandler { toSave = false; page = SetupPage.WELCOME; vm.clearError() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -198,8 +290,18 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
         }
         runCatching { initial.requestFocus() }
     }
+    LaunchedEffect(focusServerField, showAltServerField) {
+        if (focusServerField && showAltServerField) {
+            withFrameNanos { }
+            runCatching { serverUrlFocus.requestFocus() }
+            focusServerField = false
+        }
+    }
     val formColumn: @Composable () -> Unit = {
-        Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(if (isMatflixXtream) 14.dp else 8.dp)) {
+        Column(
+            Modifier.width(560.dp).then(if (isMatflixXtream) Modifier.verticalScroll(scroll) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(if (isMatflixXtream) 12.dp else 8.dp),
+        ) {
             if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FORM_TYPES.forEach { t ->
                     org.imdtv.iptvtv.ui.FocusBox({ type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { f ->
@@ -212,6 +314,35 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             if (!isMatflixXtream) {
                 FormField(stringResource(when (type) { ProviderType.XTREAM, ProviderType.DISPATCHARR -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
                     url, KeyboardType.Uri, modifier = if (editing != null) Modifier.focusRequester(start) else Modifier) { url = it }
+            } else if (isNewMatflixXtream && showAltServerField) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FormField(
+                        stringResource(R.string.set_b_alt_server_address),
+                        xtreamServerUrl,
+                        KeyboardType.Uri,
+                        modifier = Modifier.focusRequester(serverUrlFocus).testTag("xtream_server_url_input"),
+                    ) {
+                        xtreamServerUrl = it
+                        altServerValidationError = null
+                        if (MatflixConfig.normalizeUrl(it) != confirmedAltServerUrl) {
+                            confirmedAltServerUrl = null
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.set_b_alt_server_hint),
+                        color = LocalTheme.current.colors.muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 170.dp).testTag("xtream_server_url_hint"),
+                    )
+                    altServerValidationError?.let { msg ->
+                        Text(
+                            msg,
+                            color = Color(0xFFFF8A80),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 170.dp).testTag("xtream_server_url_error"),
+                        )
+                    }
+                }
             }
             if (type == ProviderType.STALKER) {
                 FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
@@ -252,16 +383,18 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
             }
             FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save).testTag("provider_save_button")) {
                 if (isMatflixXtream) {
-                    vm.save(ProviderType.XTREAM, MatflixConfig.XTREAM_SERVER_URL, user, pass, "", "", editing, MatflixConfig.XTREAM_PLAYLIST_NAME)
+                    submitMatflixXtream(null)
                 } else {
                     val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
                     vm.save(type, url, user, secret, epg, agent, editing, name, dvrKey = dvrKey)
                 }
             }
             // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
-            state.error?.let {
-                Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
-                FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
+            if (!(isNewMatflixXtream && state.connectionFailure)) {
+                state.error?.let {
+                    Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3, modifier = Modifier.testTag("provider_form_error"))
+                    FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
+                }
             }
         }
     }
@@ -293,6 +426,73 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
                 }
             }
         }
+    }
+}
+
+/** Shown when adding a new Matflix TV Xtream Codes playlist cannot reach the server. */
+@Composable
+internal fun MatflixConnectionFailureDialog(
+    onRetry: () -> Unit,
+    onChangeServer: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    MenuFrame(
+        title = stringResource(R.string.set_b_matflix_connect_title),
+        onDismiss = onCancel,
+    ) { first ->
+        Text(
+            stringResource(R.string.set_b_matflix_connect_body),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = Color.White,
+            modifier = Modifier.padding(bottom = 14.dp).testTag("matflix_connect_failure_body"),
+        )
+        MenuItem(
+            stringResource(R.string.set_b_retry_connection),
+            Modifier.focusRequester(first).testTag("retry_connection_button"),
+            onClick = onRetry,
+        )
+        MenuItem(
+            stringResource(R.string.set_b_change_server_address),
+            Modifier.testTag("change_server_address_button"),
+            onClick = onChangeServer,
+        )
+        MenuItem(
+            stringResource(R.string.set_b_cancel),
+            Modifier.testTag("cancel_connection_button"),
+            onClick = onCancel,
+        )
+    }
+}
+
+/** Explicit confirmation gate before submitting Matflix TV credentials to an alternative HTTPS server. */
+@Composable
+internal fun ConfirmAlternativeServerDialog(
+    serverUrl: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    MenuFrame(
+        title = stringResource(R.string.set_b_alt_server_confirm_title),
+        onDismiss = onCancel,
+    ) { first ->
+        Text(
+            stringResource(R.string.set_b_alt_server_confirm_body, serverUrl),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = Color.White,
+            modifier = Modifier.padding(bottom = 14.dp).testTag("confirm_alt_server_body"),
+        )
+        MenuItem(
+            stringResource(R.string.set_b_alt_server_confirm_action),
+            Modifier.focusRequester(first).testTag("confirm_alt_server_button"),
+            onClick = onConfirm,
+        )
+        MenuItem(
+            stringResource(R.string.set_b_cancel),
+            Modifier.testTag("cancel_alt_server_button"),
+            onClick = onCancel,
+        )
     }
 }
 

@@ -33,6 +33,7 @@ import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.model.StreamFormat
 import org.imdtv.iptvtv.data.source.MatflixConfig
 import org.imdtv.iptvtv.data.source.XtreamAuthException
+import org.imdtv.iptvtv.data.source.isXtreamConnectionFailure
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.ui.vod.item
 import org.imdtv.iptvtv.data.model.Kind
@@ -116,11 +117,40 @@ enum class FormJob { ADD, EDIT, RESTORE, FOLLOW }
  * then [result]. These say what is being imported themselves: the form may have been left and opened for another playlist.
  */
 data class FormState(
-    val busy: Boolean = false, val error: String? = null, val load: LoadState? = null, val result: org.imdtv.iptvtv.data.repo.SyncResult? = null,
+    val busy: Boolean = false, val error: String? = null, val connectionFailure: Boolean = false, val load: LoadState? = null, val result: org.imdtv.iptvtv.data.repo.SyncResult? = null,
     val countries: List<org.imdtv.iptvtv.data.db.CountryCount>? = null,
     val popular: List<org.imdtv.iptvtv.data.catalogue.PopularCountry>? = null, val favourites: Int = 0,
     val job: FormJob = FormJob.ADD, val notice: String? = null, val name: String = "", val m3u: Boolean = false, val matflix: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
 )
+
+internal sealed interface XtreamServerResolution {
+    data class Valid(val url: String) : XtreamServerResolution
+    data object InvalidHttpsUrl : XtreamServerResolution
+    data object ConfirmationRequired : XtreamServerResolution
+}
+
+/**
+ * Resolves the effective Xtream Codes server URL for Matflix TV:
+ * - Editing an existing playlist always preserves its saved server URL (never resets an alternative server back to default).
+ * - Adding a new playlist defaults to [MatflixConfig.XTREAM_SERVER_URL], and only allows a different HTTPS address
+ *   when validated by [MatflixConfig.validateAlternativeServerUrl] and explicitly confirmed by the user.
+ */
+internal fun resolveMatflixXtreamServerUrl(
+    editing: ProviderEntity?,
+    requestedUrl: String,
+    alternativeServerConfirmed: Boolean,
+): XtreamServerResolution {
+    if (editing != null) {
+        return XtreamServerResolution.Valid(MatflixConfig.normalizeUrl(editing.url) ?: MatflixConfig.XTREAM_SERVER_URL)
+    }
+    val normalized = MatflixConfig.normalizeUrl(requestedUrl)
+    if (normalized == null || MatflixConfig.isMatflixServer(normalized)) {
+        return XtreamServerResolution.Valid(MatflixConfig.XTREAM_SERVER_URL)
+    }
+    val validated = MatflixConfig.validateAlternativeServerUrl(normalized) ?: return XtreamServerResolution.InvalidHttpsUrl
+    if (!alternativeServerConfirmed) return XtreamServerResolution.ConfirmationRequired
+    return XtreamServerResolution.Valid(validated)
+}
 
 /** Navigation stack, provider setup form and the shared player. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -362,17 +392,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A blank [name] keeps the automatic one: the URL's host. */
     fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "",
              /** Dispatcharr: [username]/[password] are already the XC login it gave. */ xcReady: Boolean = false,
-             /** Dispatcharr: the API key for recording on the server (blank keeps the saved one). */ dvrKey: String = "") {
+             /** Dispatcharr: the API key for recording on the server (blank keeps the saved one). */ dvrKey: String = "",
+             /** New Matflix TV Xtream playlist: true only after the user explicitly confirmed an alternative HTTPS server. */
+             alternativeServerConfirmed: Boolean = false) {
+        if (form.value.busy) return
         val isMatflixXtream = type == ProviderType.XTREAM
-        val trimmed = if (isMatflixXtream) MatflixConfig.XTREAM_SERVER_URL else url.trim().trimEnd('/')
+        val trimmed = if (isMatflixXtream) {
+            if (username.trim().isEmpty() || password.isEmpty()) {
+                form.value = FormState(error = str(R.string.set_b_enter_user_pass))
+                return
+            }
+            when (val resolved = resolveMatflixXtreamServerUrl(editing, url, alternativeServerConfirmed)) {
+                is XtreamServerResolution.Valid -> resolved.url
+                XtreamServerResolution.InvalidHttpsUrl -> {
+                    form.value = FormState(error = str(R.string.set_b_alt_server_invalid))
+                    return
+                }
+                XtreamServerResolution.ConfirmationRequired -> {
+                    form.value = FormState(error = str(R.string.set_b_alt_server_confirm_required))
+                    return
+                }
+            }
+        } else {
+            url.trim().trimEnd('/')
+        }
         val effectiveName = if (isMatflixXtream) MatflixConfig.XTREAM_PLAYLIST_NAME else name.trim()
         val effectiveAgent = if (isMatflixXtream) "" else userAgent
         if (Uri.parse(trimmed).host.isNullOrEmpty()) {
             form.value = FormState(error = str(R.string.set_b_enter_full_url))
-            return
-        }
-        if (isMatflixXtream && (username.trim().isEmpty() || password.isEmpty())) {
-            form.value = FormState(error = str(R.string.set_b_enter_user_pass))
             return
         }
         if (type == ProviderType.STALKER && !org.imdtv.iptvtv.data.source.isValidMac(username)) {
@@ -431,14 +478,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Cancelled or failed: don't leave a half-added provider behind; the user will retry with corrected details.
                 withContext(NonCancellable) { id?.let { c.providerRepository.remove(it) } }
                 currentCoroutineContext().ensureActive() // cancelled: nothing to say (a timeout inside the import is an error, though)
-                android.util.Log.w("AppViewModel", "Add ${type.name} playlist failed", e) // for Send logs on the form
-                show { FormState(error = loadError(e)) }
+                val connFailed = isMatflixXtream && isXtreamConnectionFailure(e)
+                // Never log credentials or query-bearing URLs.
+                android.util.Log.w("AppViewModel", "Add ${type.name} playlist failed (${e::class.simpleName}, connectionFailure=$connFailed)")
+                show { FormState(error = loadError(e), connectionFailure = connFailed) }
             }
         }
     }
 
-    /** The form is left for the welcome screen. */
-    fun clearError() { if (form.value.error != null) form.value = FormState() }
+    /** The form is left for the welcome screen or a connection error prompt is dismissed. */
+    fun clearError() { if (form.value.error != null || form.value.connectionFailure) form.value = FormState() }
 
     private var importJob: Job? = null
     /** Which import the form shows: one cancelled may still report for a moment. */
@@ -505,7 +554,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (job == FormJob.FOLLOW) c.sync.setRole(org.imdtv.iptvtv.data.sync.SyncRole.OFF)
             }
             try {
-                val (notice, error) = work({ p -> show { it.copy(name = p.name, m3u = p.type == ProviderType.M3U.name, matflix = p.type == ProviderType.XTREAM.name && MatflixConfig.isMatflixServer(p.url), load = LoadState.of()) } }, { s ->
+                val (notice, error) = work({ p -> show { it.copy(name = p.name, m3u = p.type == ProviderType.M3U.name, matflix = p.type == ProviderType.XTREAM.name && (MatflixConfig.isMatflixServer(p.url) || p.name == MatflixConfig.XTREAM_PLAYLIST_NAME), load = LoadState.of()) } }, { s ->
                     if (s is org.imdtv.iptvtv.data.repo.SyncStage.Loaded) counts.merge(s.kind, s.items ?: 0, Int::plus)
                     show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) }
                 })

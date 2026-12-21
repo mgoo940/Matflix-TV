@@ -28,9 +28,94 @@ import org.imdtv.iptvtv.data.model.MovieDetail
 import org.imdtv.iptvtv.data.model.Series
 import org.imdtv.iptvtv.data.model.SeriesDetail
 import org.imdtv.iptvtv.data.model.StreamFormat
+import kotlinx.serialization.SerializationException
 import java.io.IOException
 
 class XtreamAuthException(message: String, @androidx.annotation.StringRes override val resId: Int? = null, override val args: List<Any> = emptyList()) : Exception(message), UiMessage
+
+/**
+ * Server connectivity, availability, or unexpected-response failure when communicating with an Xtream server.
+ * Extends [IOException] so existing transport error handling stays compatible while setup flows can distinguish
+ * server/network problems from explicit credential rejections ([XtreamAuthException]).
+ */
+class XtreamConnectionException(
+    message: String,
+    @androidx.annotation.StringRes override val resId: Int? = null,
+    override val args: List<Any> = emptyList(),
+    val httpCode: Int? = null,
+    cause: Throwable? = null,
+) : IOException(message, cause), UiMessage
+
+/** True when [e] represents a connectivity, server availability, or unexpected-response failure rather than bad credentials. */
+fun isXtreamConnectionFailure(e: Throwable): Boolean {
+    if (e is XtreamAuthException) return false
+    var cur: Throwable? = e
+    while (cur != null) {
+        if (cur is XtreamAuthException) return false
+        if (cur is XtreamConnectionException || cur is IOException || cur is SerializationException) return true
+        cur = cur.cause
+    }
+    return false
+}
+
+/**
+ * Inspects an HTTP 401/403 response body before classifying it as an authentication failure.
+ * HTML error/WAF pages, empty responses, and generic proxy/CDN blocks return null so they are treated
+ * as server connectivity/availability failures instead of incorrect username/password.
+ */
+internal fun classifyHttp401Or403AsAuth(
+    code: Int,
+    contentType: String?,
+    body: String,
+    json: Json,
+): XtreamAuthException? {
+    val trimmed = body.trim()
+    if (trimmed.isEmpty()) return null
+    if (contentType?.contains("text/html", ignoreCase = true) == true || trimmed.startsWith("<")) return null
+    if (trimmed.startsWith("{")) {
+        val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return null
+        val userInfoEl = obj["user_info"] as? JsonObject
+        if (userInfoEl != null) {
+            val info = runCatching { json.decodeFromJsonElement(XUserInfo.serializer(), userInfoEl) }.getOrNull()
+            return info?.message?.let { XtreamAuthException(it) }
+                ?: info?.status?.takeIf { info.auth != 1 }?.let { XtreamAuthException("Account $it", R.string.set_b_xt_account, listOf(it)) }
+                ?: XtreamAuthException("Login rejected by server (HTTP $code)", R.string.set_b_xt_rejected, listOf(code))
+        }
+        val textValues = obj.values.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        if (textValues.isNotEmpty() && looksLikeExplicitCredentialRejection(textValues.joinToString(" "))) {
+            return XtreamAuthException("Login rejected by server (HTTP $code)", R.string.set_b_xt_rejected, listOf(code))
+        }
+        return null
+    }
+    return if (looksLikeExplicitCredentialRejection(trimmed)) {
+        XtreamAuthException("Login rejected by server (HTTP $code)", R.string.set_b_xt_rejected, listOf(code))
+    } else {
+        null
+    }
+}
+
+private val PROXY_OR_SERVER_BLOCK_MARKERS = listOf(
+    "cloudflare", "cf-ray", "attention required", "captcha", "ddos",
+    "bad gateway", "service unavailable", "gateway timeout", "maintenance",
+    "temporarily unavailable", "upstream", "origin", "geo-blocked", "geoblocked",
+    "country blocked", "ip blocked", "ip banned", "security policy", "firewall",
+    "waf", "mod_security", "nginx/", "apache/", "openresty", "litespeed",
+)
+
+private val EXPLICIT_CREDENTIAL_REJECTION_MARKERS = listOf(
+    "invalid username", "invalid password", "wrong username", "wrong password",
+    "incorrect username", "incorrect password", "invalid credentials", "wrong credentials",
+    "incorrect credentials", "bad credentials", "invalid login", "login failed",
+    "authentication failed", "auth failed", "account expired", "account disabled",
+    "account banned", "account suspended", "user expired", "user disabled",
+    "user not found", "subscription expired", "invalid user", "login rejected",
+)
+
+private fun looksLikeExplicitCredentialRejection(text: String): Boolean {
+    val lower = text.lowercase()
+    if (PROXY_OR_SERVER_BLOCK_MARKERS.any { it in lower }) return false
+    return EXPLICIT_CREDENTIAL_REJECTION_MARKERS.any { it in lower }
+}
 
 /** Xtream Codes `player_api.php` source (spec §4.1). Credentials are checked once, on first use. */
 class XtreamSource(
@@ -68,14 +153,57 @@ class XtreamSource(
                     params.forEach { (k, v) -> addQueryParameter(k, v) }
                 }.build()
             val req = Request.Builder().url(url).apply { userAgent?.let { header("User-Agent", it) } }.build()
-            http.newCall(req).execute().use { resp ->
+            val response = try {
+                http.newCall(req).execute()
+            } catch (e: IOException) {
+                throw XtreamConnectionException(e.message ?: "Unable to connect to server", cause = e)
+            }
+            response.use { resp ->
                 if (resp.code == 401 || resp.code == 403) {
-                    throw XtreamAuthException("Login rejected by server (HTTP ${resp.code})", R.string.set_b_xt_rejected, listOf(resp.code))
+                    val snippet = runCatching { resp.peekBody(8 * 1024L).string() }.getOrDefault("")
+                    val authError = classifyHttp401Or403AsAuth(resp.code, resp.header("Content-Type"), snippet, json)
+                    if (authError != null) throw authError
+                    logRefusal(url, req, resp)
+                    throw XtreamConnectionException(
+                        message = "Xtream request failed: HTTP ${resp.code} ${resp.message}",
+                        resId = R.string.set_b_xt_request_failed,
+                        args = listOf(resp.code, resp.message),
+                        httpCode = resp.code,
+                    )
                 }
-                if (!resp.isSuccessful) { logRefusal(url, req, resp); throw UiIOException("Xtream request failed: HTTP ${resp.code} ${resp.message}", R.string.set_b_xt_request_failed, listOf(resp.code, resp.message)) }
+                if (!resp.isSuccessful) {
+                    logRefusal(url, req, resp)
+                    throw XtreamConnectionException(
+                        message = "Xtream request failed: HTTP ${resp.code} ${resp.message}",
+                        resId = R.string.set_b_xt_request_failed,
+                        args = listOf(resp.code, resp.message),
+                        httpCode = resp.code,
+                    )
+                }
+                val body = resp.body ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+                val source = body.source()
+                val first = try {
+                    firstNonBlankByte(source)
+                } catch (e: IOException) {
+                    throw XtreamConnectionException(e.message ?: "Connection interrupted", cause = e)
+                }
+                if (first == null) {
+                    throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+                }
                 // A web page (wrong address, or a network/provider block page) instead of JSON: say so, not "unexpected JSON token".
-                if (firstNonBlankByte(resp.body!!.source()) == '<'.code.toByte()) { logRefusal(url, req, resp); throw webPage() }
-                read(resp.body!!.source())
+                if (first == '<'.code.toByte()) {
+                    logRefusal(url, req, resp)
+                    throw XtreamConnectionException("The server sent a web page instead of the playlist", R.string.set_b_web_page)
+                }
+                try {
+                    read(source)
+                } catch (e: XtreamConnectionException) {
+                    throw e
+                } catch (e: XtreamAuthException) {
+                    throw e
+                } catch (e: IOException) {
+                    throw XtreamConnectionException(e.message ?: "Connection interrupted while reading response", cause = e)
+                }
             }
         }
 
@@ -95,10 +223,24 @@ class XtreamSource(
 
     private suspend fun ensureAuth() = authMutex.withLock {
         if (authenticated) return@withLock
-        val info = json.decodeFromString(XAuthResponse.serializer(), get(null)).userInfo
-        if (info?.auth != 1) {
-            throw info?.message?.let { XtreamAuthException(it) }
-                ?: info?.status?.let { XtreamAuthException("Account $it", R.string.set_b_xt_account, listOf(it)) }
+        val raw = get(null)
+        val root = try {
+            json.parseToJsonElement(raw)
+        } catch (e: SerializationException) {
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+        }
+        val obj = root as? JsonObject
+            ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+        val userInfoEl = obj["user_info"] as? JsonObject
+            ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+        val info = try {
+            json.decodeFromJsonElement(XUserInfo.serializer(), userInfoEl)
+        } catch (e: SerializationException) {
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+        }
+        if (info.auth != 1) {
+            throw info.message?.let { XtreamAuthException(it) }
+                ?: info.status?.let { XtreamAuthException("Account $it", R.string.set_b_xt_account, listOf(it)) }
                 ?: XtreamAuthException("Invalid username or password", R.string.set_b_xt_invalid)
         }
         authenticated = true
@@ -122,7 +264,11 @@ class XtreamSource(
 
     private suspend fun <T> call(action: String, strategy: DeserializationStrategy<T>, vararg params: Pair<String, String>): T {
         ensureAuth()
-        return json.decodeFromString(strategy, get(action, *params))
+        return try {
+            json.decodeFromString(strategy, get(action, *params))
+        } catch (e: SerializationException) {
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+        }
     }
 
     /** List endpoints sometimes return `{}` or `null` instead of `[]`. */
@@ -131,7 +277,11 @@ class XtreamSource(
         ensureAuth()
         return withBody(action, *params) { body ->
             if (firstNonBlankByte(body) == '['.code.toByte()) {
-                json.decodeFromStream(ListSerializer(item), body.inputStream())
+                try {
+                    json.decodeFromStream(ListSerializer(item), body.inputStream())
+                } catch (e: SerializationException) {
+                    throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+                }
             } else {
                 emptyList()
             }
