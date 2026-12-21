@@ -136,20 +136,36 @@ fun PlaylistPage(
     }
 }
 
-/** #74: the Xtream login's name, status, expiry and connections, as the provider reports them; OK asks again. */
+/** #74: the Xtream login's name, status, expiry and connections from local cache; OK triggers a lightweight manual recheck. */
 @Composable
 private fun AccountRow(vm: SettingsViewModel, p: ProviderEntity) {
-    var asked by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    val a by androidx.compose.runtime.produceState<org.imdtv.iptvtv.data.source.XUserInfo?>(null, p.id, asked) { loading = true; value = vm.account(p); loading = false }
-    val text = a.let { a -> when {
-        loading -> stringResource(R.string.live_looking)
-        a == null -> stringResource(R.string.set_a_account_unavailable)
-        else -> listOfNotNull(p.username, a.status,
-            a.expDate?.toLongOrNull()?.takeIf { it > 0 }?.let { stringResource(R.string.set_a_account_expires, fullDate(it * 1000)) } ?: stringResource(R.string.set_a_account_no_expiry),
-            a.maxConnections?.takeIf { it > 0 }?.let { stringResource(R.string.set_a_account_connections, a.activeConnections ?: 0, it) }).joinToString("  ·  ")
-    } }
-    SettingRow(stringResource(R.string.set_a_account), text, null) { asked++ }
+    val accounts by vm.subscriptionAccounts.collectAsState()
+    val checking by vm.subscriptionChecking.collectAsState()
+    val errors by vm.subscriptionErrors.collectAsState()
+    val cached = accounts[p.id]
+    val busy = p.id in checking
+    val error = errors[p.id]
+    val text = when {
+        busy -> stringResource(R.string.sub_rechecking)
+        cached != null -> listOfNotNull(
+            cached.username ?: p.username,
+            cached.rawStatus,
+            when (cached.expiryKind) {
+                org.imdtv.iptvtv.data.subscription.ExpiryKind.TIMESTAMP ->
+                    cached.expiryEpochMs?.let { stringResource(R.string.set_a_account_expires, fullDate(it)) }
+                org.imdtv.iptvtv.data.subscription.ExpiryKind.NO_EXPIRY ->
+                    stringResource(R.string.sub_no_expiry_date)
+                org.imdtv.iptvtv.data.subscription.ExpiryKind.UNKNOWN -> null
+            },
+            cached.maxConnections?.takeIf { it > 0 }?.let { stringResource(R.string.set_a_account_connections, cached.activeConnections ?: 0, it) },
+            error,
+        ).joinToString("  ·  ")
+        error != null -> error
+        else -> stringResource(R.string.sub_not_checked_yet)
+    }
+    SettingRow(stringResource(R.string.set_a_account), text, null, busy = busy) {
+        if (!busy) vm.recheckSubscription(p.id)
+    }
 }
 
 private fun fullDate(t: Long): String = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", org.imdtv.iptvtv.ui.namesLocale)

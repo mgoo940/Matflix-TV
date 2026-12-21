@@ -542,4 +542,62 @@
     <string name="set_b_sub_preview">This is how your\nsubtitles will look.</string>
     <string name="set_b_fonts">Subtitle Fonts</string>
     <string name="set_b_fonts_expl">Poppins, Roboto, Roboto Mono, Montserrat, Open Sans and Lato, under the SIL Open Font License 1.1</string>
+
+    <!-- Subscription management -->
+    <string name="set_b_group_subscription">Subscription</string>
+    <string name="sub_section_subtitle">Account status cached from your Matflix TV playlists. Press Force Subscription Recheck to verify directly with the server.</string>
+    <string name="sub_no_xtream">No Xtream Codes playlists are configured yet. Add a Matflix TV playlist under Playlists to view your subscription details.</string>
+    <string name="sub_not_checked_yet">Not yet checked. Press Force Subscription Recheck to retrieve your subscription status.</string>
+    <string name="sub_field_playlist">Playlist</string>
+    <string name="sub_field_username">Account username</string>
+    <string name="sub_field_status">Current status</string>
+    <string name="sub_field_expiry">Expiry date</string>
+    <string name="sub_field_remaining">Time remaining</string>
+    <string name="sub_field_max_connections">Maximum connections</string>
+    <string name="sub_field_active_connections">Active connections (last check)</string>
+    <string name="sub_field_last_checked">Last successful check</string>
+    <string name="sub_status_active">Active</string>
+    <string name="sub_status_expiring_soon">Expiring Soon</string>
+    <string name="sub_status_expired">Expired</string>
+    <string name="sub_status_expired_unverified">Unverified (cached expiry passed)</string>
+    <string name="sub_status_unknown">Unknown</string>
+    <string name="sub_no_expiry_date">No expiry date</string>
+    <string name="sub_unverified_note">The cached expiry date has passed, but expiry has not yet been confirmed by the server. Use Force Subscription Recheck to verify.</string>
+    <string name="sub_force_recheck">Force Subscription Recheck</string>
+    <string name="sub_rechecking">Checking subscription…</string>
+    <string name="sub_remaining_none">—</string>
+    <string name="sub_remaining_less_than_hour">Less than 1 hour</string>
+    <plurals name="sub_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="sub_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+
+    <!-- Upcoming Expiry Dialogue -->
+    <string name="sub_expiring_title">Subscription Expiring Soon</string>
+    <string name="sub_expiring_line1">Your Matflix TV subscription will expire in %1$s.</string>
+    <string name="sub_expiry_date_line">Expiry date: %1$s</string>
+    <string name="sub_expiring_contact">To avoid interruption to your service, please contact Matflix TV Support to arrange your renewal.</string>
+    <string name="sub_remind_later">Remind Me Later</string>
+    <string name="sub_ok">OK</string>
+
+    <!-- Expired Subscription Dialogue -->
+    <string name="sub_expired_title">Subscription Expired</string>
+    <string name="sub_expired_line1">Your Matflix TV subscription has expired.</string>
+    <string name="sub_expired_contact">Please contact Matflix TV Support to renew your subscription and restore access to your service.</string>
+    <string name="sub_dismiss">Dismiss</string>
+    <string name="sub_check_subscription">Check Subscription</string>
+    <string name="sub_still_expired">Your subscription is still shown as expired by the server.</string>
+    <string name="sub_recheck_active_no_renewal">Your subscription is currently active.</string>
+
+    <!-- Renewal Confirmation Dialogue -->
+    <string name="sub_renewed_title">Subscription Renewed!</string>
+    <string name="sub_renewed_extended">Your Matflix TV subscription has been successfully extended.</string>
+    <string name="sub_renewed_reactivated">Your Matflix TV subscription is now active again.</string>
+    <string name="sub_prev_expiry_line">Previous expiry date: %1$s</string>
+    <string name="sub_new_expiry_line">New expiry date: %1$s</string>
+    <string name="sub_renewed_thanks">Thank you for continuing to use Matflix TV. Happy streaming!</string>
 </resources>

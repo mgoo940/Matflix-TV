@@ -164,6 +164,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     /** Set once at launch when the app resumes the last channel (full screen or preview); the activity hands it to LiveViewModel. */
     val startChannel = MutableStateFlow<StartChannel?>(null)
+    /** Active subscription reminder, expiry alert, or renewal confirmation dialog (evaluated locally, never interrupting fullscreen playback). */
+    val subscriptionPrompt = MutableStateFlow<org.imdtv.iptvtv.data.subscription.SubscriptionPrompt?>(null)
+    val subscriptionCheckingIds: StateFlow<Set<Long>> get() = c.subscriptions.checkingIds
+    val subscriptionDialogStatus = MutableStateFlow<String?>(null)
+    val subscriptionAccounts = c.subscriptions.accounts.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val subscriptionPendingRenewals = c.subscriptions.pendingRenewals.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     private var hasProvider = false
 
     init {
@@ -634,6 +640,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val wasActive = c.providerRepository.activeProviderId.first() == id
             if (wasActive) player.stop()
             c.providerRepository.remove(id)
+            c.subscriptions.removeProvider(id)
+            if (subscriptionPrompt.value?.providerId == id) {
+                subscriptionPrompt.value = null
+                subscriptionDialogStatus.value = null
+            }
             c.logoPack.remove(id) // its unpacked pack folder
             c.logos.pruneCustom() // hand-picked logos of its channels
             hasProvider = c.providerRepository.activeProviderId.first() != null
@@ -642,6 +653,69 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 form.value = FormState() // first-run setup must not show the last add/edit result
                 stack.value = startStack(hasProvider, settings.value, lastChannelExists = false, homeAvailable = hasHome(settings.value.theme))
                 tab.value = if (stack.value == listOf(Screen.Home)) Tab.HOME else Tab.LIVE
+            }
+        }
+    }
+
+    /**
+     * Evaluates locally cached subscription status to determine if a reminder, expiry alert, or renewal
+     * confirmation should be shown on [top]. Makes zero network calls and never interrupts fullscreen playback.
+     */
+    fun evaluateSubscriptionPrompt(top: Screen) {
+        if (!org.imdtv.iptvtv.ui.subscription.isSubscriptionPromptAllowedScreen(top)) return
+        viewModelScope.launch {
+            val xtream = c.db.providerDao().all().filter { it.type == ProviderType.XTREAM }
+            val next = c.subscriptions.nextPrompt(xtream)
+            val current = subscriptionPrompt.value
+            if (current == null || (next is org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed && current !is org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed)) {
+                subscriptionDialogStatus.value = null
+                subscriptionPrompt.value = next
+            }
+        }
+    }
+
+    fun dismissSubscriptionPrompt(prompt: org.imdtv.iptvtv.data.subscription.SubscriptionPrompt) {
+        subscriptionDialogStatus.value = null
+        if (subscriptionPrompt.value == prompt) subscriptionPrompt.value = null
+        viewModelScope.launch {
+            c.subscriptions.acknowledgePrompt(prompt)
+            // After dismissing one prompt, check if another playlist has a pending prompt.
+            val top = stack.value.lastOrNull() ?: return@launch
+            if (org.imdtv.iptvtv.ui.subscription.isSubscriptionPromptAllowedScreen(top)) {
+                val xtream = c.db.providerDao().all().filter { it.type == ProviderType.XTREAM }
+                val next = c.subscriptions.nextPrompt(xtream)
+                if (subscriptionPrompt.value == null && next != null) {
+                    subscriptionPrompt.value = next
+                }
+            }
+        }
+    }
+
+    /** Triggered by "Check Subscription" inside the Expired Subscription dialogue: reuses lightweight player_api.php recheck. */
+    fun recheckExpiredSubscription(prompt: org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Expired) {
+        subscriptionDialogStatus.value = null
+        viewModelScope.launch {
+            val provider = c.db.providerDao().get(prompt.providerId) ?: run {
+                subscriptionPrompt.value = null
+                return@launch
+            }
+            when (val res = c.subscriptions.recheck(provider)) {
+                is org.imdtv.iptvtv.data.subscription.RecheckResult.Success -> {
+                    if (res.renewal != null) {
+                        c.subscriptions.acknowledgePrompt(prompt)
+                        subscriptionDialogStatus.value = null
+                        subscriptionPrompt.value = org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed(res.renewal)
+                    } else if (res.cached.isActiveAccount) {
+                        c.subscriptions.acknowledgePrompt(prompt)
+                        subscriptionDialogStatus.value = null
+                        subscriptionPrompt.value = null
+                    } else {
+                        subscriptionDialogStatus.value = str(R.string.sub_still_expired)
+                    }
+                }
+                is org.imdtv.iptvtv.data.subscription.RecheckResult.Failure -> {
+                    subscriptionDialogStatus.value = res.message
+                }
             }
         }
     }

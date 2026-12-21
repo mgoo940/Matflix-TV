@@ -60,7 +60,7 @@ import org.imdtv.iptvtv.ui.AppLogo
 import org.imdtv.iptvtv.ui.FocusBox
 
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
-    PLAYLISTS("Playlists", R.string.set_b_group_playlists), MEDIA_SERVERS("Media servers", R.string.set_b_group_media_servers), ADDONS("Addons", R.string.set_c_group_addons), CHANNELS("Channels & categories", R.string.set_b_group_channels),
+    PLAYLISTS("Playlists", R.string.set_b_group_playlists), SUBSCRIPTION("Subscription", R.string.set_b_group_subscription), MEDIA_SERVERS("Media servers", R.string.set_b_group_media_servers), ADDONS("Addons", R.string.set_c_group_addons), CHANNELS("Channels & categories", R.string.set_b_group_channels),
     EPG("TV guide (EPG)", R.string.set_b_group_epg), VOD("Movies & Series", R.string.set_b_group_vod), PLAYBACK("Playback", R.string.set_b_group_playback),
     APPEARANCE("Appearance", R.string.set_b_group_appearance), HOME("Home", R.string.set_h_group), TOP_MENU("Top menu", R.string.set_e_group), BEHAVIOUR("App behaviour", R.string.set_b_group_behaviour),
     SPORTS("SportsHub", R.string.live_tab_sports),
@@ -239,6 +239,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                 val first = Modifier.focusRequester(rowsFocus)
                 when (group) {
                     SettingsGroup.PLAYLISTS -> PlaylistGroupRows(vm, first, playlistOpeners, onAddPlaylist) { park(); playlist = it }
+                    SettingsGroup.SUBSCRIPTION -> SubscriptionGroupRows(vm, first)
                     SettingsGroup.MEDIA_SERVERS -> MediaServerRows(vm, first, serverOpeners) { park(); server = it }
                     SettingsGroup.ADDONS -> AddonRows(vm, first, reopenAddon, { reopenAddon = null }) { park(); addonOpen = it }
                     SettingsGroup.EPG -> EpgGroupRows(vm, first, Modifier.focusRequester(sourcesOpener)) { park(); sourcesOpen = true }
@@ -358,6 +359,13 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         LaunchedEffect(notice) { if (notice != null) { kotlinx.coroutines.delay(3_000); vm.notice.value = null } }
         // The same bar as Manage channels' "5 channels hidden"; not focusable, so it never takes focus from the rows.
         notice?.let { androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter) { org.imdtv.iptvtv.ui.InfoBar(it, Modifier.padding(bottom = 40.dp)) } }
+        val settingsRenewal by vm.settingsRenewalPrompt.collectAsState()
+        settingsRenewal?.let { renewal ->
+            org.imdtv.iptvtv.ui.subscription.SubscriptionRenewedDialog(
+                notification = renewal,
+                onOk = { vm.dismissSettingsRenewal(renewal) },
+            )
+        }
         // Drawn last so a glass pane (Liquid Glass) never covers it.
         AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = org.imdtv.iptvtv.ui.screenStartPadding).size(64.dp))
     }

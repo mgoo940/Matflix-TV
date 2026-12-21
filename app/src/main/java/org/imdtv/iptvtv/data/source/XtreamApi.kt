@@ -69,9 +69,15 @@ data class XAuthResponse(@SerialName("user_info") val userInfo: XUserInfo? = nul
 data class XServerInfo(val timezone: LString = null, @SerialName("time_now") val timeNow: LString = null, @SerialName("timestamp_now") val timestampNow: LString = null)
 
 @Serializable
-data class XUserInfo(val auth: LInt = null, val status: LString = null, val message: LString = null,
-                     @SerialName("max_connections") val maxConnections: LInt = null, @SerialName("active_cons") val activeConnections: LInt = null,
-                     /** Unix seconds; null = never. */ @SerialName("exp_date") val expDate: LString = null)
+data class XUserInfo(
+    val username: LString = null,
+    val auth: LInt = null,
+    val status: LString = null,
+    val message: LString = null,
+    @SerialName("max_connections") val maxConnections: LInt = null,
+    @SerialName("active_cons") val activeConnections: LInt = null,
+    /** Unix seconds; null = never. */ @SerialName("exp_date") val expDate: LString = null,
+)
 
 @Serializable
 data class XCategory(

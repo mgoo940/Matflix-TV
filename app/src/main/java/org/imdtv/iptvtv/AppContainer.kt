@@ -73,11 +73,19 @@ class AppContainer(context: Context) {
     val onlineSubtitles by lazy { org.imdtv.iptvtv.data.source.OnlineSubtitles(http, appContext.cacheDir) }
     val prefs: DataStore<Preferences> by lazy { settingsStore(appContext) }
 
+    /** Lightweight local subscription cache, renewal detector, reminder scheduler, and manual verifier for Xtream accounts. */
+    val subscriptions: org.imdtv.iptvtv.data.subscription.SubscriptionRepository by lazy {
+        org.imdtv.iptvtv.data.subscription.SubscriptionRepository(prefs, json, ::sourceFor, background)
+    }
+
     /** A fresh source per call: M3U caches its parse per instance, i.e. per sync. */
     fun sourceFor(p: ProviderEntity): PlaylistSource = when (p.type) {
         // Dispatcharr: its Xtream Codes API, with the XC password saved when the playlist was added.
         ProviderType.XTREAM, ProviderType.DISPATCHARR -> XtreamSource(
             p.url, p.username.orEmpty(), p.password.orEmpty(), p.streamFormat, http, json, p.userAgent,
+            onAccountInfo = if (p.type == ProviderType.XTREAM && p.id > 0L) {
+                { snapshot -> subscriptions.recordServerAccount(p.id, p.name, p.username, snapshot) }
+            } else null,
         )
         ProviderType.M3U -> M3uSource(p.url, p.epgOverrideUrls, http, p.userAgent)
         ProviderType.STALKER -> org.imdtv.iptvtv.data.source.StalkerSource(p.id, stalkerLinks.client(p))

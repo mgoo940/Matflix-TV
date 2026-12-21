@@ -28,7 +28,11 @@ import org.imdtv.iptvtv.data.model.MovieDetail
 import org.imdtv.iptvtv.data.model.Series
 import org.imdtv.iptvtv.data.model.SeriesDetail
 import org.imdtv.iptvtv.data.model.StreamFormat
+import org.imdtv.iptvtv.data.subscription.ExpiryKind
+import org.imdtv.iptvtv.data.subscription.XtreamAccountSnapshot
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 
 class XtreamAuthException(message: String, @androidx.annotation.StringRes override val resId: Int? = null, override val args: List<Any> = emptyList()) : Exception(message), UiMessage
@@ -117,6 +121,43 @@ private fun looksLikeExplicitCredentialRejection(text: String): Boolean {
     return EXPLICIT_CREDENTIAL_REJECTION_MARKERS.any { it in lower }
 }
 
+/** Parses `exp_date` from a `user_info` JSON object, distinguishing valid timestamps, explicit no-expiry, and missing/malformed values. */
+internal fun parseExpiryField(userInfoObj: JsonObject): Pair<ExpiryKind, Long?> {
+    if (!userInfoObj.containsKey("exp_date")) return ExpiryKind.UNKNOWN to null
+    val el = userInfoObj["exp_date"]
+    if (el == null || el is JsonNull) return ExpiryKind.NO_EXPIRY to null
+    val prim = el as? JsonPrimitive ?: return ExpiryKind.UNKNOWN to null
+    val raw = prim.content.trim()
+    if (raw.isEmpty() || raw.equals("null", ignoreCase = true) || raw.equals("unlimited", ignoreCase = true) || raw == "0") {
+        return ExpiryKind.NO_EXPIRY to null
+    }
+    val seconds = raw.toLongOrNull() ?: return ExpiryKind.UNKNOWN to null
+    if (seconds < 0L) return ExpiryKind.UNKNOWN to null
+    // Guard against bogus out-of-range timestamps (e.g. millisecond vs second mixup or absurd years).
+    val epochMs = if (seconds >= 1_000_000_000_000L) seconds else seconds * 1000L
+    if (epochMs < 946_684_800_000L || epochMs > 4_102_444_800_000L) return ExpiryKind.UNKNOWN to null
+    return ExpiryKind.TIMESTAMP to epochMs
+}
+
+internal fun parseXtreamAccountSnapshot(raw: String, json: Json): XtreamAccountSnapshot {
+    val root = try {
+        json.parseToJsonElement(raw)
+    } catch (e: SerializationException) {
+        throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+    }
+    val obj = root as? JsonObject
+        ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+    val userInfoEl = obj["user_info"] as? JsonObject
+        ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+    val info = try {
+        json.decodeFromJsonElement(XUserInfo.serializer(), userInfoEl)
+    } catch (e: SerializationException) {
+        throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+    }
+    val (expiryKind, expiryMs) = parseExpiryField(userInfoEl)
+    return XtreamAccountSnapshot(info, expiryKind, expiryMs)
+}
+
 /** Xtream Codes `player_api.php` source (spec §4.1). Credentials are checked once, on first use. */
 class XtreamSource(
     baseUrl: String,
@@ -126,6 +167,8 @@ class XtreamSource(
     private val http: OkHttpClient,
     private val json: Json,
     private val userAgent: String?,
+    /** Optional hook notified whenever an existing auth or account request receives `user_info`. */
+    private val onAccountInfo: (suspend (XtreamAccountSnapshot) -> Unit)? = null,
 ) : PlaylistSource {
 
     private val base = baseUrl.trim().trimEnd('/')
@@ -221,23 +264,21 @@ class XtreamSource(
             "${resp.protocol}, server '${resp.header("Server")}', agent '${req.header("User-Agent") ?: "default"}', body: $body")
     }
 
+    private suspend fun notifyAccountIfRelevant(snapshot: XtreamAccountSnapshot) {
+        val info = snapshot.userInfo
+        val status = info.status?.trim()?.lowercase()
+        val hasAccountState = info.auth == 1 ||
+            status in setOf("active", "expired", "disabled", "banned", "suspended", "inactive")
+        if (hasAccountState) {
+            runCatching { onAccountInfo?.invoke(snapshot) }
+        }
+    }
+
     private suspend fun ensureAuth() = authMutex.withLock {
         if (authenticated) return@withLock
-        val raw = get(null)
-        val root = try {
-            json.parseToJsonElement(raw)
-        } catch (e: SerializationException) {
-            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
-        }
-        val obj = root as? JsonObject
-            ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
-        val userInfoEl = obj["user_info"] as? JsonObject
-            ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
-        val info = try {
-            json.decodeFromJsonElement(XUserInfo.serializer(), userInfoEl)
-        } catch (e: SerializationException) {
-            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
-        }
+        val snapshot = parseXtreamAccountSnapshot(get(null), json)
+        notifyAccountIfRelevant(snapshot)
+        val info = snapshot.userInfo
         if (info.auth != 1) {
             throw info.message?.let { XtreamAuthException(it) }
                 ?: info.status?.let { XtreamAuthException("Account $it", R.string.set_b_xt_account, listOf(it)) }
@@ -246,8 +287,28 @@ class XtreamSource(
         authenticated = true
     }
 
+    /**
+     * Lightweight account verification request (`player_api.php` only; never syncs channels, movies, series, or EPG).
+     * Throws [XtreamConnectionException] on connectivity/unexpected-response issues and [XtreamAuthException] when
+     * the server rejects invalid credentials without an account status.
+     */
+    suspend fun fetchAccountDetails(): XtreamAccountSnapshot {
+        val snapshot = parseXtreamAccountSnapshot(get(null), json)
+        val info = snapshot.userInfo
+        val status = info.status?.trim()?.lowercase()
+        val knownAccountStatus = status in setOf("active", "expired", "disabled", "banned", "suspended", "inactive")
+        if (info.auth != 1 && !knownAccountStatus) {
+            throw info.message?.let { XtreamAuthException(it) }
+                ?: XtreamAuthException("Invalid username or password", R.string.set_b_xt_invalid)
+        }
+        return snapshot
+    }
+
     /** The login's user_info (status, expiry, connections); null when the call fails. */
-    suspend fun account(): XUserInfo? = try { json.decodeFromString(XAuthResponse.serializer(), get(null)).userInfo
+    suspend fun account(): XUserInfo? = try {
+        val snapshot = parseXtreamAccountSnapshot(get(null), json)
+        notifyAccountIfRelevant(snapshot)
+        snapshot.userInfo
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
     /** The login's stream limit (user_info.max_connections); null when unknown, 0 or the call fails. */

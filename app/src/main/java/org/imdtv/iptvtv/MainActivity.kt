@@ -562,6 +562,12 @@ class MainActivity : ComponentActivity() {
                     org.imdtv.iptvtv.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
                     org.imdtv.iptvtv.data.update.UpdatePrompt((application as IptvApp).container.updater, (application as IptvApp).container.background)
                     org.imdtv.iptvtv.data.update.WhatsNewPrompt((application as IptvApp).container.updater)
+                    val subAccounts by app.subscriptionAccounts.collectAsState()
+                    val subPendingRenewals by app.subscriptionPendingRenewals.collectAsState()
+                    LaunchedEffect(top, subAccounts, subPendingRenewals) {
+                        app.evaluateSubscriptionPrompt(top)
+                    }
+                    org.imdtv.iptvtv.ui.subscription.SubscriptionPromptHost(app, top)
                     if (exitHint) org.imdtv.iptvtv.ui.InfoBar(
                         buildAnnotatedString {
                             val hint = androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.live_exit_hint, "\u0000")

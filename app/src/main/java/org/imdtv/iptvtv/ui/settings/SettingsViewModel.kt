@@ -176,6 +176,38 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun account(p: org.imdtv.iptvtv.data.db.ProviderEntity): org.imdtv.iptvtv.data.source.XUserInfo? =
         (c.sourceFor(p) as? org.imdtv.iptvtv.data.source.XtreamSource)?.account()
 
+    // --- Settings › Subscription (Xtream Codes accounts) ---
+
+    val subscriptionAccounts: StateFlow<Map<Long, org.imdtv.iptvtv.data.subscription.CachedSubscription>> =
+        c.subscriptions.accounts.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val subscriptionChecking: StateFlow<Set<Long>> get() = c.subscriptions.checkingIds
+
+    val subscriptionErrors: StateFlow<Map<Long, String>> get() = c.subscriptions.recheckErrors
+
+    val settingsRenewalPrompt = MutableStateFlow<org.imdtv.iptvtv.data.subscription.PendingRenewalNotification?>(null)
+
+    fun recheckSubscription(providerId: Long) {
+        viewModelScope.launch {
+            val provider = c.db.providerDao().get(providerId) ?: return@launch
+            when (val res = c.subscriptions.recheck(provider)) {
+                is org.imdtv.iptvtv.data.subscription.RecheckResult.Success -> {
+                    if (res.renewal != null) {
+                        settingsRenewalPrompt.value = res.renewal
+                    }
+                }
+                is org.imdtv.iptvtv.data.subscription.RecheckResult.Failure -> Unit
+            }
+        }
+    }
+
+    fun dismissSettingsRenewal(notification: org.imdtv.iptvtv.data.subscription.PendingRenewalNotification) {
+        if (settingsRenewalPrompt.value == notification) settingsRenewalPrompt.value = null
+        viewModelScope.launch {
+            c.subscriptions.acknowledgePrompt(org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed(notification))
+        }
+    }
+
     /** A media server's name, address or (SMB) login edited in place; a new address or login loads it again. */
     fun editServer(id: Long, resync: Boolean, change: (org.imdtv.iptvtv.data.db.ProviderEntity) -> org.imdtv.iptvtv.data.db.ProviderEntity) {
         viewModelScope.launch {
