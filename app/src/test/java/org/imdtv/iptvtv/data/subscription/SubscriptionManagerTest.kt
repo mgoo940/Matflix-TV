@@ -141,7 +141,7 @@ class SubscriptionManagerTest {
             assertNull(eval.reminderTier)
             assertNull(repo.nextPrompt(listOf(provider(1L))))
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -205,7 +205,7 @@ class SubscriptionManagerTest {
             repo.acknowledgePrompt(pHours)
             assertNull(repo.nextPrompt(listOf(p)))
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -228,7 +228,7 @@ class SubscriptionManagerTest {
             // After acknowledging, earlier missed 8-14d / 4-7d / 1-3d buckets are NOT replayed
             assertNull(repo.nextPrompt(listOf(p)))
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -263,7 +263,7 @@ class SubscriptionManagerTest {
             val prompt = repo.nextPrompt(listOf(p))
             assertTrue(prompt is SubscriptionPrompt.Expired)
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -306,7 +306,7 @@ class SubscriptionManagerTest {
             repo.recordServerAccount(4L, "P4", "u4", missingSnap)
             assertEquals(ExpiryKind.UNKNOWN, repo.accounts.first()[4L]!!.expiryKind)
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -398,7 +398,7 @@ class SubscriptionManagerTest {
             assertEquals(RenewalKind.REACTIVATED, reactivated!!.kind)
             assertNull(reactivated.extensionLabel)
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -453,7 +453,7 @@ class SubscriptionManagerTest {
             assertEquals(renewedExp, retained.expiryEpochMs)
             assertEquals(4, retained.maxConnections)
         } finally {
-            scope.cancel()
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -562,5 +562,297 @@ class SubscriptionManagerTest {
         assertTrue(isSubscriptionPromptAllowedScreen(Screen.Search))
         assertTrue(isSubscriptionPromptAllowedScreen(Screen.Recordings))
         assertTrue(isSubscriptionPromptAllowedScreen(Screen.Sports))
+    }
+
+    // 12. Expired notification appears once per fresh app session and does not repeat during navigation
+    @Test
+    fun expiredNotificationAppearsOncePerFreshSessionAndDoesNotRepeatDuringNavigation() = runBlocking {
+        val nowMs = epochMs(2026, 3, 15)
+        val pastExpiry = epochMs(2026, 3, 10)
+        val clock = AtomicLong(nowMs)
+        val storeFile = File(tempFolder.newFolder(), "expired_session.preferences_pb")
+        val p = provider(1L)
+
+        // Session 1
+        val (repo1, scope1) = newRepo(storeFile = storeFile, clock = clock)
+        try {
+            repo1.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Expired", auth = 0, expDateRaw = (pastExpiry / 1000).toString()), json),
+            )
+            val first = repo1.nextPrompt(listOf(p))
+            assertTrue(first is SubscriptionPrompt.Expired)
+            repo1.acknowledgePrompt(first!!)
+
+            // Navigating between browsing pages / returning from fullscreen playback within same session: must NOT repeat
+            repeat(5) {
+                assertNull(repo1.nextPrompt(listOf(p)))
+            }
+            assertEquals(0, server.requestCount)
+        } finally {
+            scope1.coroutineContext[Job]?.cancelAndJoin()
+        }
+
+        // Session 2 (fresh app launch on same persisted DataStore): expired dialog appears ONCE again
+        val (repo2, scope2) = newRepo(storeFile = storeFile, clock = clock)
+        try {
+            val secondLaunch = repo2.nextPrompt(listOf(p))
+            assertTrue(secondLaunch is SubscriptionPrompt.Expired)
+            repo2.acknowledgePrompt(secondLaunch!!)
+            assertNull(repo2.nextPrompt(listOf(p)))
+            assertEquals(0, server.requestCount)
+
+            // Renewal clears any outstanding expired warning and surfaces Renewed confirmation
+            val futureExp = epochMs(2026, 6, 15)
+            val renewal = repo2.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (futureExp / 1000).toString()), json),
+            )
+            assertNotNull(renewal)
+            val next = repo2.nextPrompt(listOf(p))
+            assertTrue(next is SubscriptionPrompt.Renewed)
+            assertEquals(futureExp, (next as SubscriptionPrompt.Renewed).notification.newExpiryEpochMs)
+        } finally {
+            scope2.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    // 13. Unchanged past expiry dates, incomplete responses, and failures never trigger false renewal/reactivation/expiration
+    @Test
+    fun unchangedPastExpiryAndIncompleteResponsesNeverTriggerFalseReactivation() = runBlocking {
+        val nowMs = epochMs(2026, 3, 15)
+        val pastExpiry = epochMs(2026, 3, 1)
+        val clock = AtomicLong(nowMs)
+        val (repo, scope) = newRepo(clock = clock)
+        val p = provider(1L)
+        try {
+            // Case A: server reports Active with an unchanged past expiry date (cached initially as Active + past)
+            repo.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (pastExpiry / 1000).toString()), json),
+            )
+            val repeatActivePast = repo.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (pastExpiry / 1000).toString()), json),
+            )
+            assertNull(repeatActivePast)
+            assertTrue(repo.pendingRenewals.first().isEmpty())
+
+            // Case B: previously confirmed Expired, then server reports Active while expiry date is STILL in the past
+            repo.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Expired", auth = 0, expDateRaw = (pastExpiry / 1000).toString()), json),
+            )
+            val falseReactivation = repo.recordServerAccount(
+                1L, p.name, p.username,
+                parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (pastExpiry / 1000).toString()), json),
+            )
+            assertNull(falseReactivation)
+            assertTrue(repo.pendingRenewals.first().isEmpty())
+            assertNull(repo.nextPrompt(listOf(p)))
+
+            // Case C: incomplete API response (auth=0, no status, no exp_date) does NOT overwrite cached account or trigger alerts
+            val beforeIncomplete = repo.accounts.first()[1L]
+            val incomplete = parseXtreamAccountSnapshot("{\"user_info\":{\"auth\":0}}", json)
+            assertNull(repo.recordServerAccount(1L, p.name, p.username, incomplete))
+            assertEquals(beforeIncomplete, repo.accounts.first()[1L])
+
+            // Case D: invalid credentials on manual recheck does NOT trigger renewal, reactivation, or expiration
+            server.enqueue(MockResponse().setBody("{\"user_info\":{\"auth\":0}}"))
+            val authFail = repo.recheck(p)
+            assertTrue(authFail is RecheckResult.Failure)
+            assertEquals(RecheckFailureKind.INVALID_CREDENTIALS, (authFail as RecheckResult.Failure).kind)
+            assertEquals(beforeIncomplete, repo.accounts.first()[1L])
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    // 14. Genuine reactivation only fires with valid future expiry or explicitly confirmed unlimited subscription
+    @Test
+    fun genuineReactivationRequiresFutureExpiryOrConfirmedUnlimited() = runBlocking {
+        val nowMs = epochMs(2026, 3, 15)
+        val futureExp = epochMs(2026, 6, 15)
+        val clock = AtomicLong(nowMs)
+        val (repo, scope) = newRepo(clock = clock)
+        try {
+            // Playlist 1: Cancelled -> Active with same future expiry => valid REACTIVATED (no added duration claimed)
+            repo.recordServerAccount(
+                1L, "P1", "u1",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u1", status = "Cancelled", auth = 0, expDateRaw = (futureExp / 1000).toString()), json),
+            )
+            val reactivatedFuture = repo.recordServerAccount(
+                1L, "P1", "u1",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u1", status = "Active", auth = 1, expDateRaw = (futureExp / 1000).toString()), json),
+            )
+            assertNotNull(reactivatedFuture)
+            assertEquals(RenewalKind.REACTIVATED, reactivatedFuture!!.kind)
+            assertNull(reactivatedFuture.extensionLabel)
+            assertEquals(futureExp, reactivatedFuture.newExpiryEpochMs)
+
+            // Playlist 2: Expired -> Active with confirmed unlimited (exp_date: null) => valid REACTIVATED
+            repo.recordServerAccount(
+                2L, "P2", "u2",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u2", status = "Expired", auth = 0, expDateRaw = (epochMs(2026, 3, 1) / 1000).toString()), json),
+            )
+            val reactivatedUnlimited = repo.recordServerAccount(
+                2L, "P2", "u2",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u2", status = "Active", auth = 1, expDateRaw = null), json),
+            )
+            assertNotNull(reactivatedUnlimited)
+            assertEquals(RenewalKind.REACTIVATED, reactivatedUnlimited!!.kind)
+            assertNull(reactivatedUnlimited.extensionLabel)
+            assertNull(reactivatedUnlimited.newExpiryEpochMs)
+
+            // Playlist 3: Expired -> Active with missing/malformed exp_date (UNKNOWN) => NO reactivation
+            repo.recordServerAccount(
+                3L, "P3", "u3",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u3", status = "Expired", auth = 0, expDateRaw = (epochMs(2026, 3, 1) / 1000).toString()), json),
+            )
+            val reactivatedUnknown = repo.recordServerAccount(
+                3L, "P3", "u3",
+                parseXtreamAccountSnapshot(userInfoJson(username = "u3", status = "Active", auth = 1, includeExpDate = false), json),
+            )
+            assertNull(reactivatedUnknown)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    // 15. Obsolete pending renewal notifications are cancelled on shortening, cancellation, suspension, expiry, or elapsed time
+    @Test
+    fun obsoletePendingRenewalsAreCancelledAndPrunedBeforeDisplay() = runBlocking {
+        val nowMs = epochMs(2026, 3, 15)
+        val clock = AtomicLong(nowMs)
+        val (repo, scope) = newRepo(clock = clock)
+        val p = provider(1L)
+        try {
+            // A: Extended then shortened before display -> pending renewal cancelled
+            repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (epochMs(2026, 4, 15) / 1000).toString()), json))
+            assertNotNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (epochMs(2026, 7, 15) / 1000).toString()), json)))
+            assertEquals(1, repo.pendingRenewals.first().size)
+
+            assertNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (epochMs(2026, 5, 15) / 1000).toString()), json)))
+            assertTrue(repo.pendingRenewals.first().isEmpty())
+            assertNull(repo.nextPrompt(listOf(p)))
+
+            // B: Extended then suspended/cancelled -> pending renewal cancelled
+            assertNotNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (epochMs(2026, 8, 15) / 1000).toString()), json)))
+            assertEquals(1, repo.pendingRenewals.first().size)
+            assertNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(status = "Suspended", auth = 0, expDateRaw = (epochMs(2026, 8, 15) / 1000).toString()), json)))
+            assertTrue(repo.pendingRenewals.first().isEmpty())
+
+            // C: Extended then confirmed expired -> pending renewal cancelled, Expired prompt surfaces instead
+            repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (epochMs(2026, 6, 1) / 1000).toString()), json))
+            assertNotNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(status = "Active", auth = 1, expDateRaw = (epochMs(2026, 9, 1) / 1000).toString()), json)))
+            assertNull(repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(status = "Expired", auth = 0, expDateRaw = (epochMs(2026, 3, 1) / 1000).toString()), json)))
+            assertTrue(repo.pendingRenewals.first().isEmpty())
+            assertTrue(repo.nextPrompt(listOf(p)) is SubscriptionPrompt.Expired)
+
+            // D: Pending renewal whose newExpiry passes before user ever sees it -> pruned on nextPrompt revalidation
+            val expOct = epochMs(2026, 10, 1)
+            val expNov = epochMs(2026, 11, 1)
+            repo.recordServerAccount(2L, "P2", "u2", parseXtreamAccountSnapshot(userInfoJson(username = "u2", expDateRaw = (expOct / 1000).toString()), json))
+            assertNotNull(repo.recordServerAccount(2L, "P2", "u2", parseXtreamAccountSnapshot(userInfoJson(username = "u2", expDateRaw = (expNov / 1000).toString()), json)))
+            assertTrue(2L in repo.pendingRenewals.first())
+
+            clock.set(epochMs(2026, 11, 5)) // past expNov!
+            assertNull(repo.nextPrompt(listOf(provider(2L, "P2", username = "u2"))))
+            assertFalse(2L in repo.pendingRenewals.first())
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    // 16. Multiple consecutive extensions replace outdated pending notification and match latest expiry date
+    @Test
+    fun consecutiveSubscriptionExtensionsReplaceOutdatedPendingNotification() = runBlocking {
+        val clock = AtomicLong(epochMs(2026, 3, 10))
+        val storeFile = File(tempFolder.newFolder(), "consecutive.preferences_pb")
+        val p = provider(1L)
+        val expMar = epochMs(2026, 3, 15)
+        val expJun = epochMs(2026, 6, 15)
+        val expSep = epochMs(2026, 9, 15)
+        val expDec = epochMs(2026, 12, 15)
+
+        val (repo1, scope1) = newRepo(storeFile = storeFile, clock = clock)
+        try {
+            repo1.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expMar / 1000).toString()), json))
+            // Extension 1 (+3 months, not yet shown)
+            val first = repo1.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expJun / 1000).toString()), json))
+            assertEquals("+3 months", first?.extensionLabel)
+            assertEquals(expJun, first?.newExpiryEpochMs)
+
+            // Extension 2 (+3 more months before Extension 1 was shown) -> replaces pending with cumulative +6 months & latest expiry
+            val second = repo1.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expSep / 1000).toString()), json))
+            assertEquals("+6 months", second?.extensionLabel)
+            assertEquals(expMar, second?.previousExpiryEpochMs)
+            assertEquals(expSep, second?.newExpiryEpochMs)
+
+            val prompt = repo1.nextPrompt(listOf(p)) as SubscriptionPrompt.Renewed
+            assertEquals(expSep, prompt.notification.newExpiryEpochMs)
+            assertEquals("+6 months", prompt.notification.extensionLabel)
+            repo1.acknowledgePrompt(prompt)
+            assertNull(repo1.nextPrompt(listOf(p)))
+
+            // Extension 3 after acknowledgement -> fresh +3 months notification
+            val third = repo1.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expDec / 1000).toString()), json))
+            assertEquals("+3 months", third?.extensionLabel)
+            assertEquals(expSep, third?.previousExpiryEpochMs)
+            assertEquals(expDec, third?.newExpiryEpochMs)
+            val prompt3 = repo1.nextPrompt(listOf(p)) as SubscriptionPrompt.Renewed
+            repo1.acknowledgePrompt(prompt3)
+        } finally {
+            scope1.coroutineContext[Job]?.cancelAndJoin()
+        }
+
+        // Deduplication preserved across restart
+        val (repo2, scope2) = newRepo(storeFile = storeFile, clock = clock)
+        try {
+            assertNull(repo2.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expDec / 1000).toString()), json)))
+            assertNull(repo2.nextPrompt(listOf(p)))
+            assertEquals(0, server.requestCount)
+        } finally {
+            scope2.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    // 17. Stale notification acknowledgements cannot remove a newer pending renewal or pollute new reminder history
+    @Test
+    fun staleAcknowledgementsDoNotRemoveNewerPendingRenewalOrPolluteReminderHistory() = runBlocking {
+        val clock = AtomicLong(epochMs(2026, 3, 10))
+        val (repo, scope) = newRepo(clock = clock)
+        val p = provider(1L)
+        val expMar = epochMs(2026, 3, 15)
+        val expJun = epochMs(2026, 6, 15)
+        val expSep = epochMs(2026, 9, 15)
+        try {
+            // Seed expiring subscription and capture a stale ExpiringSoon prompt
+            repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expMar / 1000).toString()), json))
+            val staleExpiring = repo.nextPrompt(listOf(p)) as SubscriptionPrompt.ExpiringSoon
+
+            // Extension 1 queues pending renewal n1
+            repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expJun / 1000).toString()), json))
+            val staleRenewalPrompt = repo.nextPrompt(listOf(p)) as SubscriptionPrompt.Renewed
+            assertEquals(expJun, staleRenewalPrompt.notification.newExpiryEpochMs)
+
+            // Extension 2 replaces pending renewal with n2 BEFORE staleRenewalPrompt is acknowledged
+            repo.recordServerAccount(1L, p.name, p.username, parseXtreamAccountSnapshot(userInfoJson(expDateRaw = (expSep / 1000).toString()), json))
+
+            // Dismissing the OLD renewal prompt AND the OLD expiring prompt must NOT remove n2!
+            repo.acknowledgePrompt(staleRenewalPrompt)
+            repo.acknowledgePrompt(staleExpiring)
+
+            val latestPrompt = repo.nextPrompt(listOf(p)) as SubscriptionPrompt.Renewed
+            assertEquals(expSep, latestPrompt.notification.newExpiryEpochMs)
+            assertEquals("+6 months", latestPrompt.notification.extensionLabel)
+
+            // Only acknowledging the matching latest renewal removes it
+            repo.acknowledgePrompt(latestPrompt)
+            assertNull(repo.nextPrompt(listOf(p)))
+            assertEquals(0, server.requestCount)
+        } finally {
+            scope.coroutineContext[Job]?.cancelAndJoin()
+        }
     }
 }

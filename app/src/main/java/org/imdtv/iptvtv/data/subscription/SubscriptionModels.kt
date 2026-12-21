@@ -52,8 +52,19 @@ data class CachedSubscription(
         get() = !serverConfirmedExpired && !isExplicitlyExpiredStatus && !isInactiveStatus &&
             (auth == 1 || normalizedStatus == "active")
 
+    /**
+     * True only when the account is active AND has either a valid future expiry timestamp
+     * or an explicitly confirmed unlimited (no expiry) entitlement.
+     */
+    fun hasConfirmedActiveAccess(nowMs: Long): Boolean =
+        isActiveAccount && when (expiryKind) {
+            ExpiryKind.TIMESTAMP -> expiryEpochMs != null && expiryEpochMs > nowMs
+            ExpiryKind.NO_EXPIRY -> true
+            ExpiryKind.UNKNOWN -> false
+        }
+
     companion object {
-        private val INACTIVE_STATUSES = setOf("disabled", "banned", "suspended", "inactive")
+        private val INACTIVE_STATUSES = setOf("disabled", "banned", "suspended", "inactive", "cancelled", "canceled")
     }
 }
 

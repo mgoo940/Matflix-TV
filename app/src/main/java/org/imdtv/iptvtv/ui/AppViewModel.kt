@@ -660,6 +660,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Evaluates locally cached subscription status to determine if a reminder, expiry alert, or renewal
      * confirmation should be shown on [top]. Makes zero network calls and never interrupts fullscreen playback.
+     * Also revalidates any currently displayed prompt so obsolete expiry warnings or outdated renewals
+     * are dismissed or replaced immediately when newer cached information arrives.
      */
     fun evaluateSubscriptionPrompt(top: Screen) {
         if (!org.imdtv.iptvtv.ui.subscription.isSubscriptionPromptAllowedScreen(top)) return
@@ -667,7 +669,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val xtream = c.db.providerDao().all().filter { it.type == ProviderType.XTREAM }
             val next = c.subscriptions.nextPrompt(xtream)
             val current = subscriptionPrompt.value
-            if (current == null || (next is org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed && current !is org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed)) {
+            if (current != next) {
                 subscriptionDialogStatus.value = null
                 subscriptionPrompt.value = next
             }
@@ -675,11 +677,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissSubscriptionPrompt(prompt: org.imdtv.iptvtv.data.subscription.SubscriptionPrompt) {
-        subscriptionDialogStatus.value = null
-        if (subscriptionPrompt.value == prompt) subscriptionPrompt.value = null
+        if (subscriptionPrompt.value == prompt) {
+            subscriptionDialogStatus.value = null
+            subscriptionPrompt.value = null
+        }
         viewModelScope.launch {
             c.subscriptions.acknowledgePrompt(prompt)
-            // After dismissing one prompt, check if another playlist has a pending prompt.
+            // After dismissing one prompt, check if another playlist (or a newer renewal) has a pending prompt.
             val top = stack.value.lastOrNull() ?: return@launch
             if (org.imdtv.iptvtv.ui.subscription.isSubscriptionPromptAllowedScreen(top)) {
                 val xtream = c.db.providerDao().all().filter { it.type == ProviderType.XTREAM }
@@ -702,11 +706,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (val res = c.subscriptions.recheck(provider)) {
                 is org.imdtv.iptvtv.data.subscription.RecheckResult.Success -> {
                     if (res.renewal != null) {
-                        c.subscriptions.acknowledgePrompt(prompt)
                         subscriptionDialogStatus.value = null
                         subscriptionPrompt.value = org.imdtv.iptvtv.data.subscription.SubscriptionPrompt.Renewed(res.renewal)
-                    } else if (res.cached.isActiveAccount) {
-                        c.subscriptions.acknowledgePrompt(prompt)
+                    } else if (res.cached.hasConfirmedActiveAccess(System.currentTimeMillis())) {
                         subscriptionDialogStatus.value = null
                         subscriptionPrompt.value = null
                     } else {

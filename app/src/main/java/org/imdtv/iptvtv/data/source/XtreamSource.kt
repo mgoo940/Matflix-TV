@@ -264,11 +264,14 @@ class XtreamSource(
             "${resp.protocol}, server '${resp.header("Server")}', agent '${req.header("User-Agent") ?: "default"}', body: $body")
     }
 
+    private val knownAccountStatuses = setOf(
+        "active", "expired", "disabled", "banned", "suspended", "inactive", "cancelled", "canceled",
+    )
+
     private suspend fun notifyAccountIfRelevant(snapshot: XtreamAccountSnapshot) {
         val info = snapshot.userInfo
         val status = info.status?.trim()?.lowercase()
-        val hasAccountState = info.auth == 1 ||
-            status in setOf("active", "expired", "disabled", "banned", "suspended", "inactive")
+        val hasAccountState = info.auth == 1 || status in knownAccountStatuses
         if (hasAccountState) {
             runCatching { onAccountInfo?.invoke(snapshot) }
         }
@@ -296,7 +299,7 @@ class XtreamSource(
         val snapshot = parseXtreamAccountSnapshot(get(null), json)
         val info = snapshot.userInfo
         val status = info.status?.trim()?.lowercase()
-        val knownAccountStatus = status in setOf("active", "expired", "disabled", "banned", "suspended", "inactive")
+        val knownAccountStatus = status in knownAccountStatuses
         if (info.auth != 1 && !knownAccountStatus) {
             throw info.message?.let { XtreamAuthException(it) }
                 ?: XtreamAuthException("Invalid username or password", R.string.set_b_xt_invalid)

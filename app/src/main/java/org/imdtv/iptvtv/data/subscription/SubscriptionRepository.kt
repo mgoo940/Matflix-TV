@@ -50,6 +50,8 @@ class SubscriptionRepository(
     private val inFlightLock = Any()
     private val inFlightChecks = HashMap<Long, Deferred<RecheckResult>>()
     private val sessionDismissed = Collections.synchronizedSet(HashSet<String>())
+    /** In-memory per-app-session suppression for confirmed-expired dialogues (resets on fresh launch). */
+    private val sessionExpiredDismissed = Collections.synchronizedSet(HashSet<Long>())
 
     private val _checkingIds = MutableStateFlow<Set<Long>>(emptySet())
     val checkingIds: StateFlow<Set<Long>> = _checkingIds.asStateFlow()
@@ -81,15 +83,20 @@ class SubscriptionRepository(
             prefs.edit { p ->
                 val current = decodeStore(p[storeKey])
                 updated = transform(current)
-                p[storeKey] = json.encodeToString(PersistedSubscriptionStore.serializer(), updated)
+                if (updated != current) {
+                    p[storeKey] = json.encodeToString(PersistedSubscriptionStore.serializer(), updated)
+                }
             }
             updated
         }
 
     /**
      * Captures and caches subscription information from an existing Xtream auth/sync/recheck response.
-     * Detects extensions and reactivations without firing duplicate or first-run renewal notifications.
-     * Returns any newly queued [PendingRenewalNotification], or null.
+     * - Ignores incomplete or invalid-credentials responses without overwriting cached data.
+     * - Detects valid extensions and genuine reactivations (requiring confirmed future expiry or unlimited access).
+     * - Cancels outdated pending renewals if the account is shortened, cancelled, suspended, disabled, or expired.
+     * - Replaces unshown pending renewals when a subsequent valid extension arrives.
+     * Returns any newly queued/updated valid [PendingRenewalNotification], or null.
      */
     suspend fun recordServerAccount(
         providerId: Long,
@@ -102,7 +109,13 @@ class SubscriptionRepository(
         val info = snapshot.userInfo
         val statusTrimmed = info.status?.trim()?.takeIf { it.isNotEmpty() }
         val lowerStatus = statusTrimmed?.lowercase()
-        val isInactive = lowerStatus in setOf("disabled", "banned", "suspended", "inactive")
+        val isRecognizedStatus = lowerStatus in RECOGNIZED_STATUSES
+        if (info.auth != 1 && !isRecognizedStatus) {
+            // Incomplete or invalid-credentials response: do not interpret as renewal, reactivation, or expiration.
+            return null
+        }
+
+        val isInactive = lowerStatus in INACTIVE_STATUSES
         val serverConfirmedExpired = lowerStatus == "expired" ||
             (info.auth == 0 && !isInactive && snapshot.expiryKind == ExpiryKind.TIMESTAMP &&
                 snapshot.expiryEpochMs != null && snapshot.expiryEpochMs <= checkedAt)
@@ -128,8 +141,8 @@ class SubscriptionRepository(
             var nextHistory = current.reminderHistory
             var nextPending = current.pendingRenewals
             val deliveredKey = current.deliveredRenewalKeys[providerId]
+            val existingPending = current.pendingRenewals[providerId]
 
-            // Reset stale reminder history if expiry changed or account became active after expiry.
             val prevExpiry = previous?.expiryEpochMs
             val newExpiry = updatedAccount.expiryEpochMs
             if (prevExpiry != newExpiry) {
@@ -137,7 +150,22 @@ class SubscriptionRepository(
                 clearSessionDismissalsFor(providerId)
             }
 
-            if (previous != null && updatedAccount.isActiveAccount) {
+            val hasActiveAccess = updatedAccount.hasConfirmedActiveAccess(checkedAt)
+            val isShortenedTimestamp = previous != null &&
+                previous.expiryKind == ExpiryKind.TIMESTAMP &&
+                updatedAccount.expiryKind == ExpiryKind.TIMESTAMP &&
+                prevExpiry != null &&
+                newExpiry != null &&
+                newExpiry < prevExpiry
+
+            if (!hasActiveAccess) {
+                // Account is expired, inactive/cancelled/suspended/disabled, has past expiry, or unknown expiry:
+                // cancel any pending renewal notification and never fire a renewal/reactivation.
+                nextPending = nextPending - providerId
+            } else if (isShortenedTimestamp) {
+                // Shortened expiry: cancel any pending renewal notification and never fire a renewal/reactivation.
+                nextPending = nextPending - providerId
+            } else if (previous != null) {
                 val previousWasExpired = previous.serverConfirmedExpired ||
                     previous.isExplicitlyExpiredStatus ||
                     (previous.expiryKind == ExpiryKind.TIMESTAMP && prevExpiry != null && prevExpiry <= checkedAt)
@@ -149,38 +177,47 @@ class SubscriptionRepository(
                         prevExpiry != null &&
                         newExpiry != null &&
                         newExpiry > prevExpiry -> {
-                        val dedupeKey = "EXT:$prevExpiry->$newExpiry"
+                        // Valid extension on an active account with a future expiry date.
+                        // If an unacknowledged pending extension already exists, combine from its baseline so consecutive
+                        // extensions replace the outdated pending notification with the latest expiry and cumulative length.
+                        val baselinePrev = existingPending
+                            ?.takeIf { it.kind == RenewalKind.EXTENDED && it.previousExpiryEpochMs != null && newExpiry > it.previousExpiryEpochMs }
+                            ?.previousExpiryEpochMs
+                            ?: prevExpiry
+                        val baselineWasExpired = if (baselinePrev == prevExpiry) previousWasExpired else baselinePrev <= checkedAt
+                        val dedupeKey = "EXT:$baselinePrev->$newExpiry"
                         val duration = SubscriptionCalculator.formatExtensionDuration(
-                            previousExpiryEpochMs = prevExpiry,
+                            previousExpiryEpochMs = baselinePrev,
                             newExpiryEpochMs = newExpiry,
                             detectedAtMs = checkedAt,
-                            wasExpired = previousWasExpired,
+                            wasExpired = baselineWasExpired,
                             zone = zone(),
                         )
                         nextHistory = nextHistory - providerId
                         clearSessionDismissalsFor(providerId)
-                        if (deliveredKey != dedupeKey && current.pendingRenewals[providerId]?.dedupeKey != dedupeKey) {
+                        if (deliveredKey != dedupeKey && existingPending?.dedupeKey != dedupeKey) {
                             val notification = PendingRenewalNotification(
                                 providerId = providerId,
                                 playlistName = playlistName,
                                 kind = RenewalKind.EXTENDED,
-                                previousExpiryEpochMs = prevExpiry,
+                                previousExpiryEpochMs = baselinePrev,
                                 newExpiryEpochMs = newExpiry,
                                 extensionLabel = duration,
                                 dedupeKey = dedupeKey,
                             )
                             nextPending = nextPending + (providerId to notification)
                             queuedRenewal = notification
-                        } else {
-                            queuedRenewal = current.pendingRenewals[providerId]
+                        } else if (existingPending?.dedupeKey == dedupeKey && isPendingRenewalValid(existingPending, updatedAccount, checkedAt)) {
+                            queuedRenewal = existingPending
                         }
                     }
 
                     (previousWasExpired || previousWasInactive) -> {
-                        val dedupeKey = "ACT:${newExpiry ?: -1L}:${updatedAccount.rawStatus ?: "Active"}"
+                        // Genuine reactivation: previously expired/inactive and now active with confirmed future expiry or unlimited.
+                        val dedupeKey = "ACT:${newExpiry ?: -1L}:${updatedAccount.expiryKind.name}"
                         nextHistory = nextHistory - providerId
                         clearSessionDismissalsFor(providerId)
-                        if (deliveredKey != dedupeKey && current.pendingRenewals[providerId]?.dedupeKey != dedupeKey) {
+                        if (deliveredKey != dedupeKey && existingPending?.dedupeKey != dedupeKey) {
                             val notification = PendingRenewalNotification(
                                 providerId = providerId,
                                 playlistName = playlistName,
@@ -192,11 +229,18 @@ class SubscriptionRepository(
                             )
                             nextPending = nextPending + (providerId to notification)
                             queuedRenewal = notification
-                        } else {
-                            queuedRenewal = current.pendingRenewals[providerId]
+                        } else if (existingPending?.dedupeKey == dedupeKey && isPendingRenewalValid(existingPending, updatedAccount, checkedAt)) {
+                            queuedRenewal = existingPending
                         }
                     }
                 }
+            }
+
+            // Revalidate any remaining pending renewal against the latest cached subscription state.
+            val candidatePending = nextPending[providerId]
+            if (candidatePending != null && !isPendingRenewalValid(candidatePending, updatedAccount, checkedAt)) {
+                nextPending = nextPending - providerId
+                if (queuedRenewal == candidatePending) queuedRenewal = null
             }
 
             current.copy(
@@ -207,6 +251,37 @@ class SubscriptionRepository(
         }
         _recheckErrors.update { it - providerId }
         return queuedRenewal
+    }
+
+    /**
+     * Validates that a persisted [PendingRenewalNotification] still matches the latest verified [cached]
+     * subscription state at [nowMs].
+     */
+    internal fun isPendingRenewalValid(
+        pending: PendingRenewalNotification,
+        cached: CachedSubscription?,
+        nowMs: Long,
+    ): Boolean {
+        if (cached == null) return false
+        if (!cached.hasConfirmedActiveAccess(nowMs)) return false
+        return when (pending.kind) {
+            RenewalKind.EXTENDED -> {
+                val cachedExp = cached.expiryEpochMs
+                val pendingExp = pending.newExpiryEpochMs
+                cached.expiryKind == ExpiryKind.TIMESTAMP &&
+                    cachedExp != null &&
+                    pendingExp != null &&
+                    cachedExp == pendingExp &&
+                    (pending.previousExpiryEpochMs == null || cachedExp > pending.previousExpiryEpochMs)
+            }
+            RenewalKind.REACTIVATED -> {
+                when (cached.expiryKind) {
+                    ExpiryKind.TIMESTAMP -> cached.expiryEpochMs != null && pending.newExpiryEpochMs == cached.expiryEpochMs
+                    ExpiryKind.NO_EXPIRY -> pending.newExpiryEpochMs == null
+                    ExpiryKind.UNKNOWN -> false
+                }
+            }
+        }
     }
 
     /**
@@ -250,7 +325,8 @@ class SubscriptionRepository(
         return try {
             val snapshot = source.fetchAccountDetails()
             val renewal = recordServerAccount(provider.id, provider.name, provider.username, snapshot)
-            val cached = storeFlow.first().accounts[provider.id]!!
+            val cached = storeFlow.first().accounts[provider.id]
+                ?: return RecheckResult.Failure(RecheckFailureKind.UNKNOWN, "Unable to verify subscription status right now.")
             RecheckResult.Success(cached, renewal)
         } catch (e: CancellationException) {
             throw e
@@ -275,13 +351,27 @@ class SubscriptionRepository(
 
     /**
      * Evaluates locally cached subscription state to pick at most one prompt to display on a browsing screen.
-     * Priority: pending renewal confirmations > confirmed expired > most urgent upcoming expiry reminder.
+     * Revalidates and prunes any outdated pending renewal notifications immediately before returning.
+     * Priority: valid pending renewal confirmations > confirmed expired (once per app session) > most urgent upcoming expiry reminder.
      * Makes zero network requests.
      */
     suspend fun nextPrompt(xtreamProviders: List<ProviderEntity>): SubscriptionPrompt? {
         if (xtreamProviders.isEmpty()) return null
-        val store = storeFlow.first()
-        return selectPrompt(store, xtreamProviders, now(), zone())
+        val nowMs = now()
+        var store = storeFlow.first()
+        val stalePending = store.pendingRenewals.filter { (id, pending) ->
+            !isPendingRenewalValid(pending, store.accounts[id], nowMs)
+        }
+        if (stalePending.isNotEmpty()) {
+            store = mutateStore { current ->
+                val pruned = current.pendingRenewals.filterNot { (id, pending) ->
+                    stalePending[id]?.dedupeKey == pending.dedupeKey &&
+                        !isPendingRenewalValid(pending, current.accounts[id], nowMs)
+                }
+                if (pruned.size == current.pendingRenewals.size) current else current.copy(pendingRenewals = pruned)
+            }
+        }
+        return selectPrompt(store, xtreamProviders, nowMs, zone())
     }
 
     internal fun selectPrompt(
@@ -291,19 +381,21 @@ class SubscriptionRepository(
         zoneId: ZoneId,
     ): SubscriptionPrompt? {
         val byId = xtreamProviders.associateBy { it.id }
-        // 1. Renewal confirmations always take priority and replace stale expiry warnings.
+        // 1. Validated renewal confirmations always take priority and replace stale expiry warnings.
         for (p in xtreamProviders) {
             val pending = store.pendingRenewals[p.id] ?: continue
+            val cached = store.accounts[p.id]
+            if (!isPendingRenewalValid(pending, cached, nowMs)) continue
             return SubscriptionPrompt.Renewed(pending.copy(playlistName = p.name))
         }
 
-        // 2. Confirmed expired subscriptions (only if server reliably confirmed expiry).
+        // 2. Confirmed expired subscriptions (once per fresh app session while confirmed expired).
         for (p in xtreamProviders) {
             val cached = store.accounts[p.id] ?: continue
             val eval = SubscriptionCalculator.evaluate(cached, nowMs, zoneId)
             val bucket = eval.reminderBucketKey ?: continue
             if (eval.health != SubscriptionHealth.EXPIRED) continue
-            if (isReminderAlreadyHandled(store, p.id, cached.expiryEpochMs ?: -1L, bucket)) continue
+            if (p.id in sessionExpiredDismissed) continue
             return SubscriptionPrompt.Expired(
                 providerId = p.id,
                 playlistName = p.name,
@@ -346,20 +438,36 @@ class SubscriptionRepository(
         return history.expiryEpochMs == expiryEpochMs && bucketKey in history.shownBuckets
     }
 
-    /** Records dismissal/acknowledgement of a shown subscription prompt so it is not repeated unnecessarily. */
+    /**
+     * Records dismissal/acknowledgement of a shown subscription prompt.
+     * - Renewed: ignores stale acknowledgements so dismissing an older notification never removes a newer pending renewal.
+     * - Expired: suppresses for the remainder of the current app session only (not persisted across restarts).
+     * - ExpiringSoon: persists reminder history only if the cached expiry date still matches.
+     */
     suspend fun acknowledgePrompt(prompt: SubscriptionPrompt) {
         when (prompt) {
             is SubscriptionPrompt.Renewed -> {
                 mutateStore { current ->
-                    current.copy(
-                        pendingRenewals = current.pendingRenewals - prompt.providerId,
-                        deliveredRenewalKeys = current.deliveredRenewalKeys + (prompt.providerId to prompt.notification.dedupeKey),
-                    )
+                    val latestPending = current.pendingRenewals[prompt.providerId]
+                    if (latestPending == null || latestPending.dedupeKey != prompt.notification.dedupeKey) {
+                        // Stale acknowledgement: protect any newer pending renewal and keep deliveredRenewalKeys intact.
+                        current
+                    } else {
+                        current.copy(
+                            pendingRenewals = current.pendingRenewals - prompt.providerId,
+                            deliveredRenewalKeys = current.deliveredRenewalKeys + (prompt.providerId to prompt.notification.dedupeKey),
+                        )
+                    }
                 }
             }
             is SubscriptionPrompt.ExpiringSoon -> {
                 sessionDismissed += "${prompt.providerId}:${prompt.expiryEpochMs}:${prompt.bucketKey}"
                 mutateStore { current ->
+                    val latestExpiry = current.accounts[prompt.providerId]?.expiryEpochMs
+                    if (latestExpiry != prompt.expiryEpochMs) {
+                        // Stale reminder dismissal after expiry already changed: do not pollute new reminder history.
+                        return@mutateStore current
+                    }
                     val existing = current.reminderHistory[prompt.providerId]
                     val buckets = if (existing != null && existing.expiryEpochMs == prompt.expiryEpochMs) {
                         existing.shownBuckets + prompt.bucketKey
@@ -372,19 +480,8 @@ class SubscriptionRepository(
                 }
             }
             is SubscriptionPrompt.Expired -> {
-                val expKey = prompt.expiryEpochMs ?: -1L
-                sessionDismissed += "${prompt.providerId}:$expKey:${prompt.bucketKey}"
-                mutateStore { current ->
-                    val existing = current.reminderHistory[prompt.providerId]
-                    val buckets = if (existing != null && existing.expiryEpochMs == expKey) {
-                        existing.shownBuckets + prompt.bucketKey
-                    } else {
-                        setOf(prompt.bucketKey)
-                    }
-                    current.copy(
-                        reminderHistory = current.reminderHistory + (prompt.providerId to ReminderHistory(expKey, buckets)),
-                    )
-                }
+                // Suppress for the remainder of this app session only; a fresh launch will notify once while still expired.
+                sessionExpiredDismissed += prompt.providerId
             }
         }
     }
@@ -408,5 +505,11 @@ class SubscriptionRepository(
         synchronized(sessionDismissed) {
             sessionDismissed.removeAll { it.startsWith(prefix) }
         }
+        sessionExpiredDismissed.remove(providerId)
+    }
+
+    companion object {
+        private val INACTIVE_STATUSES = setOf("disabled", "banned", "suspended", "inactive", "cancelled", "canceled")
+        private val RECOGNIZED_STATUSES = INACTIVE_STATUSES + setOf("active", "expired")
     }
 }

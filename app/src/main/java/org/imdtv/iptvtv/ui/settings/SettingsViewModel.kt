@@ -187,6 +187,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val settingsRenewalPrompt = MutableStateFlow<org.imdtv.iptvtv.data.subscription.PendingRenewalNotification?>(null)
 
+    init {
+        viewModelScope.launch {
+            combine(c.subscriptions.pendingRenewals, c.subscriptions.accounts) { pending, accounts ->
+                val shown = settingsRenewalPrompt.value ?: return@combine
+                val latest = pending[shown.providerId]
+                val cached = accounts[shown.providerId]
+                val valid = latest != null && c.subscriptions.isPendingRenewalValid(latest, cached, System.currentTimeMillis())
+                settingsRenewalPrompt.value = if (valid) latest else null
+            }.collect { }
+        }
+    }
+
     fun recheckSubscription(providerId: Long) {
         viewModelScope.launch {
             val provider = c.db.providerDao().get(providerId) ?: return@launch
