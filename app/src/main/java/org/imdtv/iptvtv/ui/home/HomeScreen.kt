@@ -216,11 +216,15 @@ fun HomeScreen(
         // in the picture's place, on the one player (attached here as the guide's preview is). Movies and shows stop on Back, as in Movies.
         // The shared hero window (as the TV guide's): the hero's picture, or the live channel playing on the one player.
         val heroArt = shownHero?.let { heroArt(it, vod) }
-        val playingName = playingCh?.shownName()
-        val nowPlayingText = playingName?.let { n -> listOfNotNull(n, playingProgramme?.title).joinToString(" · ") }
-        org.imdtv.iptvtv.ui.HeroMediaWindow(heroArt, settings.logoOrder, live.player, video = playingCh != null,
-            modifier = Modifier.align(Alignment.TopEnd), showArt = settings.homeHeroImage, nowPlaying = nowPlayingText,
-            liveBadge = settings.showLiveIndicator)
+        org.imdtv.iptvtv.ui.HeroMediaWindow(
+            heroArt,
+            settings.logoOrder,
+            live.player,
+            video = playingCh != null,
+            modifier = Modifier.align(Alignment.TopEnd),
+            showArt = settings.homeHeroImage,
+            liveBadge = settings.showLiveIndicator,
+        )
         org.imdtv.iptvtv.ui.live.AppTopBar(settings, nav, pingMs)
         // Never taller than the room above the rows (a big logo with a long title mustn't run into the first row's title).
         val heroModifier = Modifier.padding(start = screenStartPadding, top = HERO_TOP).width(500.dp)

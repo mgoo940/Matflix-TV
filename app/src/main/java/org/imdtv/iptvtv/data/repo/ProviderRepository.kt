@@ -197,11 +197,18 @@ class ProviderRepository(
         return id
     }
 
-    suspend fun syncIfStale(providerId: Long, maxAge: Duration = 24.hours): SyncResult? {
-        val p = db.providerDao().get(providerId) ?: return null
-        val last = p.lastSync
-        return if (last == null || now() - last >= maxAge.inWholeMilliseconds) syncNow(providerId) else null
+    suspend fun syncIfStale(providerId: Long, maxAge: Duration = 24.hours): SyncResult? = withContext(Dispatchers.Default) {
+        if (inFlight.containsKey(providerId)) {
+            Log.i("ProviderRepository", "Suppressing duplicate stale sync for provider=$providerId (sync already in flight)")
+            return@withContext null
+        }
+        val p = db.providerDao().get(providerId) ?: return@withContext null
+        if (!isStale(p.lastSync, maxAge)) return@withContext null
+        runSync(providerId, maxAge = maxAge)
     }
+
+    private fun isStale(lastSync: Long?, maxAge: Duration): Boolean =
+        lastSync == null || now() - lastSync >= maxAge.inWholeMilliseconds
 
     /** Switches loading [kind] off for [providerId] and removes what it had, at once (a full sync would fetch the rest first). */
     suspend fun stopLoading(providerId: Long, kind: org.imdtv.iptvtv.data.model.Kind, contentOff: String) = withContext(Dispatchers.Default) {
@@ -217,25 +224,94 @@ class ProviderRepository(
     private val locks = java.util.concurrent.ConcurrentHashMap<Long, kotlinx.coroutines.sync.Mutex>()
     private fun lockFor(providerId: Long) = locks.getOrPut(providerId) { kotlinx.coroutines.sync.Mutex() }
 
+    private class InFlightSync(
+        val deferred: kotlinx.coroutines.CompletableDeferred<SyncResult?> = kotlinx.coroutines.CompletableDeferred(),
+        val stageListeners: java.util.concurrent.CopyOnWriteArrayList<(SyncStage) -> Unit> = java.util.concurrent.CopyOnWriteArrayList(),
+        val progressListeners: java.util.concurrent.CopyOnWriteArrayList<(String) -> Unit> = java.util.concurrent.CopyOnWriteArrayList(),
+    )
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<Long, InFlightSync>()
+
+    /** True while a catalogue sync is actively running or queued for [providerId]. */
+    fun isSyncing(providerId: Long): Boolean = inFlight.containsKey(providerId) || syncing.value.containsKey(providerId)
+
     /** Per playlist, the kind a running sync is on (kinds sync in [Kind] order); absent when none runs. */
     val syncing = kotlinx.coroutines.flow.MutableStateFlow<Map<Long, org.imdtv.iptvtv.data.model.Kind>>(emptyMap())
 
     // Off the caller's thread: Settings calls from Main, and mapping/diffing 185k movies there froze the app (ANR).
     suspend fun syncNow(providerId: Long, onStage: (SyncStage) -> Unit = {}, onProgress: (String) -> Unit = {}): SyncResult = withContext(Dispatchers.Default) {
-        val p = db.providerDao().get(providerId) ?: throw NoSuchElementException("No provider $providerId")
-        val result = lockFor(providerId).withLock { try {
-            // Each kind reads the switch as saved now: it may change while the sync runs.
-            // A day's overlap: the TV's and the server's clocks may differ.
-            sync.sync(providerId, sourceFor(p), { k -> db.providerDao().get(providerId)?.loads(k) ?: false }, onProgress, { k ->
-                syncing.value = syncing.value + (providerId to k)
-            }, since = p.lastSync?.minus(24 * 3600_000L), onStage = onStage)
-        } finally {
-            syncing.value = syncing.value - providerId
-        } }
-        db.providerDao().setLastSync(providerId, now())
-        importResume(providerId, minGapMs = 0)
-        runAfterSync(providerId)
-        result
+        while (true) {
+            runSync(providerId, maxAge = null, onStage = onStage, onProgress = onProgress)?.let { return@withContext it }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        error("Unreachable")
+    }
+
+    private suspend fun runSync(
+        providerId: Long,
+        maxAge: Duration?,
+        onStage: (SyncStage) -> Unit = {},
+        onProgress: (String) -> Unit = {},
+    ): SyncResult? {
+        val candidate = InFlightSync().apply {
+            stageListeners.add(onStage)
+            progressListeners.add(onProgress)
+        }
+        val existing = inFlight.putIfAbsent(providerId, candidate)
+        if (existing != null) {
+            if (maxAge != null) {
+                Log.i("ProviderRepository", "Suppressing overlapping stale sync for provider=$providerId")
+                return null
+            }
+            Log.i("ProviderRepository", "Coalescing concurrent sync request for provider=$providerId")
+            existing.stageListeners.add(onStage)
+            existing.progressListeners.add(onProgress)
+            return try {
+                existing.deferred.await()
+            } finally {
+                existing.stageListeners.remove(onStage)
+                existing.progressListeners.remove(onProgress)
+            }
+        }
+        val broadcastStage: (SyncStage) -> Unit = { stage -> candidate.stageListeners.forEach { it(stage) } }
+        val broadcastProgress: (String) -> Unit = { msg -> candidate.progressListeners.forEach { it(msg) } }
+        return try {
+            val result = lockFor(providerId).withLock {
+                val p = db.providerDao().get(providerId)
+                    ?: if (maxAge != null) return@withLock null else throw NoSuchElementException("No provider $providerId")
+                if (maxAge != null && !isStale(p.lastSync, maxAge)) {
+                    Log.i("ProviderRepository", "Skipping stale sync for provider=$providerId (already fresh under lock)")
+                    return@withLock null
+                }
+                try {
+                    // Each kind reads the switch as saved now: it may change while the sync runs.
+                    // A day's overlap: the TV's and the server's clocks may differ.
+                    sync.sync(
+                        providerId = providerId,
+                        source = sourceFor(p),
+                        loads = { k -> db.providerDao().get(providerId)?.loads(k) ?: false },
+                        onProgress = broadcastProgress,
+                        onKind = { k -> syncing.value = syncing.value + (providerId to k) },
+                        since = p.lastSync?.minus(24 * 3600_000L),
+                        onStage = broadcastStage,
+                    ).also {
+                        db.providerDao().setLastSync(providerId, now())
+                    }
+                } finally {
+                    syncing.value = syncing.value - providerId
+                }
+            }
+            if (result != null) {
+                importResume(providerId, minGapMs = 0)
+                runAfterSync(providerId)
+            }
+            inFlight.remove(providerId, candidate)
+            candidate.deferred.complete(result)
+            result
+        } catch (t: Throwable) {
+            inFlight.remove(providerId, candidate)
+            candidate.deferred.completeExceptionally(t)
+            throw t
+        }
     }
 
     private suspend fun runAfterSync(providerId: Long) {

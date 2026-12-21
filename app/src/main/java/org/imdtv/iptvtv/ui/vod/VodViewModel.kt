@@ -146,8 +146,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     val addonFavouritesOn: StateFlow<Boolean> = c.settings.settings.map { it.addonFavourites }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val playlistFavourites = combine(providerId, kind) { p, k -> p to k }
-        .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
-        .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }
+        .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k).map { k to it } }
+        .mapLatest { (k, favs) -> items(k, favs.map(FavouriteEntity::itemId)) }
     /** The playlist's favourites, then (switched on) the add-on titles' (newest first). */
     val favourites: StateFlow<List<VodItem>> = combine(playlistFavourites, c.addonFavourites.all, addonFavouritesOn, kind) { own, addon, on, k ->
         own + if (on) addon.filter { it.kind == k }.map { f ->
@@ -184,9 +184,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     /** #134: All shows one grid (Settings › Movies & Series › All as one list). */
     val allOneList: StateFlow<Boolean> = c.settings.settings.map { it.vodAllOneList }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    val grid: StateFlow<List<VodItem>> = combine(gridCategory, allOneList, categories) { cat, one, cats -> Triple(cat, one, cats) }
-        .flatMapLatest { (cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow {
-            emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: if (one) inCategories(cats.map { it.category.id } - CONTINUE_ID) else emptyList())
+    private data class GridQuery(val kind: Kind, val category: CategoryEntity?, val allOneList: Boolean, val categories: List<RailCategory>)
+    val grid: StateFlow<List<VodItem>> = combine(kind, gridCategory, allOneList, categories) { k, cat, one, cats -> GridQuery(k, cat, one, cats) }
+        .flatMapLatest { (k, cat, one, cats) -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow {
+            emit(cat?.let { inCategory(k, it.id, GRID_LIMIT) } ?: if (one) inCategories(k, cats.map { it.category.id } - CONTINUE_ID) else emptyList())
         } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -246,18 +247,21 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         restorePick(k)
     }
 
-    suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
+    suspend fun inCategory(categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> =
+        inCategory(kind.value, categoryId, limit)
+
+    suspend fun inCategory(k: Kind, categoryId: Long, limit: Int = ROW_LIMIT): List<VodItem> {
         if (categoryId == CONTINUE_ID) return continueWatching.value.take(limit)
         val sort = c.settings.settings.first().vodSort.name // Settings › Movies & Series › Sort by
-        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }
+        return if (k == Kind.MOVIE) c.db.movieDao().inCategory(categoryId, limit, sort).map { it.item() }
         else c.db.seriesDao().inCategory(categoryId, limit, sort).map { it.item() }
     }
 
     // shortcut: All as one list covers this playlist only (the rows view adds the other playlists in use); widen if asked.
-    private suspend fun inCategories(ids: List<Long>): List<VodItem> {
+    private suspend fun inCategories(k: Kind, ids: List<Long>): List<VodItem> {
         if (ids.isEmpty()) return emptyList()
         val sort = c.settings.settings.first().vodSort.name
-        return if (kind.value == Kind.MOVIE) c.db.movieDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }
+        return if (k == Kind.MOVIE) c.db.movieDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }
         else c.db.seriesDao().inCategories(ids, GRID_LIMIT, sort).map { it.item() }
     }
 

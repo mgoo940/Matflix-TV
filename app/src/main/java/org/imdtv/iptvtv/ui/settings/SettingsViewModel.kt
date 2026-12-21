@@ -164,7 +164,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             // The row passed in can be stale after a quick second toggle: start from what's saved.
             val saved = c.db.providerDao().get(p.id)?.contentOff ?: p.contentOff
             val off = saved.split(',').filter { it.isNotEmpty() && it != kind.name } + listOfNotNull(kind.name.takeIf { !on })
-            if (on) { c.db.providerDao().setContentOff(p.id, off.joinToString(",")); updatePlaylist(p.id) }
+            if (on) { c.db.providerDao().setContentOff(p.id, off.joinToString(",")); updatePlaylist(p.id, forceAfterCurrent = true) }
             else try { c.providerRepository.stopLoading(p.id, kind, off.joinToString(",")) } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w("SettingsViewModel", "Removing $kind failed", e) // the next update removes it; never crash the app
@@ -225,7 +225,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val p = c.db.providerDao().get(id) ?: return@launch
             c.providerRepository.update(change(p))
-            if (resync) updatePlaylist(id)
+            if (resync) updatePlaylist(id, forceAfterCurrent = true)
         }
     }
 
@@ -236,8 +236,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** Save to changed: the servers' recordings are read again (none when the keys are gone). */
     fun refreshServerRecordings() { viewModelScope.launch { runCatching { c.serverRecordings.refresh() } } }
 
-    fun updatePlaylist(id: Long) {
-        if (!updating.add(id)) { again += id; return } // runs once more when this one ends, not two full syncs at once
+    fun updatePlaylist(id: Long, forceAfterCurrent: Boolean = false) {
+        if (!updating.add(id)) {
+            if (forceAfterCurrent) again += id
+            return
+        } // runs once more only when config changed mid-sync, not on duplicate clicks
         fun show(text: String) { playlistUpdate.value = playlistUpdate.value + (id to text) }
         show(str(R.string.set_b_updating))
         viewModelScope.launch {

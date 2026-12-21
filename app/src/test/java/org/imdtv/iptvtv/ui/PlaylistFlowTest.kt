@@ -128,15 +128,33 @@ class PlaylistFlowTest {
     @Test fun nothingSelectedDoesNotContinue() {
         var done: Set<String?>? = null; var calls = 0
         show { CountriesScreen(countries) { s, _ -> done = s; calls++ } }
-        back(); press(Key.DirectionRight, 2); focusedOn("Select none"); press(Key.DirectionCenter)
+        focusedOn("Match TV Language (English)")
+        press(Key.DirectionRight, 2); focusedOn("Select none"); press(Key.DirectionCenter)
         rule.onNodeWithText("Choose at least one").assertIsDisplayed()
-        press(Key.DirectionLeft, 2); focusedOn("Continue"); press(Key.DirectionCenter); assertEquals(0, calls)
+        back(); focusedOn("Continue"); press(Key.DirectionCenter); assertEquals(0, calls)
         back(); assertEquals(1, calls); assertEquals(null, done) // as they were
     }
 
-    @Test fun upFromTheChipsReachesContinue() {
+    @Test fun downFromFinalChipsReachesBottomRightContinueAndUpReturns() {
         show { CountriesScreen(countries) { _, _ -> } }
-        press(Key.DirectionDown, 2); press(Key.DirectionUp, 2); focusedOn("Continue")
+        val continueBounds = rule.onNodeWithText("Continue").fetchSemanticsNode().boundsInRoot
+        val selectAllBounds = rule.onNodeWithText("Select all").fetchSemanticsNode().boundsInRoot
+        val germanyBounds = rule.onNodeWithText("Germany  500").fetchSemanticsNode().boundsInRoot
+        val selectedBounds = rule.onNodeWithText("Selected: 4").fetchSemanticsNode().boundsInRoot
+        // Continue is positioned below the selectable items and aligned to the right.
+        org.junit.Assert.assertTrue("Continue should be below top controls", continueBounds.top > selectAllBounds.bottom)
+        org.junit.Assert.assertTrue("Continue should be below chips", continueBounds.top > germanyBounds.bottom)
+        org.junit.Assert.assertTrue("Continue should be right-aligned relative to selection count", continueBounds.left > selectedBounds.right)
+
+        // Down traverses from top controls -> language chips -> country chips -> Continue.
+        press(Key.DirectionDown) // Language chips
+        press(Key.DirectionDown) // Country chips
+        press(Key.DirectionDown) // Continue footer
+        focusedOn("Continue")
+        // Up returns from Continue back to the selection area.
+        press(Key.DirectionUp)
+        val focusedBounds = rule.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("Up from Continue should return to chips above footer", focusedBounds.bottom <= continueBounds.top)
     }
 
     /** OK twice: only the TV's language (and what has none), and the setting. */
@@ -154,10 +172,37 @@ class PlaylistFlowTest {
         assertEquals(setOf("GB", "US", "DE", null) to false, done)
     }
 
-    /** A playlist with nothing in the TV's language. */
-    @Test fun nothingToMatchStartsOnContinue() {
+    /** A playlist with nothing in the TV's language starts on Select all, never Continue. */
+    @Test fun nothingToMatchStartsOnSelectAllNotContinue() {
         show { CountriesScreen(FormState(countries = listOf(CountryCount("DE", 5, false), CountryCount("FR", 5, false)))) { _, _ -> } }
-        focusedOn("Continue"); rule.onNodeWithText("Match TV Language (English)").assertDoesNotExist()
+        focusedOn("Select all"); rule.onNodeWithText("Match TV Language (English)").assertDoesNotExist()
+    }
+
+    @Test fun favouritesContinueIsBottomRightAndSelectingDoesNotAutoAdvance() {
+        var done: List<Long>? = null
+        val shortState = FormState(popular = listOf(PopularCountry("GB", listOf(
+            PopularPick(1L, PopularKind.ENTERTAINMENT, "BBC One", null),
+            PopularPick(2L, PopularKind.ENTERTAINMENT, "ITV", null),
+        ))))
+        show { FavouritesScreen(shortState) { done = it } }
+        focusedOn("BBC One")
+        press(Key.DirectionCenter)
+        assertEquals(null, done)
+        rule.onNodeWithText("Selected: 1").assertIsDisplayed()
+
+        val skipBounds = rule.onNodeWithText("Skip").fetchSemanticsNode().boundsInRoot
+        val continueBounds = rule.onNodeWithText("Continue").fetchSemanticsNode().boundsInRoot
+        val cardBounds = rule.onNodeWithText("BBC One").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("Continue should be below cards", continueBounds.top > cardBounds.bottom)
+        org.junit.Assert.assertTrue("Continue should be aligned to the right of Skip", continueBounds.left > skipBounds.right)
+
+        press(Key.DirectionDown)
+        focusedOn("Continue")
+        press(Key.DirectionUp)
+        focusedOn("BBC One")
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals(listOf(1L), done)
     }
 
     @Test fun findingChannelsCanBeSkipped() {

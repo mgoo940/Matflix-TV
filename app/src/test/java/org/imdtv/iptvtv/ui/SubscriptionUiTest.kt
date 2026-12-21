@@ -201,8 +201,60 @@ class SubscriptionUiTest {
         rule.onNodeWithText("Force Subscription Recheck").assertIsDisplayed()
         // Password must NEVER appear anywhere in the UI
         rule.onNodeWithText("TOP_SECRET_PASSWORD_999", substring = true).assertDoesNotExist()
+
+        // Button must be compact (not full card width) and aligned to the bottom-right of the card.
+        val cardBounds = rule.onNodeWithTag("sub_card_7").fetchSemanticsNode().boundsInRoot
+        val btnBounds = rule.onNodeWithTag("sub_force_recheck_7").fetchSemanticsNode().boundsInRoot
+        val activeConnBounds = rule.onNodeWithTag("sub_active_conn_7").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(
+            "Recheck button (${btnBounds.width}) should be compact compared to card (${cardBounds.width})",
+            btnBounds.width < cardBounds.width * 0.6f,
+        )
+        org.junit.Assert.assertTrue(
+            "Recheck button should be positioned in the right half of the card",
+            btnBounds.left > cardBounds.left + cardBounds.width * 0.45f,
+        )
+        org.junit.Assert.assertTrue(
+            "Recheck button should sit below the metadata rows",
+            btnBounds.top >= activeConnBounds.bottom,
+        )
+
         rule.onNodeWithTag("sub_force_recheck_7").performClick()
         rule.waitForIdle()
         assertEquals(1, rechecks)
+    }
+
+    @Test
+    fun subscriptionCardShowsCheckingStateAndIgnoresDuplicateClicks() {
+        var rechecks = 0
+        val provider = ProviderEntity(
+            id = 8L,
+            name = "Matflix TV",
+            type = ProviderType.XTREAM,
+            url = "https://matflixtv.xyz",
+            username = "member_two",
+            password = "secret",
+            userAgent = null,
+            streamFormat = StreamFormat.TS,
+            epgOverrideUrls = emptyList(),
+            lastSync = null,
+        )
+        rule.setContent {
+            CompositionLocalProvider(LocalTheme provides themeOf(ThemeId.CELESTIAL_GLASS)) {
+                SubscriptionCard(
+                    provider = provider,
+                    cached = null,
+                    evaluation = null,
+                    checking = true,
+                    errorMessage = null,
+                    onForceRecheck = { rechecks++ },
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Checking subscription…").assertIsDisplayed()
+        rule.onNodeWithTag("sub_force_recheck_8").performClick()
+        rule.waitForIdle()
+        assertEquals(0, rechecks)
     }
 }

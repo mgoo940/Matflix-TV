@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -294,6 +295,7 @@ fun FavouritesScreen(state: FormState, onDone: (List<Long>) -> Unit) {
     val chips = rememberLazyListState()
     val chosenChip = remember { FocusRequester() }
     var onNext by remember { mutableStateOf(false) }
+    var lastCard by remember(country.country) { mutableStateOf<FocusRequester?>(null) }
     // In the order shown, whichever order they were picked in.
     fun chosen() = countries.flatMap { it.picks }.map { it.channelId }.filter { it in picked }
     // The lazy rows take a few frames to appear; until then requestFocus throws.
@@ -319,12 +321,17 @@ fun FavouritesScreen(state: FormState, onDone: (List<Long>) -> Unit) {
         }
         key(country.country) {
             val rows = remember { country.picks.groupBy { it.kind }.toSortedMap().toList() }
-            LazyColumn(Modifier.weight(1f).padding(top = 10.dp), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false).padding(top = 10.dp), contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(rows, key = { it.first }) { (kind, picks) ->
                     Text(stringResource(kind.label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(start = 48.dp, bottom = 6.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(picks, key = { it.channelId }) { p ->
-                            PopularCard(p, p.channelId in picked, if (p === country.picks.first()) Modifier.focusRequester(firstCard) else Modifier) {
+                            val cardReq = remember(p.channelId) { if (p === country.picks.first()) firstCard else FocusRequester() }
+                            PopularCard(
+                                p,
+                                p.channelId in picked,
+                                Modifier.focusRequester(cardReq).onFocusChanged { if (it.isFocused) lastCard = cardReq },
+                            ) {
                                 if (!picked.remove(p.channelId)) picked.add(p.channelId)
                             }
                         }
@@ -332,11 +339,72 @@ fun FavouritesScreen(state: FormState, onDone: (List<Long>) -> Unit) {
                 }
             }
         }
-        // Down from any card lands on Continue, never on Skip.
-        Row(Modifier.focusProperties { enter = { next } }.focusGroup().padding(start = 48.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PillButton(stringResource(R.string.pl_continue), Modifier.focusRequester(next).onFocusChanged { onNext = it.isFocused }) { onDone(chosen()) }
-            PillButton(stringResource(R.string.set_b_skip)) { onDone(emptyList()) }
-            Text(stringResource(R.string.pl_selected, picked.size), fontSize = 14.sp, color = c.muted)
+        // Down from any final-row card lands on Continue (bottom-right), never on Skip.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .focusProperties { enter = { next } }
+                .focusGroup()
+                .padding(start = 48.dp, end = 48.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                PillButton(stringResource(R.string.set_b_skip)) { onDone(emptyList()) }
+                Text(stringResource(R.string.pl_selected, picked.size), fontSize = 14.sp, color = c.muted)
+            }
+            Spacer(Modifier.weight(1f))
+            PrimaryContinueButton(
+                enabled = true,
+                modifier = Modifier
+                    .focusRequester(next)
+                    .focusProperties { up = lastCard ?: FocusRequester.Default }
+                    .onFocusChanged { onNext = it.isFocused },
+                onClick = { onDone(chosen()) },
+            )
+        }
+    }
+}
+
+/** Prominent primary Continue button with right-facing arrow, styled with Matflix TV's theme accent. */
+@Composable
+internal fun PrimaryContinueButton(
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.pl_continue),
+    onClick: () -> Unit,
+) {
+    val c = LocalTheme.current.colors
+    val onAccent = if (c.accent.luminance() > 0.45f) Color.Black else Color.White
+    FocusBox(onClick = { if (enabled) onClick() }, modifier = modifier.testTag("onboarding_continue_button")) { focused ->
+        val bg = when {
+            !enabled && focused -> Color(0x38FFFFFF)
+            !enabled -> Color(0x1EFFFFFF)
+            focused -> Color.White
+            else -> c.accent
+        }
+        val fg = when {
+            !enabled -> c.muted
+            focused -> Color.Black
+            else -> onAccent
+        }
+        val borderColor = when {
+            !enabled && focused -> Color(0x77FFFFFF)
+            !enabled -> Color(0x33FFFFFF)
+            focused -> c.accent
+            else -> Color.Transparent
+        }
+        Row(
+            Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(bg)
+                .border(if (focused) 2.dp else 1.dp, borderColor, RoundedCornerShape(10.dp))
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            Text("→", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
         }
     }
 }

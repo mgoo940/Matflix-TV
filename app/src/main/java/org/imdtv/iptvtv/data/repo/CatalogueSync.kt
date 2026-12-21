@@ -1,6 +1,8 @@
 package org.imdtv.iptvtv.data.repo
 
+import android.util.Log
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import org.imdtv.iptvtv.data.db.ChannelFromProvider
 import org.imdtv.iptvtv.data.db.MovieFromProvider
 import org.imdtv.iptvtv.data.db.SeriesFromProvider
@@ -53,6 +55,7 @@ class CatalogueSync(
     private val mergeOptions: suspend () -> MergeOptions = { MergeOptions(on = false, across = false) },
 ) {
     companion object {
+        private const val TAG = "CatalogueSync"
         /** remoteId of the synthetic per-kind category for items with no (known) category. */
         const val UNCATEGORISED = ""
     }
@@ -69,6 +72,7 @@ class CatalogueSync(
     /** [since] (epoch ms): media servers fetch only what changed since then, per library, when nothing was removed there. */
     suspend fun sync(providerId: Long, source: PlaylistSource, loads: suspend (Kind) -> Boolean = { true }, onProgress: (String) -> Unit = {},
                      onKind: (Kind) -> Unit = {}, since: Long? = null, onStage: (SyncStage) -> Unit = {}): SyncResult {
+        Log.i(TAG, "Starting catalogue sync provider=$providerId incremental=${since != null}")
         // The first answer from the provider (its categories; an M3U's whole file) is the connection.
         var connected = false
         onStage(SyncStage.Connecting)
@@ -76,9 +80,16 @@ class CatalogueSync(
             onKind(k)
             if (!loads(k)) { clear(providerId, k); onStage(SyncStage.Loaded(k, null)); return KindResult(0, 0, 0) }
             if (connected) onStage(SyncStage.Loading(k))
-            val cats = categories()
-            if (!connected) { connected = true; onStage(SyncStage.Loading(k)) }
-            return fetch(cats).also { onStage(SyncStage.Loaded(k, it.items)) }
+            return try {
+                val cats = categories()
+                if (!connected) { connected = true; onStage(SyncStage.Loading(k)) }
+                fetch(cats).also { onStage(SyncStage.Loaded(k, it.items)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Catalogue sync failed provider=$providerId kind=$k error=${e::class.simpleName}")
+                throw e
+            }
         }
         // English like the rest of the sync steps; counts tick per page / write chunk so a long sync visibly moves.
         fun n(i: Int) = "%,d".format(i)
@@ -101,12 +112,14 @@ class CatalogueSync(
             syncSeries(providerId, cats, lib?.items ?: source.series(), lib?.keep.orEmpty()) { d, t -> step(Kind.SERIES, "Saving series", d, t, vodSaved) }
         }
         Kind.entries.forEach { if (!loads(it)) clear(providerId, it) } // switched off mid-sync; cheap when already empty
-        return SyncResult(
+        val result = SyncResult(
             categories = live.categories + vod.categories + ser.categories,
             channels = live.items, movies = vod.items, series = ser.items,
             newlyHidden = live.newlyHidden + vod.newlyHidden + ser.newlyHidden,
             skipped = source.skipped(),
         )
+        Log.i(TAG, "Completed catalogue sync provider=$providerId categories=${result.categories} channels=${result.channels} movies=${result.movies} series=${result.series} newlyHidden=${result.newlyHidden} skipped=${result.skipped}")
+        return result
     }
 
     /** Removes one kind of [providerId]'s catalogue (with its favourites/progress) without fetching anything. */
@@ -121,8 +134,14 @@ class CatalogueSync(
     /** Items with no category, or one the provider didn't list, go to a synthetic "Uncategorised" category. */
     private fun withUncategorised(cats: List<Category>, kind: Kind, itemCats: List<String?>): Pair<List<Category>, (String?) -> String> {
         val known = cats.mapTo(HashSet()) { it.remoteId }
-        val resolve = { r: String? -> if (r != null && r in known) r else UNCATEGORISED }
-        val needed = itemCats.any { it == null || it !in known }
+        val resolve = { r: String? ->
+            val normalized = r?.trim()?.takeIf { it.isNotEmpty() }
+            if (normalized != null && normalized in known) normalized else UNCATEGORISED
+        }
+        val needed = itemCats.any {
+            val normalized = it?.trim()?.takeIf { s -> s.isNotEmpty() }
+            normalized == null || normalized !in known
+        }
         return (if (needed) cats + Category(UNCATEGORISED, "Uncategorised", kind) else cats) to resolve
     }
 
@@ -155,7 +174,7 @@ class CatalogueSync(
         } }.awaitAll()
         if (libs.any { it == null }) null else Library(libs.flatMap { it!!.items }, libs.flatMapTo(HashSet()) { it!!.keep })
     }
-    private data class CatResult(val idByRemote: Map<String, Long>, val newlyHidden: Int)
+    private data class CatResult(val idByRemote: Map<String, Long>, val newlyHidden: Int, val visible: Int, val hidden: Int)
 
     private suspend fun syncCategories(providerId: Long, kind: Kind, incoming: List<Category>): CatResult {
         val dao = db.categoryDao()
@@ -185,7 +204,14 @@ class CatalogueSync(
         }
         dao.upsert(rows)
         dao.deleteMissing(providerId, kind, unique.map { it.remoteId })
-        return CatResult(dao.byRemoteIds(providerId, kind).associate { it.remoteId to it.id }, newlyHidden)
+        val persistedCats = dao.byRemoteIds(providerId, kind)
+        val hiddenCount = persistedCats.count { it.hidden }
+        return CatResult(
+            idByRemote = persistedCats.associate { it.remoteId to it.id },
+            newlyHidden = newlyHidden,
+            visible = persistedCats.size - hiddenCount,
+            hidden = hiddenCount,
+        )
     }
 
     // No transaction around a whole kind (46k channels, 185k movies): new rows go in chunks, rows the provider changed
@@ -214,7 +240,9 @@ class CatalogueSync(
             db.withTransaction { dao.unmergeFrom(ids); dao.deleteIds(ids); db.favouriteDao().deleteForItems(providerId, Kind.LIVE, ids) }
         }
         ChannelMerge.applyAuto(db, providerId, mergeOptions()) // new duplicates join, gone ones leave
-        return KindResult(c.idByRemote.size, unique.size, c.newlyHidden)
+        val persisted = dao.countForProvider(providerId)
+        Log.i(TAG, "Persisted provider=$providerId kind=LIVE categoriesReceived=${cats.size} categoriesPersisted=${c.idByRemote.size} visibleCategories=${c.visible} hiddenCategories=${c.hidden} itemsReceived=${channels.size} itemsUnique=${unique.size} itemsPersisted=$persisted")
+        return KindResult(c.idByRemote.size, persisted, c.newlyHidden)
     }
 
     /** [keepCats]: categories whose stored titles not in [movies] stay (only their changes were fetched). */
@@ -242,7 +270,6 @@ class CatalogueSync(
         changed.chunked(WRITE_CHUNK).forEachIndexed { i, it -> dao.updateFromProvider(it); saved(fresh.size + minOf((i + 1) * WRITE_CHUNK, changed.size), writes) }
         val keep = unique.mapTo(HashSet()) { it.remoteId }
         val keepIds = keepCats.mapNotNullTo(HashSet()) { c.idByRemote[it] }
-        val kept = existing.values.count { it.remoteId !in keep && it.categoryId in keepIds }
         existing.values.filter { it.remoteId !in keep && it.categoryId !in keepIds }.map { it.id }.chunked(SQL_DELETE_CHUNK).forEach { ids ->
             db.withTransaction {
                 dao.deleteIds(ids)
@@ -250,7 +277,9 @@ class CatalogueSync(
                 db.progressDao().deleteForItems(providerId, Kind.MOVIE, ids)
             }
         }
-        return KindResult(c.idByRemote.size, unique.size + kept, c.newlyHidden)
+        val persisted = dao.countForProvider(providerId)
+        Log.i(TAG, "Persisted provider=$providerId kind=MOVIE categoriesReceived=${cats.size} categoriesPersisted=${c.idByRemote.size} visibleCategories=${c.visible} hiddenCategories=${c.hidden} itemsReceived=${movies.size} itemsUnique=${unique.size} itemsPersisted=$persisted")
+        return KindResult(c.idByRemote.size, persisted, c.newlyHidden)
     }
 
     private suspend fun syncSeries(providerId: Long, cats: List<Category>, series: List<org.imdtv.iptvtv.data.model.Series>, keepCats: Set<String> = emptySet(),
@@ -276,7 +305,6 @@ class CatalogueSync(
         changed.chunked(WRITE_CHUNK).forEachIndexed { i, it -> dao.updateFromProvider(it); saved(fresh.size + minOf((i + 1) * WRITE_CHUNK, changed.size), writes) }
         val keep = unique.mapTo(HashSet()) { it.remoteId }
         val keepIds = keepCats.mapNotNullTo(HashSet()) { c.idByRemote[it] }
-        val kept = existing.values.count { it.remoteId !in keep && it.categoryId in keepIds }
         existing.values.filter { it.remoteId !in keep && it.categoryId !in keepIds }.map { it.id }.chunked(SQL_DELETE_CHUNK).forEach { ids ->
             db.withTransaction {
                 dao.deleteIds(ids)
@@ -284,7 +312,9 @@ class CatalogueSync(
                 db.progressDao().deleteForItems(providerId, Kind.SERIES, ids) // series progress rows are keyed by the series id
             }
         }
-        return KindResult(c.idByRemote.size, unique.size + kept, c.newlyHidden)
+        val persisted = dao.countForProvider(providerId)
+        Log.i(TAG, "Persisted provider=$providerId kind=SERIES categoriesReceived=${cats.size} categoriesPersisted=${c.idByRemote.size} visibleCategories=${c.visible} hiddenCategories=${c.hidden} itemsReceived=${series.size} itemsUnique=${unique.size} itemsPersisted=$persisted")
+        return KindResult(c.idByRemote.size, persisted, c.newlyHidden)
     }
 }
 

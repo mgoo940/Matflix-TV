@@ -209,13 +209,14 @@ class HomeScreenTest {
         press(Key.DirectionDown)
         waitFor(20_000) { focused().contains("Addon Film") }
 
-        // A live channel playing (as after Back from full screen): its video in the hero window, "Now playing" on it.
+        // A live channel playing (as after Back from full screen): its video in the hero window, without a Now playing overlay.
         val live = androidx.lifecycle.ViewModelProvider(rule.activity)[org.imdtv.iptvtv.ui.live.LiveViewModel::class.java]
         val ch3 = runBlocking { ApplicationProvider.getApplicationContext<IptvApp>().container.db.channelDao().get(3)!! }
         rule.runOnUiThread { live.preview(ch3) }
         waitFor(20_000) { live.previewingId.value == 3L }
-        waitFor(20_000) { runCatching { bounds("heroNowPlaying") }.isSuccess && runCatching { bounds("heroVideo") }.isSuccess }
-        assertTrue(has(rule.activity.getString(org.imdtv.iptvtv.R.string.home_now_playing, "Channel 3")))
+        waitFor(20_000) { runCatching { bounds("heroVideo") }.isSuccess }
+        assertTrue(runCatching { bounds("heroNowPlaying") }.isFailure)
+        org.junit.Assert.assertFalse(has(rule.activity.getString(org.imdtv.iptvtv.R.string.home_now_playing, "Channel 3")))
         // Browsing rows leaves it playing; OK on its card (Recent channels) goes full screen on the same stream, no restart.
         waitFor(20_000) { live.player.playingUrl.value != null }
         val url = live.player.playingUrl.value
@@ -224,9 +225,10 @@ class HomeScreenTest {
         press(Key.DirectionCenter)
         waitFor(20_000) { app.stack.value.lastOrNull() is org.imdtv.iptvtv.ui.Screen.Player }
         assertEquals(url, live.player.playingUrl.value)
-        // Back: Home again, the video still in the window.
+        // Back: Home again, the video still in the window without Now playing overlay.
         back()
         waitFor(20_000) { app.stack.value == listOf(org.imdtv.iptvtv.ui.Screen.Home) && runCatching { bounds("heroVideo") }.isSuccess }
+        assertTrue(runCatching { bounds("heroNowPlaying") }.isFailure)
         assertEquals(url, live.player.playingUrl.value)
         // Playback stops: the window goes back to the picture.
         rule.runOnUiThread { live.player.stop() }

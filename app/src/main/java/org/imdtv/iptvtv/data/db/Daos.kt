@@ -183,6 +183,8 @@ abstract class ChannelDao {
 
     @Query("SELECT * FROM channel WHERE providerId = :providerId")
     abstract suspend fun byProvider(providerId: Long): List<ChannelEntity>
+    @Query("SELECT count(*) FROM channel WHERE providerId = :providerId")
+    abstract suspend fun countForProvider(providerId: Long): Int
     /** Only the two columns a remoteId → id lookup needs (a big catalogue's full rows are slow to load on TV boxes). */
     @Query("SELECT id, remoteId FROM channel WHERE providerId = :providerId") abstract suspend fun remoteIds(providerId: Long): List<RemoteRow>
 
@@ -320,6 +322,8 @@ abstract class MovieDao {
     @Update(entity = MovieEntity::class) abstract suspend fun updateFromProvider(list: List<MovieFromProvider>)
     @Query("SELECT * FROM movie WHERE providerId = :providerId")
     abstract suspend fun byProvider(providerId: Long): List<MovieEntity>
+    @Query("SELECT count(*) FROM movie WHERE providerId = :providerId")
+    abstract suspend fun countForProvider(providerId: Long): Int
     /** Only the two columns a remoteId → id lookup needs (a big catalogue's full rows are slow to load on TV boxes). */
     @Query("SELECT id, remoteId FROM movie WHERE providerId = :providerId") abstract suspend fun remoteIds(providerId: Long): List<RemoteRow>
     @Query("SELECT id, remoteId FROM movie WHERE providerId = :providerId AND remoteId IN (:remoteIds)")
@@ -371,6 +375,8 @@ abstract class SeriesDao {
     @Update(entity = SeriesEntity::class) abstract suspend fun updateFromProvider(list: List<SeriesFromProvider>)
     @Query("SELECT * FROM series WHERE providerId = :providerId")
     abstract suspend fun byProvider(providerId: Long): List<SeriesEntity>
+    @Query("SELECT count(*) FROM series WHERE providerId = :providerId")
+    abstract suspend fun countForProvider(providerId: Long): Int
     /** Only the two columns a remoteId → id lookup needs (a big catalogue's full rows are slow to load on TV boxes). */
     @Query("SELECT id, remoteId FROM series WHERE providerId = :providerId") abstract suspend fun remoteIds(providerId: Long): List<RemoteRow>
     @Query("SELECT id, remoteId FROM series WHERE providerId = :providerId AND remoteId IN (:remoteIds)")

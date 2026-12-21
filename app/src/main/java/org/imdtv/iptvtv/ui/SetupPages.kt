@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -100,7 +101,7 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
     var onNext by remember { mutableStateOf(false) }
     // Chips changed since: no longer the TV's language.
     fun done() = onDone(selected.ifEmpty { null }, matched && selected == tv)
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (tv.isEmpty()) next else first).requestFocus() } }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     BackHandler { if (onNext) done() else runCatching { next.requestFocus() } }
 
     @Composable fun Chip(text: String, n: Int, on: Boolean, part: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = FocusBox(onClick, modifier) { f ->
@@ -116,15 +117,33 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
         Heading(stringResource(R.string.pl_countries_title), stringResource(R.string.pl_countries_expl))
-        // Above the chips, so a long list never has to be crossed. Up from any chip lands on Continue.
-        FlowRow(Modifier.focusProperties { enter = { if (it == FocusDirection.Up) next else FocusRequester.Default } }.focusGroup().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (tv.isNotEmpty()) PillButton(stringResource(R.string.set_a_match_tv_language) + " (" + languageName(tvLanguage(), locale) + ")", Modifier.focusRequester(first)) { selected = tv; matched = true; runCatching { next.requestFocus() } }
-            PillButton(stringResource(R.string.pl_continue), Modifier.focusRequester(next).onFocusChanged { onNext = it.isFocused }) { if (selected.isNotEmpty()) done() }
-            PillButton(stringResource(R.string.pl_select_all)) { selected = countries.mapTo(HashSet()) { it.country } }
+        // Selection helpers at the top; initial focus lands on Match TV Language (if available) or Select all.
+        FlowRow(
+            Modifier.padding(top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (tv.isNotEmpty()) {
+                PillButton(
+                    stringResource(R.string.set_a_match_tv_language) + " (" + languageName(tvLanguage(), locale) + ")",
+                    Modifier.focusRequester(first),
+                ) {
+                    selected = tv
+                    matched = true
+                    runCatching { next.requestFocus() }
+                }
+            }
+            PillButton(
+                stringResource(R.string.pl_select_all),
+                if (tv.isEmpty()) Modifier.focusRequester(first) else Modifier,
+            ) { selected = countries.mapTo(HashSet()) { it.country } }
             PillButton(stringResource(R.string.pl_select_none)) { selected = emptySet() }
-            Text(if (selected.isEmpty()) stringResource(R.string.pl_choose_one) else stringResource(R.string.pl_selected, selected.size), fontSize = 14.sp, color = colors.muted, modifier = Modifier.align(Alignment.CenterVertically))
         }
-        Column(Modifier.weight(1f).padding(top = 10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Short lists sit snugly above Continue; long lists scroll with a persistent footer below.
+        Column(
+            Modifier.weight(1f, fill = false).padding(top = 10.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Title(R.string.pl_languages)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 languages.forEach { l ->
@@ -141,6 +160,27 @@ fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Bo
                     Chip(name, o.channels, code in selected) { selected = toggled(selected, listOf(o)) }
                 }
             }
+        }
+        // Down from the final selection row lands directly on Continue at the bottom-right; Up returns to the selection area.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp)
+                .focusProperties { enter = { next } }
+                .focusGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (selected.isEmpty()) stringResource(R.string.pl_choose_one) else stringResource(R.string.pl_selected, selected.size),
+                fontSize = 14.sp,
+                color = colors.muted,
+            )
+            Spacer(Modifier.weight(1f))
+            PrimaryContinueButton(
+                enabled = selected.isNotEmpty(),
+                modifier = Modifier.focusRequester(next).onFocusChanged { onNext = it.isFocused },
+                onClick = { if (selected.isNotEmpty()) done() },
+            )
         }
     }
 }

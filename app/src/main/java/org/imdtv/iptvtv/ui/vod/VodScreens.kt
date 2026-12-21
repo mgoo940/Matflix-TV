@@ -348,7 +348,9 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, settings: org.i
                     itemsIndexed(cats, key = { _, c -> c.category.id }) { i, rc ->
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
-                            else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
+                            else produceState<List<VodItem>?>(null, kind, rc.category.id, rc.count, updating, settings.vodSort) {
+                                value = vm.inCategory(kind, rc.category.id)
+                            }
                         val rows by vm.progress.collectAsState()
                         PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() }, vm, onOpen, openRail, claim,
                             progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
@@ -357,8 +359,10 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, settings: org.i
                     }
                     // All covers every playlist in use: the other playlists' categories follow, "Plex (Home) › Films".
                     others.forEach { o ->
-                        items(o.categories, key = { "o${it.first.id}" }) { (cat, _) ->
-                            val items by produceState<List<VodItem>?>(null, cat.id) { value = vm.inCategory(cat.id) }
+                        items(o.categories, key = { "o${it.first.id}" }) { (cat, count) ->
+                            val items by produceState<List<VodItem>?>(null, kind, cat.id, count, updating, settings.vodSort) {
+                                value = vm.inCategory(kind, cat.id)
+                            }
                             PosterRow("${o.provider.railTitle()} › ${cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }}", items, firstItem.takeIf { back == null && favs.isEmpty() && cats.isEmpty() && o === others.first() && cat == o.categories.first().first },
                                 vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
                                 back = back?.takeIf { it.row == "o${cat.id}" }?.index?.let { it to firstItem }, onOpened = { opened("o${cat.id}", it, rows = true) },

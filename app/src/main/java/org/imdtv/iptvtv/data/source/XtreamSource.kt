@@ -335,7 +335,19 @@ class XtreamSource(
         }
     }
 
-    /** List endpoints sometimes return `{}` or `null` instead of `[]`. */
+    private val skippedCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+    override suspend fun skipped(): Int = skippedCount.get()
+
+    /**
+     * Decodes a list endpoint response:
+     * - JSON array `[...]` is streamed directly (`[]` = genuinely empty catalogue).
+     * - Literal `null` or empty `{}` = genuinely empty catalogue.
+     * - PHP associative/sparse object of item objects (`{"0": {...}, "2": {...}}`) is decoded cleanly into items.
+     * - Auth rejection objects (`user_info` with `auth != 1`) throw [XtreamAuthException].
+     * - Any error object, unexpected JSON structure, or plain text throws [XtreamConnectionException] instead of
+     *   silently wiping cached data as an empty list.
+     */
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun <T> list(action: String, item: kotlinx.serialization.KSerializer<T>, vararg params: Pair<String, String>): List<T> {
         ensureAuth()
@@ -344,12 +356,63 @@ class XtreamSource(
                 try {
                     json.decodeFromStream(ListSerializer(item), body.inputStream())
                 } catch (e: SerializationException) {
+                    android.util.Log.w("Xtream", "Malformed JSON array for action=$action (${e::class.simpleName})")
                     throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
                 }
             } else {
-                emptyList()
+                decodeNonArrayList(action, body.readUtf8(), item)
             }
         }
+    }
+
+    private fun <T> decodeNonArrayList(action: String, raw: String, item: kotlinx.serialization.KSerializer<T>): List<T> {
+        val trimmed = raw.trim()
+        if (trimmed.equals("null", ignoreCase = true) || trimmed == "{}") return emptyList()
+        if (!trimmed.startsWith("{")) {
+            android.util.Log.w("Xtream", "Unexpected non-JSON-array response for action=$action (length=${trimmed.length})")
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+        }
+        val obj = try {
+            json.parseToJsonElement(trimmed) as? JsonObject
+        } catch (e: SerializationException) {
+            android.util.Log.w("Xtream", "Invalid JSON object for action=$action (${e::class.simpleName})")
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+        } ?: throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+
+        if (obj.isEmpty()) return emptyList()
+
+        val userInfoEl = obj["user_info"] as? JsonObject
+        if (userInfoEl != null) {
+            val info = runCatching { json.decodeFromJsonElement(XUserInfo.serializer(), userInfoEl) }.getOrNull()
+            if (info != null && info.auth != 1) {
+                throw info.message?.let { XtreamAuthException(it) }
+                    ?: info.status?.let { XtreamAuthException("Account $it", R.string.set_b_xt_account, listOf(it)) }
+                    ?: XtreamAuthException("Invalid username or password", R.string.set_b_xt_invalid)
+            }
+            android.util.Log.w("Xtream", "Unexpected auth envelope for list action=$action")
+            throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
+        }
+
+        // Some PHP/XUI panels encode filtered arrays as {"0": {...}, "2": {...}}; accept only when every value is a JSON object
+        // and no top-level error envelope keys are present.
+        val errorKeys = setOf("error", "errors", "message", "msg", "status", "success", "detail", "server_info")
+        val looksLikeItemMap = obj.keys.none { it.lowercase() in errorKeys } && obj.values.all { it is JsonObject }
+        if (looksLikeItemMap) {
+            val decoded = ArrayList<T>(obj.size)
+            for (v in obj.values) {
+                try {
+                    decoded += json.decodeFromJsonElement(item, v)
+                } catch (e: SerializationException) {
+                    android.util.Log.w("Xtream", "Failed decoding object-map entry for action=$action (${e::class.simpleName})")
+                    throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response, cause = e)
+                }
+            }
+            android.util.Log.i("Xtream", "Decoded object-map response for action=$action (count=${decoded.size})")
+            return decoded
+        }
+
+        android.util.Log.w("Xtream", "Unexpected JSON object for list action=$action (keys=${obj.keys.size})")
+        throw XtreamConnectionException("Unexpected response from server", R.string.set_b_xt_unexpected_response)
     }
 
     /** Peeks past leading whitespace without consuming the body. */
@@ -362,10 +425,22 @@ class XtreamSource(
         return null
     }
 
-    private suspend fun categories(action: String, kind: Kind) =
-        list(action, XCategory.serializer()).mapNotNull { c ->
-            c.categoryId?.let { Category(it, c.categoryName ?: it, kind) }
+    private suspend fun categories(action: String, kind: Kind): List<Category> {
+        val raw = list(action, XCategory.serializer())
+        var bad = 0
+        val out = raw.mapNotNull { c ->
+            val id = c.categoryId
+            if (id == null) {
+                bad++
+                null
+            } else {
+                Category(id, c.categoryName ?: id, kind)
+            }
         }
+        if (bad > 0) skippedCount.addAndGet(bad)
+        android.util.Log.i("Xtream", "Categories received for $kind: raw=${raw.size}, valid=${out.size}, skipped=$bad")
+        return out
+    }
 
     override suspend fun liveCategories() = categories("get_live_categories", Kind.LIVE)
     override suspend fun vodCategories() = categories("get_vod_categories", Kind.MOVIE)
@@ -373,15 +448,19 @@ class XtreamSource(
 
     private val liveExt get() = if (streamFormat == StreamFormat.HLS) "m3u8" else "ts"
 
-    override suspend fun liveChannels() =
-        list("get_live_streams", XLiveStream.serializer()).let { it + leftOut(it) }.also { all ->
-            val archive = all.filter { it.tvArchive == 1 }
-            android.util.Log.i("Xtream", "${all.size} live channels, ${archive.size} with catch-up (${archive.count { (it.tvArchiveDuration ?: 0) <= 0 }} without a length)")
-        }.mapNotNull { s ->
-            val id = s.streamId ?: return@mapNotNull null
+    override suspend fun liveChannels(): List<Channel> {
+        val raw = list("get_live_streams", XLiveStream.serializer()).let { it + leftOut(it) }
+        val archive = raw.filter { it.tvArchive == 1 }
+        var bad = 0
+        val channels = raw.mapNotNull { s ->
+            val id = s.streamId
+            if (id == null) {
+                bad++
+                return@mapNotNull null
+            }
             Channel(
                 remoteId = id,
-                categoryRemoteId = s.categoryId,
+                categoryRemoteId = resolveCategoryId(s.categoryId, s.categoryIds),
                 name = s.name ?: id,
                 logo = s.streamIcon,
                 number = s.num,
@@ -391,18 +470,22 @@ class XtreamSource(
                 archiveDays = if (s.tvArchive == 1) s.tvArchiveDuration?.takeIf { it > 0 } ?: 7 else null,
             )
         }
+        if (bad > 0) skippedCount.addAndGet(bad)
+        android.util.Log.i("Xtream", "Live items received: raw=${raw.size}, decoded=${channels.size}, skipped=$bad, catchUp=${archive.size} (${archive.count { (it.tvArchiveDuration ?: 0) <= 0 }} without a length)")
+        return channels
+    }
 
     /**
      * Some panels leave a category's channels (often adult ones) out of the full list and only give them when asked for
      * that category (email 11 Dec: "For Adults", 0 channels here, full in other players). Each empty category is asked once.
      */
     private suspend fun leftOut(all: List<XLiveStream>): List<XLiveStream> {
-        val have = all.mapNotNullTo(HashSet()) { it.categoryId }
+        val have = all.mapNotNullTo(HashSet()) { resolveCategoryId(it.categoryId, it.categoryIds) }
         val seen = all.mapNotNullTo(HashSet()) { it.streamId }
         // shortcut: at most 40 empty categories asked, so a panel full of empty ones isn't hit hundreds of times; raise if one needs more.
         val empty = runCatching { liveCategories() }.getOrDefault(emptyList()).map { it.remoteId }.filter { it !in have }.take(40)
         return empty.flatMap { id ->
-            try { list("get_live_streams", XLiveStream.serializer(), "category_id" to id).map { if (it.categoryId == null) it.copy(categoryId = id) else it } }
+            try { list("get_live_streams", XLiveStream.serializer(), "category_id" to id).map { if (resolveCategoryId(it.categoryId, it.categoryIds) == null) it.copy(categoryId = id) else it } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
         }.filter { it.streamId != null && seen.add(it.streamId) }
             .also { if (it.isNotEmpty()) android.util.Log.i("Xtream", "${it.size} live channels only given per category (${empty.size} asked)") }
@@ -415,7 +498,7 @@ class XtreamSource(
         val id = streamId ?: return null
         return Movie(
             remoteId = id,
-            categoryRemoteId = categoryId,
+            categoryRemoteId = resolveCategoryId(categoryId, categoryIds),
             name = name ?: id,
             poster = streamIcon,
             year = year,
@@ -425,7 +508,16 @@ class XtreamSource(
         )
     }
 
-    override suspend fun movies() = list("get_vod_streams", XVodStream.serializer()).mapNotNull { it.toMovie() }
+    override suspend fun movies(): List<Movie> {
+        val raw = list("get_vod_streams", XVodStream.serializer())
+        var bad = 0
+        val out = raw.mapNotNull { s ->
+            s.toMovie().also { if (it == null) bad++ }
+        }
+        if (bad > 0) skippedCount.addAndGet(bad)
+        android.util.Log.i("Xtream", "Movie items received: raw=${raw.size}, decoded=${out.size}, skipped=$bad")
+        return out
+    }
 
     override suspend fun movieDetail(id: String): MovieDetail {
         val r = call("get_vod_info", XVodInfo.serializer(), "vod_id" to id)
@@ -451,11 +543,23 @@ class XtreamSource(
         )
     }
 
-    override suspend fun series() =
-        list("get_series", XSeries.serializer()).mapNotNull { s ->
-            val id = s.seriesId ?: return@mapNotNull null
-            Series(id, s.categoryId, s.name ?: id, s.cover, yearOf(s.releaseDate), s.rating, unixMs(s.lastModified))
+    override suspend fun series(): List<Series> {
+        val raw = list("get_series", XSeries.serializer())
+        var bad = 0
+        val out = raw.mapNotNull { s ->
+            val id = s.seriesId ?: s.id
+            if (id == null) {
+                bad++
+                return@mapNotNull null
+            }
+            val catId = resolveCategoryId(s.categoryId, s.categoryIds)
+            val year = yearOf(s.releaseDate ?: s.releaseDateSnake) ?: s.year
+            Series(id, catId, s.name ?: id, s.cover, year, s.rating, unixMs(s.lastModified))
         }
+        if (bad > 0) skippedCount.addAndGet(bad)
+        android.util.Log.i("Xtream", "Series items received: raw=${raw.size}, decoded=${out.size}, skipped=$bad")
+        return out
+    }
 
     override suspend fun seriesDetail(id: String): SeriesDetail {
         val r = call("get_series_info", XSeriesInfo.serializer(), "series_id" to id)

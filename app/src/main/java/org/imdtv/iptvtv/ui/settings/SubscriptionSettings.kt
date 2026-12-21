@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -284,41 +290,84 @@ internal fun SubscriptionCard(
             )
         }
 
-        Spacer(Modifier.height(2.dp))
-
-        // Manual Force Subscription Recheck button
-        FocusBox(
-            onClick = { if (!checking) onForceRecheck() },
-            modifier = buttonModifier.testTag("sub_force_recheck_${provider.id}"),
-        ) { focused ->
-            val bg = if (focused) Color.White else LocalTheme.current.colors.accent.copy(alpha = 0.25f)
-            val fg = if (focused) Color.Black else Color.White
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(bg)
-                    .border(
-                        width = 1.dp,
-                        color = if (focused) Color.White else LocalTheme.current.colors.accent.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (checking) {
-                    Spinner(size = 18.dp, color = fg)
+        // Manual Force Subscription Recheck button — compact, content-sized, bottom-right aligned
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            FocusBox(
+                onClick = { if (!checking) onForceRecheck() },
+                modifier = buttonModifier.testTag("sub_force_recheck_${provider.id}"),
+            ) { focused ->
+                val bg = when {
+                    focused -> Color.White
+                    checking -> LocalTheme.current.colors.accent.copy(alpha = 0.16f)
+                    else -> LocalTheme.current.colors.accent.copy(alpha = 0.25f)
                 }
-                Text(
-                    if (checking) stringResource(R.string.sub_rechecking) else stringResource(R.string.sub_force_recheck),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = fg,
-                )
+                val fg = when {
+                    focused -> Color.Black
+                    checking -> Color.White.copy(alpha = 0.78f)
+                    else -> Color.White
+                }
+                Row(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(bg)
+                        .border(
+                            width = 1.dp,
+                            color = if (focused) Color.White else LocalTheme.current.colors.accent.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (checking) {
+                        Spinner(size = 16.dp, color = fg)
+                    } else {
+                        RefreshIcon(color = fg, modifier = Modifier.size(16.dp))
+                    }
+                    Text(
+                        if (checking) stringResource(R.string.sub_rechecking) else stringResource(R.string.sub_force_recheck),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fg,
+                        maxLines = 1,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun RefreshIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.14f
+        val inset = stroke * 1.15f
+        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+        drawArc(
+            color = color,
+            startAngle = -55f,
+            sweepAngle = 295f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        val arrowSize = size.minDimension * 0.28f
+        val tipX = size.width - inset * 0.85f
+        val tipY = inset + arcSize.height * 0.22f
+        val arrow = Path().apply {
+            moveTo(tipX, tipY)
+            lineTo(tipX - arrowSize, tipY - arrowSize * 0.15f)
+            lineTo(tipX - arrowSize * 0.2f, tipY - arrowSize * 0.95f)
+            close()
+        }
+        drawPath(arrow, color = color)
     }
 }
 

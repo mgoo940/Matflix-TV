@@ -93,6 +93,7 @@ data class XLiveStream(
     @SerialName("stream_icon") val streamIcon: LString = null,
     @SerialName("epg_channel_id") val epgChannelId: LString = null,
     @SerialName("category_id") val categoryId: LString = null,
+    @SerialName("category_ids") val categoryIds: JsonElement? = null,
     @SerialName("tv_archive") val tvArchive: LInt = null,
     @SerialName("tv_archive_duration") val tvArchiveDuration: LInt = null,
 )
@@ -105,6 +106,7 @@ data class XVodStream(
     val rating: LDouble = null,
     val year: LInt = null,
     @SerialName("category_id") val categoryId: LString = null,
+    @SerialName("category_ids") val categoryIds: JsonElement? = null,
     @SerialName("container_extension") val containerExtension: LString = null,
     /** Unix seconds. */ val added: LString = null,
 )
@@ -112,13 +114,31 @@ data class XVodStream(
 @Serializable
 data class XSeries(
     @SerialName("series_id") val seriesId: LString = null,
+    val id: LString = null,
     val name: LString = null,
     val cover: LString = null,
     val rating: LDouble = null,
     val releaseDate: LString = null,
+    @SerialName("release_date") val releaseDateSnake: LString = null,
+    val year: LInt = null,
     @SerialName("category_id") val categoryId: LString = null,
+    @SerialName("category_ids") val categoryIds: JsonElement? = null,
     /** Unix seconds. */ @SerialName("last_modified") val lastModified: LString = null,
 )
+
+/**
+ * Resolves an Xtream item's category id, falling back to `category_ids` when `category_id` is absent, blank, or `"0"`.
+ */
+internal fun resolveCategoryId(categoryId: String?, categoryIds: JsonElement?): String? {
+    val primary = categoryId?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    val fromArray: List<String> = when (categoryIds) {
+        is JsonArray -> categoryIds.mapNotNull { lenientText(it) }
+        null, is JsonNull -> emptyList()
+        else -> listOfNotNull(lenientText(categoryIds))
+    }
+    if (primary != null && (primary != "0" || fromArray.none { it != "0" })) return primary
+    return fromArray.firstOrNull { it != "0" } ?: primary ?: fromArray.firstOrNull()
+}
 
 /** Free-form sections (`info`, `episodes`) are kept as JSON: providers send `[]` where an object is expected. */
 @Serializable
